@@ -1,88 +1,85 @@
 # KiwaFish
 
-**Ejecución del auténtico Jellyfin Server upstream en Android ARM64 (`arm64-v8a`) — fase de auditoría y prueba de concepto.**
+**Objetivo: llevar Jellyfin Server a Android como un motor integrado y adaptado nativamente a la plataforma, distribuido dentro del APK de KiwaFish.**
 
-KiwaFish busca ejecutar el **servidor real de `jellyfin/jellyfin`** en Android con la capa de adaptación más fina posible. No es una reimplementación de Jellyfin, ni un servidor multimedia alternativo, ni un cliente nuevo.
+KiwaFish no pretende ejecutar un Linux dentro de Android ni envolver un servidor Linux en un entorno POSIX. Tampoco pretende crear un servidor multimedia alternativo que imite a Jellyfin. El objetivo es partir del código fuente upstream de Jellyfin y construir una adaptación Android real: reutilizar y conservar todo lo que pueda funcionar, y reescribir o sustituir las capas incompatibles con Android mediante componentes nativos de la plataforma.
 
-El objetivo es mantener el backend, la API, la gestión de bibliotecas, plugins e interfaz web (`jellyfin-web`) lo más cercanos posible a upstream. KiwaFish solo se encarga de la integración con Android: ciclo de vida y servicio en primer plano, directorios privados de datos/config/caché/logs, permisos y acceso a almacenamiento, red, dependencias nativas y UI mínima de administración.
+Cada versión distribuida de KiwaFish deberá generar e incorporar su correspondiente versión del motor Jellyfin adaptado para Android. La app y el motor forman un único producto: no se dependerá de un servidor externo ni de que el usuario instale manualmente un entorno Linux.
 
-> **Estado actual: auditoría estática completada — GO CONDICIONAL.**
-> - **NO-GO** para compilar `Jellyfin.Server` directamente como app `.NET for Android` (`android-arm64`), porque Microsoft no publica `Microsoft.AspNetCore.App.Runtime.android-arm64` (error `NETSDK1082`).
-> - **GO CONDICIONAL** para ejecutar `jellyfin.dll` (IL portable) sobre **CoreCLR `linux-bionic-arm64`** + ensamblados IL gestionados de `Microsoft.AspNetCore.App` + dependencias nativas Bionic (precedente público: [`Suz41/Fishbowl`](https://github.com/Suz41/Fishbowl)).
-> - **Todavía no hay APK ni binario compilado/probado en dispositivo.** En este entorno no hay `.NET SDK`, Android NDK ni ADB, y no se ha descargado ningún toolchain ni lanzado ninguna GitHub Action.
+> **Estado: investigación arquitectónica. No hay todavía un motor Android funcional ni un APK de producción.** La anterior propuesta basada en CoreCLR \`linux-bionic-arm64\` queda descartada como arquitectura del proyecto. No se han lanzado Actions para probarla.
 
----
+## Principios no negociables
 
-## Principios del proyecto
+- **Jellyfin completo como objetivo:** conservar las funciones y el comportamiento del servidor upstream. No eliminar módulos, APIs, gestión de usuarios, bibliotecas, metadatos, plugins, subtítulos, protocolos ni capacidades de reproducción para simplificar el port.
+- **Adaptar, no encapsular:** el motor debe integrarse con Android mediante APIs y componentes nativos. Se permite reescribir las capas de hosting, sistema de archivos, ciclo de vida, procesos y otras abstracciones incompatibles.
+- **No crear un clon:** no implementar un servidor multimedia propio que sustituya las funciones de Jellyfin. Las adaptaciones deben seguir la arquitectura y contratos upstream siempre que sea técnicamente posible.
+- **Dependencias nativas cuando convenga:** para componentes como FFmpeg, SQLite o bibliotecas gráficas se investigarán builds y bibliotecas Android ARM64 nativas, integradas en el APK y con sus licencias y avisos correspondientes.
+- **Sin Linux virtualizado:** quedan excluidos proot, rootfs Debian/Ubuntu, contenedores, emulación de espacio de usuario y cualquier runtime Linux/POSIX encapsulado como arquitectura del motor.
+- **Android amplio:** aspirar a soportar la mayor cantidad razonable de versiones de Android. El mínimo se decidirá a partir de una matriz real de APIs y dependencias, no por comodidad.
+- **Direct Play primero:** la reproducción directa es el camino normal. La transcodificación se conserva como función opcional y voluntaria, activada por el usuario para casos concretos de incompatibilidad.
+- **CI prudente:** cada APK de producción debe compilar la app y el motor compatible correspondiente. No ejecutar Actions repetidamente para investigar hipótesis; primero análisis y pruebas pequeñas reproducibles.
 
-- **Upstream primero:** fijar un tag estable de `jellyfin/jellyfin` (recomendado `12.x` o `10.11.x` sobre `net10.0`, no el `master` móvil en `net11.0`) y mantener los parches Android mínimos y aislados.
-- **Cero reinvención:** Jellyfin mantiene la API, bibliotecas y UI web; KiwaFish adapta el entorno Android.
-- **Probar antes de empaquetar:** validar CoreCLR Bionic + Kestrel, nativos ELF (16 KB), FFmpeg NDK y almacenamiento antes de construir el APK.
-- **Disciplina de CI:** no ejecutar workflows pesados, firmas ni compilaciones de APK hasta superar los *gates* técnicos.
-- **Solo `arm64-v8a` inicialmente:** otras ABI quedan fuera de alcance.
+## Arquitectura conceptual
 
-## Arquitectura objetivo
+\`\`\`text
+APK KiwaFish
+  ├── Aplicación Android nativa (Kotlin)
+  │    ├── UI de administración
+  │    ├── permisos, almacenamiento y selección de carpetas
+  │    ├── ciclo de vida / Foreground Service
+  │    ├── red, seguridad y acceso LAN opcional
+  │    └── supervisión y configuración del motor
+  │
+  ├── Motor Jellyfin adaptado a Android
+  │    ├── código upstream reutilizado donde sea compatible
+  │    ├── capas de hosting y servicios adaptadas/reimplementadas
+  │    ├── API y lógica de servidor Jellyfin preservadas
+  │    ├── bibliotecas, usuarios, metadatos, plugins y playback
+  │    └── Jellyfin Web compatible servido por el motor
+  │
+  └── Dependencias Android nativas
+       ├── SQLite / almacenamiento de datos
+       ├── SkiaSharp u otra implementación compatible
+       ├── FFmpeg / FFprobe Android ARM64
+       └── otras bibliotecas nativas verificadas
+\`\`\`
 
-```text
-App Android KiwaFish (pendiente tras superar Gates 1-5)
-  ├── Foreground Service + notificación + controles Iniciar/Detener
-  ├── Permisos y almacenamiento (getExternalFilesDirs / MANAGE_EXTERNAL_STORAGE opt-in)
-  ├── Directorios datos/config/caché/logs/web
-  ├── Supervisión del subproceso servidor (límite < 32 hijos)
-  └── Lanzador de Web UI (WebView/navegador, cleartext solo en 127.0.0.1)
-             |
-             v
-  CoreCLR linux-bionic-arm64 (nativeLibraryDir / linker64)
-  + IL gestionado Microsoft.AspNetCore.App
-  + Nativos Bionic (OpenSSL, e_sqlite3 >= 2.1.10, SkiaSharp 3.x, FFmpeg NDK, 16 KB)
-             |
-             v
-       Jellyfin Server upstream (jellyfin.dll + parches mínimos)
-             |
-             v
-       http://127.0.0.1:8096  -->  jellyfin-web/dist (--webdir)
-```
+La arquitectura exacta del motor todavía debe investigarse. No se da por hecho que ASP.NET Core/Kestrel pueda ejecutarse directamente sobre el runtime Android estándar. Si esa capa no es compatible, habrá que diseñar una adaptación Android del hosting HTTP y del pipeline de servidor que conserve las rutas, contratos y comportamiento de Jellyfin, en lugar de cambiar a un runtime Linux.
 
-## Documentación y artefactos
+## Política multimedia y transcodificación
 
-- [`docs/ANDROID_FEASIBILITY.md`](docs/ANDROID_FEASIBILITY.md) — **matriz completa de compatibilidad** (.NET, ASP.NET Core/Kestrel, OpenSSL, ICU, SQLite, SkiaSharp, FFmpeg, Jellyfin Web, SAF/almacenamiento, ciclo de vida, licencias y 16 KB).
-- [`docs/INITIAL_RESEARCH.md`](docs/INITIAL_RESEARCH.md) — auditoría detallada respondiendo a las 6 preguntas clave y decisión Go/No-Go.
-- [`docs/AI_STUDIO_BRIEF.md`](docs/AI_STUDIO_BRIEF.md) — brief técnico inicial del proyecto.
-- [`poc/`](poc/README.md) — prueba de concepto mínima:
-  - `poc/kestrel-bionic-probe/` — sonda Kestrel loopback-only (`net10.0`, **pendiente de compilar/ejecutar** cuando se disponga de `.NET 10 SDK` + Android ARM64).
-  - `poc/scripts/check_elf_android_compat.py` — auditor ELF64 (AArch64, Bionic vs glibc y alineación de páginas de **16 KB**), probado localmente sin dependencias externas.
+1. **Direct Play por defecto:** si el cliente puede reproducir el archivo original, el servidor entrega el contenido sin recodificar.
+2. **Transcodificación disponible, no automática por defecto:** se conserva para televisores o clientes que no acepten un contenedor, códec, audio o subtítulo concreto.
+3. **Control explícito del usuario:** la app permitirá habilitar o deshabilitar la capacidad y decidir cuándo permitir trabajos de transcodificación. No se debe iniciar una recodificación pesada de forma silenciosa.
+4. **Recursos limitados:** priorizar consumo bajo de RAM, CPU, batería y almacenamiento. Investigar límites de resolución, concurrencia, espacio temporal y duración; no asumir que un teléfono puede comportarse como un servidor de escritorio.
+5. **No eliminar la función:** que la transcodificación esté desactivada inicialmente no significa quitarla del motor ni degradar Jellyfin. Debe seguir siendo una capacidad disponible cuando el usuario la necesite y el dispositivo pueda realizarla.
 
-## Estado de desarrollo
+## Estado de investigación
 
 | Área | Estado |
 |---|---|
-| Definición del repositorio y principios | Hecho |
-| Auditoría estática upstream y precedentes | Hecho (falta fijar SHA exacto del tag `net10.0` al clonar) |
-| Matriz de compatibilidad y licencias | Hecho (`docs/ANDROID_FEASIBILITY.md`) |
-| Hosting `.NET for Android` estándar (`android-arm64`) | **NO-GO** (`NETSDK1082`) |
-| Hosting CoreCLR `linux-bionic-arm64` + IL `Microsoft.AspNetCore.App` | **GO condicional** (precedente público; `poc/` pendiente de ejecutar) |
-| Auditor ELF64 (`AArch64` / Bionic / 16 KB) | Hecho y verificado sintéticamente (`poc/scripts/`) |
-| Compilación NDK de `ffmpeg`/`ffprobe` | Pendiente (portable `glibc >= 2.28` incompatible) |
-| Integración de almacenamiento sin root | Diseñada por fases (pendiente validar) |
-| Web UI local (`jellyfin-web/dist` vía `--webdir`) | Viable documentalmente (pendiente probar) |
-| App Android Kotlin / APK / GitHub Actions | **No iniciado** (bloqueado hasta superar Gates 1–5) |
+| Objetivo y límites de arquitectura | Definidos |
+| Port Android del motor Jellyfin | Pendiente de investigación y diseño |
+| Hosting HTTP / ASP.NET Core / Kestrel en Android | Bloqueo técnico por resolver |
+| Reutilización de lógica upstream | Pendiente de inventario por módulos |
+| FFmpeg / FFprobe Android ARM64 | Investigar builds nativas y alcance funcional |
+| Direct Play sin FFmpeg pesado | Validar con el motor adaptado |
+| Transcodificación voluntaria | Requisito funcional; implementación pendiente |
+| SQLite, SkiaSharp y otras dependencias | Matriz Android pendiente de completar |
+| SAF y acceso a bibliotecas locales | Diseñar integración Android |
+| APK que incorpora app + motor | Objetivo de CI, todavía no implementado |
+| Compatibilidad entre versiones Android | Matriz pendiente |
+| APK funcional | No existe todavía |
 
-## Siguientes pasos
+## Documentos
 
-1. **Gate 1:** fijar tag estable exacto de `jellyfin/jellyfin` (`12.x` o `10.11.x`, `net10.0`), anotar SHA, `global.json`, `Directory.Packages.props` y tag pareado de `jellyfin-web`.
-2. **Gate 2:** en una **única ejecución controlada** (entorno con `.NET 10 SDK` + dispositivo ARM64), compilar y probar `poc/kestrel-bionic-probe/` en `http://127.0.0.1:8096/healthz`.
-3. **Gate 3:** ejecutar `python3 poc/scripts/check_elf_android_compat.py` sobre todos los nativos (`.so`, `ffmpeg`, `ffprobe`).
-4. **Gate 4:** arrancar `jellyfin.dll` real + `jellyfin-web/dist` con rutas Android y validar asistente inicial y `jellyfin.db`.
-5. **Gate 5:** compilar `ffmpeg`/`ffprobe` mínimo con Android NDK (16 KB) y probar escaneo + Direct Play desde una carpeta local.
+- [Investigación inicial](docs/INITIAL_RESEARCH.md)
+- [Matriz de viabilidad Android](docs/ANDROID_FEASIBILITY.md)
+- [Instrucciones para AI Studio](docs/AI_STUDIO_BRIEF.md)
+- [POC y artefactos exploratorios](poc/README.md)
 
-## Referencias oficiales
+## Exclusiones explícitas
 
-- [Jellyfin Server](https://github.com/jellyfin/jellyfin) · [Releases](https://github.com/jellyfin/jellyfin/releases) · [Source build docs](https://jellyfin.org/docs/general/installation/source/)
-- [Jellyfin Web](https://github.com/jellyfin/jellyfin-web) · [Jellyfin Android (cliente)](https://github.com/jellyfin/jellyfin-android) · [Jellyfin FFmpeg](https://github.com/jellyfin/jellyfin-ffmpeg)
-- [Precedente público nativo Android Bionic (`Suz41/Fishbowl`)](https://github.com/Suz41/Fishbowl)
-- [.NET Android build properties](https://learn.microsoft.com/dotnet/android/building-apps/build-properties) · [Kestrel](https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel) · [NETSDK1082](https://learn.microsoft.com/dotnet/core/tools/sdk-errors/netsdk1082)
-- [Android 16 KB page sizes](https://developer.android.com/guide/practices/page-sizes) · [SAF](https://developer.android.com/guide/topics/providers/document-provider) · [Foreground service timeouts](https://developer.android.com/develop/background-work/services/fgs/timeout)
+No usar CoreCLR \`linux-bionic-arm64\` como atajo para ejecutar Jellyfin como aplicación Linux; no usar proot, rootfs, contenedores ni Fishbowl como arquitectura; no depender de root; no reemplazar Jellyfin por un backend propio; no quitar funciones upstream para conseguir una demo más fácil; no hacer que la transcodificación sea obligatoria ni predeterminada.
 
-## Alcance y exclusiones
-
-KiwaFish **no** reescribe la API ni el motor de Jellyfin en Kotlin, **no** reemplaza al cliente oficial Jellyfin Android, **no** promete transcodificación por hardware antes de validarla y **no** exige root, ROM personalizada ni distribución Linux permanente.
+El éxito se medirá por la fidelidad funcional de Jellyfin adaptado y por su integración real con Android, no por conseguir arrancar un proceso Linux dentro del teléfono.
