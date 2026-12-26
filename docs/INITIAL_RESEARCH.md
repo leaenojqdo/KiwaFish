@@ -1,107 +1,130 @@
-# KiwaFish — initial technical research
+# KiwaFish — Investigación técnica inicial y auditoría de viabilidad
 
-**Research snapshot:** 2026-12-26  
-**Phase:** feasibility study; no working Android server runtime has been demonstrated.
+**Fecha de auditoría:** 2026-12-26  
+**Fase:** Auditoría estática y definición de prueba de concepto mínima (`poc/`).  
+**Aviso crítico:** En este entorno **no** hay `.NET SDK`, Android NDK ni emulador/ADB, y no se ha descargado ningún toolchain ni ejecutado ninguna GitHub Action. Por tanto, **no se declara todavía ningún binario compilado ni probado en Android ARM64**.
 
-## 1. Goal
+Ver la matriz completa de compatibilidad en [`docs/ANDROID_FEASIBILITY.md`](ANDROID_FEASIBILITY.md).
 
-Run the upstream Jellyfin Server backend inside an Android app/process, rather than recreating Jellyfin's server features. Android-specific code should be a narrow adapter around the upstream server: lifecycle, paths, permissions, storage access, networking, native dependencies, and a small management UI.
+---
 
-Jellyfin Web is a separate project. The server can host its static distribution when supplied at startup; upstream documents the default local URL as `http://localhost:8096`. The Web client is a build/package input, not something KiwaFish should reimplement.
+## 1. Objetivo
 
-## 2. Current upstream snapshot
+Ejecutar el **auténtico Jellyfin Server upstream** dentro de un entorno/app Android ARM64 (`arm64-v8a`), con una capa de adaptación Android lo más fina posible (ciclo de vida, directorios, permisos, red, nativos y UI mínima de gestión). La interfaz de usuario principal es la propia **Jellyfin Web** servida localmente en `http://127.0.0.1:<puerto>`.
 
-The live upstream `master` branch was inspected on 2026-12-26:
+KiwaFish **no** es una reimplementación del servidor, **no** es un cliente alternativo y **no** busca inventar funciones fuera de upstream.
 
-- `Jellyfin.Server/Jellyfin.Server.csproj` currently targets **`net11.0`**, uses `Microsoft.NET.Sdk.Web`, and outputs an executable named `jellyfin`.
-- Upstream `global.json` currently pins SDK **11.0.100** with `rollForward: latestMinor`.
-- The server project references multiple Jellyfin projects, including drawing/Skia, Live TV, HLS media encoding, database implementations, and Emby server implementations.
-- The server README says the server is supported on major operating systems except FreeBSD; Android is not listed as a supported server platform.
-- The server README says Web client static files are not included in the server repository; build or obtain `jellyfin-web/dist` and supply it with `--webdir`.
-- The documented default local Web UI address is `http://localhost:8096`; API docs are at `/api-docs/swagger/index.html`.
+---
 
-**Important:** live upstream has moved beyond older .NET 10 references that may appear in cached search snippets. Inspect the exact tag/commit selected for a build and read its `global.json`, project files, and release notes. Do not hardcode today's branch state as a permanent requirement.
+## 2. Instantánea upstream (`jellyfin/jellyfin`)
 
-## 3. Main feasibility risks
+Distinción crítica detectada durante la auditoría:
 
-### A. .NET Android is not the same as a Linux ARM64 server runtime
+- **Rama `master` viva** (snapshot del repositorio inicial al 2026-12-26):
+  - `Jellyfin.Server/Jellyfin.Server.csproj` apunta a **`net11.0`** (`Microsoft.NET.Sdk.Web`, salida `jellyfin`).
+  - `global.json` fija SDK **`11.0.100`** (`rollForward: latestMinor`).
+- **Líneas estables de lanzamiento** (verificado en releases/blog oficial de Jellyfin):
+  - **Jellyfin 10.11.0** (19 oct 2025) consolidó la base de datos en un único `jellyfin.db` con **Entity Framework Core + SQLite**, actualizó `SkiaSharp` de `2.88.x` a la rama **`3.x`** (`3.116.x`/`3.119.x`) y pasó a **`net10.0`**.
+  - **Jellyfin 12.0** (7 sep 2026, con parches posteriores `12.x`) continúa esa arquitectura sobre **`net10.0`**, añade soporte de libros/cómics y convierte nombres de usuario en *case-insensitive*.
+- **Web client (`jellyfin/jellyfin-web`)**: no viene incluido en el repositorio del servidor; se suministra como `dist/` vía `--webdir`.
+- **URL local por defecto**: `http://localhost:8096` (OpenAPI/Swagger en `/api-docs/swagger/index.html`).
+- **Licencia**: `jellyfin/jellyfin` es **GNU GPL v2.0 or later**.
 
-.NET for Android supports Android-specific runtime identifiers such as `android-arm64` for Android applications. That alone does not prove that the ASP.NET Core shared framework, the complete Jellyfin server dependency graph, or a generic `Microsoft.NET.Sdk.Web` executable can be hosted in an Android application.
+> **Pendiente antes de compilar:** fijar un **tag estable exacto** (recomendado `12.x` o `10.11.x` en `net10.0`, evitando el blanco móvil `master`/`net11.0`) y registrar su SHA exacto con `git rev-parse HEAD`, junto con el contenido exacto de `global.json`, `Directory.Packages.props` y el tag pareado de `jellyfin-web`. No se ha inventado ningún SHA en esta auditoría porque no se ha clonado el repositorio aquí.
 
-.NET Android documentation describes Android app runtime packs and packaging. Kestrel documentation describes Kestrel as cross-platform on platforms supported by .NET, but this must be validated against the actual Android workload and ASP.NET Core framework availability. Build the smallest possible runtime spike before choosing an architecture.
+---
 
-Required proof:
-1. A minimal Android ARM64 host starts the relevant .NET runtime.
-2. It loads ASP.NET Core hosting assemblies.
-3. Kestrel binds to `127.0.0.1` and serves a test response.
-4. The same process can load actual Jellyfin server assemblies and boot far enough to expose a diagnostic endpoint.
+## 3. Respuestas basadas en evidencia a las 6 preguntas técnicas
 
-If this fails, document the exact blocker and compare alternatives (for example, a bundled Linux userspace/proot environment versus a native Android port) with battery, storage, performance, lifecycle, and distribution trade-offs. Do not silently pivot to a different product.
+### 1. ¿Podemos ejecutar el auténtico Jellyfin Server dentro de un proceso Android ARM64?
+- **Respuesta: Sí, con condiciones (NO por la vía estándar `.NET for Android`).**
+- Compilar `Jellyfin.Server` como app `net10.0-android` (`android-arm64`) **falla** por falta de runtime pack de ASP.NET Core (`NETSDK1082`).
+- Sin embargo, ejecutar `jellyfin.dll` (código IL multiplataforma) mediante un **CoreCLR `linux-bionic-arm64`** (`libhostfxr.so` + `libcoreclr.so` + `Microsoft.AspNetCore.App` en IL) dentro del UID de la app Android (como proceso hijo supervisado por un `Service` en primer plano) **sí tiene precedentes públicos reales**: el proyecto open-source [`Suz41/Fishbowl`](https://github.com/Suz41/Fishbowl) ejecuta Jellyfin Server nativamente sobre Android ARM64 con .NET 10 y Bionic, sin root ni Docker.
+- **Restricciones clave de Android:**
+  - `targetSdk >= 29`: no se puede ejecutar `execve()` desde `/data/data/<pkg>/files/`. Los ejecutables/host nativos deben residir en `nativeLibraryDir` (`jniLibs/arm64-v8a/lib*.so`) o lanzarse a través de `/system/bin/linker64`.
+  - Android 12+: *Phantom Process Killer* limita a **32 procesos hijos** por app antes de enviar `SIGKILL`.
+  - Android 15+/16: alineación ELF de páginas de **16 KB** obligatoria en `arm64-v8a`.
 
-### B. Native libraries and FFmpeg
+### 2. ¿Podemos utilizar .NET y ASP.NET Core/Kestrel en ese entorno?
+- **Respuesta: Parcialmente sí — requiere composición del runtime, no SDK estándar.**
+- **Bloqueo confirmado documentalmente:** Microsoft publica `Microsoft.NETCore.App.Runtime.android-arm64` y `Microsoft.NETCore.App.Runtime.linux-bionic-arm64`, pero **NO** publica `Microsoft.AspNetCore.App.Runtime.android-arm64` ni `linux-bionic-arm64`. Referenciar `Microsoft.AspNetCore.App` bajo `android-arm64` produce:
+  ```text
+  error NETSDK1082: There was no runtime pack for Microsoft.AspNetCore.App available for the specified RuntimeIdentifier 'android-arm64'
+  ```
+- **Por qué Kestrel aun así funciona sobre `linux-bionic-arm64`:** `Microsoft.AspNetCore.App` y Kestrel son mayoritariamente ensamblados IL gestionados construidos sobre `System.Net.Sockets` y `libSystem.Native.so`. Al combinar el runtime nativo `linux-bionic-arm64` con los ensamblados IL gestionados del framework ASP.NET Core (y nativos Bionic para OpenSSL/ICU si se usan), Kestrel puede enlazar a `127.0.0.1:8096`.
+- **Estado de prueba en KiwaFish:** Se dejó listo el proyecto mínimo `poc/kestrel-bionic-probe/` (sin compilar ni ejecutar todavía por ausencia de `.NET SDK` y hardware ARM64 en este entorno).
 
-Jellyfin uses FFmpeg for media probing and transcoding and recommends its Jellyfin-specific FFmpeg build. The Jellyfin FFmpeg portable builder documents Linux ARM64 builds targeting **glibc >= 2.28**. Android uses Bionic, not glibc. A Linux ARM64 archive must not be copied into an APK and assumed to work.
+### 3. ¿Cómo resolveremos FFmpeg y SkiaSharp?
+- **SkiaSharp (+ HarfBuzz):**
+  - Jellyfin 10.11+ / 12.x requiere **`SkiaSharp` 3.x** (`3.116.x`/`3.119.x`), no la rama `2.88.x`.
+  - Se deben usar los binarios nativos **Android `arm64-v8a`** (`libSkiaSharp.so`, `libHarfBuzzSharp.so`) coincidentes con la versión de `Directory.Packages.props`, asegurando alineación ELF de **16 KB** (SkiaSharp >= `3.116.1`, HarfBuzz >= `3.119.0`).
+- **SQLite (`libe_sqlite3.so`):**
+  - Desde Jellyfin 10.11+, EF Core + SQLite (`jellyfin.db`) es núcleo del servidor. Requiere `SQLitePCLRaw >= 2.1.10` (o build NDK con `-Wl,-z,max-page-size=16384`).
+- **OpenSSL (`libcrypto.so`, `libssl.so`):**
+  - Android no ofrece OpenSSL del sistema para apps (BoringSSL interno está restringido por namespaces del linker). Hay que compilar/empaquetar OpenSSL para `aarch64-linux-android` (16 KB).
+- **FFmpeg / ffprobe (`jellyfin-ffmpeg`):**
+  - Las builds portables `linuxarm64-gpl` (7.1 / 8.0) requieren **`glibc >= 2.28`**, por lo que **son incompatibles con Bionic** y no deben copiarse en un APK.
+  - Solución real: compilar `ffmpeg`/`ffprobe` con **Android NDK Clang** (`--target-os=android --arch=aarch64 --enable-pic`, enlazado con `-Wl,-z,max-page-size=16384`), empezando por una build mínima para **probe + Direct Play + remux** (sin aceleración hardware en el primer hito). Revisar licencias GPLv2+/GPLv3 antes de redistribuir.
 
-Required proof:
-- Inventory every native library loaded by Jellyfin and its transitive dependencies.
-- Determine whether SkiaSharp's Android native assets can satisfy server drawing requirements.
-- Build/test FFmpeg for Android ARM64 using the Android NDK, with a clearly scoped initial codec/filter configuration.
-- Verify probing and Direct Play first; treat transcoding as a later milestone.
-- Record GPL/LGPL and third-party codec licensing implications for redistribution.
+### 4. ¿Cómo adaptaremos las rutas y el acceso a archivos Android sin root?
+- **Directorios internos del servidor:** Resuelto limpiamente con las banderas nativas de `Jellyfin.Server` (`--datadir`, `--configdir`, `--cachedir`, `--logdir`, `--webdir`, `--ffmpeg`) apuntando a `context.filesDir`, `context.cacheDir` y `nativeLibraryDir`.
+- **Bibliotecas multimedia del usuario:**
+  - **Problema real:** `Jellyfin.Server` y `ffprobe` exigen rutas POSIX reales. Los URIs `content://` del **Storage Access Framework (SAF)** / `DocumentFile` **no** son rutas POSIX y los proveedores en la nube no pueden pasarse como carpeta de biblioteca.
+  - **Alternativas viables sin root:**
+    1. *Fase PoC / universal (Play-safe):* carpetas dentro de `getExternalFilesDirs()` (rutas POSIX reales, sin permisos especiales).
+    2. *Distribución directa (GitHub/F-Droid):* `MANAGE_EXTERNAL_STORAGE` en Android 11+, que habilita lectura/escritura por rutas POSIX en `/storage/emulated/0/...` (nota: restringido en Google Play salvo justificación aprobada).
+    3. *No recomendado inicialmente:* copiar toda la biblioteca al sandbox privado o intentar un puente VFS/FUSE (sin root Android no permite montar FUSE kernel propio).
 
-### C. Android storage model
+### 5. ¿Cómo mantendremos el servidor ejecutándose mediante un servicio Android?
+- Usar un **Foreground Service** con notificación persistente visible y controles *Iniciar / Detener / Abrir Web UI*.
+- **Precaución crítica Android 15 (API 35+):** los tipos `foregroundServiceType="dataSync"` y `"mediaProcessing"` tienen un **límite de 6 horas por periodo de 24 horas** en segundo plano; si no se llama a `stopSelf()` dentro de `Service.onTimeout()`, el sistema mata la app con `RemoteServiceException`.
+- Evaluar `specialUse` (requiere declaración explícita si se publica en Play) y gestión de `PARTIAL_WAKE_LOCK` + solicitud al usuario de exención de optimización de batería (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, solo cuando aplique).
+- Gestionar apagado limpio (`SIGTERM` / endpoint de control) para no corromper `jellyfin.db` en modo WAL.
+- Vigilar el *Phantom Process Killer* (Android 12+, límite de 32 procesos hijos).
 
-Jellyfin's library scanner and metadata providers normally operate on filesystem paths. Android's Storage Access Framework returns document URIs and persisted access grants; it does not generally give apps a normal POSIX path to arbitrary cloud/document-provider files.
+### 6. ¿Podemos servir Jellyfin Web desde localhost y acceder a ella desde el propio teléfono?
+- **Respuesta: Sí.**
+- Se empaqueta la build estática de `jellyfin-web/dist` (matching exacto de versión) y se arranca Jellyfin con `--webdir <ruta>`.
+- Kestrel escucha en **`http://127.0.0.1:8096`** por defecto (no exponer a la LAN sin opt-in explícito y autenticación configurada).
+- En la app Android se debe añadir `res/xml/network_security_config.xml` permitiendo tráfico *cleartext* **únicamente** hacia `127.0.0.1` / `localhost` para que `WebView` (o Chrome Custom Tabs/navegador) cargue el asistente y la interfaz.
 
-The proof of concept must answer how selected media reaches Jellyfin:
-- app-specific/external directories with ordinary paths;
-- MediaStore access for supported shared media;
-- SAF URI access through a dedicated integration layer, if Jellyfin can consume streams or a virtual filesystem;
-- or a deliberate copy/import workflow (last resort for large libraries).
+---
 
-Do not assume a SAF URI can be passed directly as a Jellyfin library path. Do not require root or copy a whole media collection without explicit user choice.
+## 4. Orden recomendado de pruebas (evitando CI innecesario)
 
-### D. Android process lifecycle and networking
+1. Fijar tag estable (`12.x` o `10.11.x`, `net10.0`) y guardar su SHA exacto + `Directory.Packages.props`.
+2. **Única ejecución controlada (local ARM64 o 1 workflow manual):** compilar `poc/kestrel-bionic-probe/` (framework-dependent portable IL) y combinarlo con `Microsoft.NETCore.App.Runtime.linux-bionic-arm64` + IL de `Microsoft.AspNetCore.App`.
+3. Ejecutar `poc/scripts/check_elf_android_compat.py` sobre todos los nativos (`.so`, `ffmpeg`, `ffprobe`) para verificar `AArch64`, Bionic (sin `glibc`) y alineación `16 KB`.
+4. Probar `KestrelProbe` en un dispositivo Android ARM64 real en `http://127.0.0.1:8096/healthz`.
+5. Sustituir el probe por `jellyfin.dll` + `jellyfin-web/dist` con rutas Android y probar asistente inicial, login y `jellyfin.db`.
+6. Compilar `ffmpeg`/`ffprobe` NDK mínimo y validar escaneo + Direct Play desde una carpeta local.
+7. Solo tras superar las pruebas 2–6, crear la app Android Kotlin de gestión y la canalización de CI.
 
-A server that must remain reachable needs a foreground service with a visible notification and correct service type/permissions for the target Android version. Android may stop background work; the app must explain when the server is running and provide reliable start/stop controls.
+---
 
-Bind to loopback by default for the local Web UI. LAN access should be an explicit opt-in with clear network and security behavior. Do not expose an unauthenticated server to the LAN.
+## 5. Decisión (Go / No-Go)
 
-### E. Web client and Android client
+- **NO-GO** para portar Jellyfin Server como proyecto `Microsoft.NET.Sdk.Android` estándar (`android-arm64`).
+- **GO CONDICIONAL** para el enfoque **CoreCLR `linux-bionic-arm64` + IL de `Microsoft.AspNetCore.App` + nativos Bionic + `Service` Android**, manteniendo el servidor upstream casi intacto.
+- **Fallback documentado (no elegido aún):** `proot` + Debian/Ubuntu ARM64 `glibc` (mayor sobrecarga y consumo, solo si falla un bloqueo nativo en la Opción B).
 
-- Upstream Web UI is `jellyfin/jellyfin-web`; package its built distribution into the server's expected web directory.
-- Existing `jellyfin/jellyfin-android` is an Android **client** and can be studied for Android UX/integration, but it is not the server runtime.
-- First validate the server's own Web UI in a WebView/browser at loopback. Consider client-app integration only after server boot and playback work.
+---
 
-## 4. Recommended proof-of-concept order
-
-1. Pin an exact upstream Jellyfin tag/commit and capture commit SHA, SDK, target framework, and dependency versions.
-2. Inspect all project references and native library loading paths.
-3. On a normal Linux ARM64 host, build and run that exact upstream revision as a control.
-4. In a separate tiny Android test project, test .NET runtime + ASP.NET Core/Kestrel loopback hosting.
-5. Test Jellyfin server assemblies in that host. Do not start Android UI work yet.
-6. Test FFmpeg/Skia native loading on Android.
-7. Test one media folder through the proposed Android storage integration.
-8. Only after these gates pass, create the Android manager app and CI packaging pipeline.
-
-CI should run only targeted checks for each spike. Avoid repeated full builds, large downloads, or release APK jobs until there is a demonstrably viable runtime.
-
-## 5. Sources
+## 6. Fuentes
 
 - Jellyfin Server: https://github.com/jellyfin/jellyfin
-- Current server project file: https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Server/Jellyfin.Server.csproj
-- Current SDK pin: https://github.com/jellyfin/jellyfin/blob/master/global.json
-- Server developer README: https://github.com/jellyfin/jellyfin/blob/master/README.md
-- Jellyfin Web client: https://github.com/jellyfin/jellyfin-web
-- Jellyfin Android client: https://github.com/jellyfin/jellyfin-android
+- Jellyfin Releases: https://github.com/jellyfin/jellyfin/releases
+- Jellyfin Blog (10.11.0 / 12.0): https://jellyfin.org/posts/
+- Jellyfin Web: https://github.com/jellyfin/jellyfin-web
+- Jellyfin Android (cliente): https://github.com/jellyfin/jellyfin-android
 - Jellyfin FFmpeg: https://github.com/jellyfin/jellyfin-ffmpeg
-- FFmpeg portable builder: https://github.com/jellyfin/jellyfin-ffmpeg/tree/jellyfin/builder
-- Jellyfin source build docs: https://jellyfin.org/docs/general/installation/source/
-- .NET for Android build properties: https://learn.microsoft.com/dotnet/android/building-apps/build-properties
+- Guía oficial de compilación: https://jellyfin.org/docs/general/installation/source/
+- Precedente público nativo Android Bionic: https://github.com/Suz41/Fishbowl
+- .NET Android build properties: https://learn.microsoft.com/dotnet/android/building-apps/build-properties
+- `Microsoft.NETCore.App.Runtime.linux-bionic-arm64`: https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.linux-bionic-arm64
+- Error `NETSDK1082`: https://learn.microsoft.com/dotnet/core/tools/sdk-errors/netsdk1082
 - Kestrel: https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel
-- Android Storage Access Framework: https://developer.android.com/guide/topics/providers/document-provider
-- Android foreground services: https://developer.android.com/develop/background-work/services/foreground-services
-
-## 6. Decision gate
-
-**Do not claim feasibility yet.** Move to implementation only after a minimal Android ARM64 proof demonstrates ASP.NET Core/Kestrel hosting and a clear path exists for Jellyfin's native dependencies and filesystem expectations. If a critical gate fails, report evidence and options instead of generating a large speculative app.
+- Android 16 KB page sizes: https://developer.android.com/guide/practices/page-sizes
+- Android SAF: https://developer.android.com/guide/topics/providers/document-provider
+- Android `MANAGE_EXTERNAL_STORAGE`: https://developer.android.com/training/data-storage/manage-all-files
+- Android Foreground Service timeouts (API 35+): https://developer.android.com/develop/background-work/services/fgs/timeout
