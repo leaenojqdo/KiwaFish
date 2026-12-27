@@ -1,15 +1,19 @@
 --- a/Jellyfin.Server/Program.cs
 +++ b/Jellyfin.Server/Program.cs
-@@
+@@ -62,6 +62,8 @@
+         private static IStartupLogger<JellyfinMigrationService>? _migrationLogger;
+         private static bool _optimizeDatabaseAfterMigration;
          private static string? _restoreFromBackup;
 +        private static int _embeddedStopRequested;
 +        private static CancellationTokenRegistration _embeddedStopRegistration;
-@@
-         public static Task Main(string[] args)
-@@
+ 
+         /// <summary>
+         /// The entry point of the application.
+@@ -81,6 +83,32 @@
+             return Parser.Default.ParseArguments<StartupOptions>(args)
                  .MapResult(StartApp, ErrorParsingArguments);
          }
-+
+ 
 +        /// <summary>
 +        /// Runs the upstream server under an Android-owned lifecycle token.
 +        /// The normal startup, migrations, dependency injection and HTTP pipeline remain unchanged.
@@ -36,10 +40,15 @@
 +            Volatile.Write(ref _embeddedStopRequested, 1);
 +            _jellyfinHost?.Services.GetService<IHostApplicationLifetime>()?.StopApplication();
 +        }
-@@
++
+         private static async Task StartApp(StartupOptions options)
+@@ -232,6 +260,10 @@
+                     if (options.StartupMode is null or Configuration.StartupMode.MediaServer)
+                     {
                          await _jellyfinHost.StartAsync().ConfigureAwait(false);
 +                        if (Volatile.Read(ref _embeddedStopRequested) != 0)
 +                        {
 +                            _jellyfinHost.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
 +                        }
-***
+ 
+                         if (!OperatingSystem.IsWindows() && startupConfig.UseUnixSocket())
