@@ -3,7 +3,6 @@ using Android.Content;
 using Android.OS;
 using Android.Views;
 using Android.Widget;
-using AndroidX.Core.Content;
 
 namespace KiwaFish.AndroidHost;
 
@@ -13,7 +12,6 @@ public sealed class MainActivity : Activity
     private TextView _status = null!;
     private TextView _url = null!;
     private Handler _handler = null!;
-    private readonly Runnable _refresh = new(() => { });
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
