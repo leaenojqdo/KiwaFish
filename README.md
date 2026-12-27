@@ -6,7 +6,7 @@ KiwaFish no pretende ejecutar un Linux dentro de Android ni envolver un servidor
 
 Cada versión distribuida de KiwaFish deberá generar e incorporar su correspondiente versión del motor Jellyfin adaptado para Android. La app y el motor forman un único producto: no se dependerá de un servidor externo ni de que el usuario instale manualmente un entorno Linux.
 
-> **Estado: Etapa 6 completada (ciclo inicial cerrado; sin hosting HTTP/MVC Android por `NETSDK1082`, sin `jellyfin-web dist/` por requisito `Node >= 24`, sin binarios FFmpeg `arm64-v8a` por falta de NDK ni APK de producción todavía).** Línea base `jellyfin v12.0` + `jellyfin-web v12.0` + `jellyfin-ffmpeg v8.1.3-2` / `FFmpeg n8.1.3`; **`scripts/build-engine-android.sh` compila para `android-arm64` con 0 advertencias, 0 errores y 0 fugas ASP.NET Core en 127 DLLs** (incluyendo **`KiwaFish.Engine.Host`, `Jellyfin.Networking`, `Jellyfin.LiveTv` y `Jellyfin.Server.Implementations`**), **`104/104` pruebas Etapa 3+4+5+6**, **`26/26` Etapa 1**, parche `0001-decouple-aspnetcore-android.patch` verificado y `:app:compileDebugKotlin` en verde. Ver [Estado de Etapa 6](docs/STAGE6_STATUS.md), [Estado de Etapa 5](docs/STAGE5_STATUS.md), [Estado de Etapa 4](docs/STAGE4_STATUS.md) y [Estado de Etapa 3](docs/STAGE3_STATUS.md). La propuesta `linux-bionic-arm64` queda descartada. No se han lanzado Actions.
+> **Estado: port Android no funcional todavía; el ciclo inicial de AI Studio no demostró un servidor Jellyfin arrancable.** Esta rama fija Jellyfin Server/Web `v12.4` como submódulos Git en commits upstream exactos. El hosting HTTP real, la ejecución del servidor, el enlace Kotlin↔motor, SAF conectado, FFmpeg Android y APK siguen pendientes de validación. No se han lanzado Actions.
 
 ## Principios no negociables
 
@@ -44,7 +44,7 @@ APK KiwaFish
        └── otras bibliotecas nativas verificadas
 \`\`\`
 
-La arquitectura exacta del motor todavía debe investigarse. No se da por hecho que ASP.NET Core/Kestrel pueda ejecutarse directamente sobre el runtime Android estándar. Si esa capa no es compatible, habrá que diseñar una adaptación Android del hosting HTTP y del pipeline de servidor que conserve las rutas, contratos y comportamiento de Jellyfin, en lugar de cambiar a un runtime Linux.
+La arquitectura exacta del motor todavía debe investigarse. La rama de integración fija Jellyfin Server/Web 12.4 como submódulos en `upstream/jellyfin` y `upstream/jellyfin-web`; clonar con `git clone --recurse-submodules` o ejecutar `git submodule update --init --recursive`. .NET 11 CoreCLR Android está en evaluación, pero la matriz oficial de SO Android empieza en Android 14, mientras que el dispositivo objetivo usa Android 11. No se da por hecho que ASP.NET Core/Kestrel pueda ejecutarse directamente en Android. Ver [evaluación .NET 11](docs/DOTNET11_ANDROID_FEASIBILITY.md).
 
 ## Política multimedia y transcodificación
 
