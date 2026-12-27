@@ -1,0 +1,21 @@
+# Build artifacts & local caches
+.gradle/
+build/
+**/build/
+**/bin/
+**/obj/
+node_modules/
+**/node_modules/
+dist/
+local.properties
+*.apk
+*.aab
+
+# Fetched upstream working trees (reproducible via scripts/fetch-upstream.sh + upstream/LOCK.json)
+upstream/jellyfin/
+upstream/jellyfin-web/
+
+# Temp / OS files
+.DS_Store
+*.log
+*.tmp

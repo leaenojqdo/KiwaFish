@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KiwaFish</string>
+    <string name="header_subtitle">Base Android Kotlin — Etapa 1 (motor pendiente)</string>
+    <string name="status_engine_pending">Motor Jellyfin 12.0 no enlazado todavía (Etapa 1).</string>
+    <string name="status_stopped">Servicio detenido</string>
+    <string name="status_service_active">Servicio local activo (sin motor HTTP/MVC enlazado)</string>
+    <string name="action_start_service">Iniciar servicio local</string>
+    <string name="action_stop_service">Detener servicio</string>
+    <string name="action_pick_folder">Agregar carpeta SAF</string>
+    <string name="action_check_shizuku">Comprobar Shizuku (opcional)</string>
+    <string name="storage_empty">Sin carpetas SAF autorizadas (sin permisos globales de almacenamiento).</string>
+    <string name="toggle_transcoding">Transcodificación (opt-in, desactivada por defecto)</string>
+    <string name="toggle_lan">Acceso LAN (opt-in, solo loopback por defecto)</string>
+    <string name="shizuku_unknown">Shizuku no comprobado. SAF funciona sin Shizuku.</string>
+    <string name="notif_channel_name">Servidor KiwaFish</string>
+    <string name="notif_title">KiwaFish</string>
+    <string name="notif_text">Base Etapa 1 activa (motor Jellyfin 12.0 pendiente)</string>
+    <string name="notif_action_stop">Detener</string>
+</resources>

@@ -1,0 +1,38 @@
+{
+  "baseline": "jellyfin v12.0",
+  "sourceFile": "upstream/jellyfin/Directory.Packages.props",
+  "dependencies": [
+    {
+      "name": "SkiaSharp",
+      "upstreamVersion": "3.119.4",
+      "linuxPackage": "SkiaSharp.NativeAssets.Linux",
+      "androidTarget": "SkiaSharp.NativeAssets.Android",
+      "status": "pending-stage-2"
+    },
+    {
+      "name": "HarfBuzzSharp",
+      "upstreamVersion": "8.3.1.5",
+      "linuxPackage": "HarfBuzzSharp.NativeAssets.Linux",
+      "androidTarget": "HarfBuzzSharp.NativeAssets.Android",
+      "status": "pending-stage-2"
+    },
+    {
+      "name": "SQLite (EF Core / Microsoft.Data.Sqlite)",
+      "upstreamVersion": "10.0.11",
+      "androidTarget": "SQLitePCLRaw.lib.e_sqlite3.android",
+      "status": "pending-stage-2"
+    },
+    {
+      "name": "PDFtoImage",
+      "upstreamVersion": "5.2.1",
+      "androidTarget": "multi-tfm package (verify net10.0-android)",
+      "status": "pending-stage-2"
+    },
+    {
+      "name": "FFmpeg / FFprobe",
+      "upstreamVersion": "jellyfin-ffmpeg (match v12.0)",
+      "androidTarget": "arm64-v8a NDK build + AVIOContext SAF",
+      "status": "blocked-no-ndk-in-env"
+    }
+  ]
+}
