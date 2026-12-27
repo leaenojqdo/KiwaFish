@@ -4,8 +4,8 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>KiwaFish.AspNetCoreAndroidHostPoc</RootNamespace>
     <ApplicationId>org.kiwafish.aspnetcorehostpoc</ApplicationId>
-    <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>21.0</SupportedOSPlatformVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
@@ -16,19 +16,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
-
   <ItemGroup>
-    <!--
-      ASP.NET Core does not publish an Android runtime pack. This package is used
-      only as a source of architecture-neutral managed assemblies for this PoC.
-      No Linux native library is linked or copied into the Android package.
-    -->
     <PackageReference Include="Microsoft.AspNetCore.App.Runtime.linux-arm64"
-                      Version="10.0.16"
-                      ExcludeAssets="all"
-                      GeneratePathProperty="true" />
+                      Version="10.0.16" ExcludeAssets="all" GeneratePathProperty="true" />
   </ItemGroup>
-
   <ItemGroup>
     <Reference Include="$(NuGetPackageRoot)microsoft.aspnetcore.app.runtime.linux-arm64/10.0.16/runtimes/linux-arm64/lib/net10.0/*.dll">
       <Private>true</Private>
