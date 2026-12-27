@@ -20,6 +20,38 @@ if [[ "${actual}" != "${expected}" ]]; then
   exit 1
 fi
 
+WEB_DIR="${ROOT_DIR}/upstream/jellyfin-web"
+expected_web="$(python3 - "${LOCK_FILE}" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+print(data["repositories"]["jellyfin-web"]["commitSha"])
+PY
+)"
+actual_web="$(git -C "${WEB_DIR}" rev-parse HEAD)"
+if [[ "${actual_web}" != "${expected_web}" ]]; then
+  echo "Pinned Jellyfin Web SHA mismatch: actual=${actual_web} expected=${expected_web}" >&2
+  exit 1
+fi
+expected_web_version="$(python3 - "${LOCK_FILE}" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+print(data["repositories"]["jellyfin-web"]["expectedPackageVersion"])
+PY
+)"
+actual_web_version="$(python3 - "${WEB_DIR}/package.json" <<'PY'
+import json, sys
+print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])
+PY
+)"
+if [[ "${actual_web_version}" != "${expected_web_version}" ]]; then
+  echo "Jellyfin Web package version mismatch: actual=${actual_web_version} expected=${expected_web_version}" >&2
+  exit 1
+fi
+
+test -f "${UPSTREAM_DIR}/LICENSE"
+test -f "${UPSTREAM_DIR}/Jellyfin.sln"
+echo "Verified Jellyfin Server ${actual} and Web ${actual_web} (${actual_web_version})."
+
 patches=(
   0002-embedded-host-lifecycle.patch
   0003-android-server-setup-template.patch
