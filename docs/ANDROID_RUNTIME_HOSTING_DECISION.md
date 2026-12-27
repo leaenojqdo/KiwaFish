@@ -1,3 +1,5 @@
+> **Actualización 2026-12-27:** la PoC de Kestrel sí se ejecutó en el Moto E32 Android 11/API 30 (HTTP, Range, WebSocket). La integración del Jellyfin completo sigue sin compilar ni arrancar; el estado de Actions y los siguientes gates están en [INTEGRATED_HOST_BUILD_STATUS.md](INTEGRATED_HOST_BUILD_STATUS.md). Esta decisión sigue siendo provisional, no aprobación de producción.
+
 # Decisión arquitectónica: runtime .NET, Kotlin y hosting Jellyfin
 
 **Estado:** A seleccionada para una prueba de concepto acotada; no aprobada para producción.  
