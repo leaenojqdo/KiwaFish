@@ -62,7 +62,7 @@ public sealed class KiwaFishServerService : Service
             SetState("READY", "La pantalla de arranque o Jellyfin está disponible.");
             await JellyfinEmbeddedRuntime.MonitorAsync(token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (System.OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
             SetState("FAULTED", ex.ToString());
