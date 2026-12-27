@@ -5,3 +5,5 @@ Retry after isolating the upstream CA1860 analyzer warning from warnings-as-erro
 MSBuild property list separators are escaped as %3B in the publish command.
 
 Third integrated Jellyfin 12.4 Android build: remove duplicate CA1860 editorconfig override and qualify the nested EmbeddedHostLifetime type used by SetupServer.
+
+Fourth integrated Jellyfin 12.4 Android build: correct malformed unified-diff hunk counts in startup diagnostics, Jellyfin identity, and setup shutdown patches.
