@@ -12,7 +12,7 @@
 +        public string ApplicationProductName { get; } = "Jellyfin";
 --- a/Jellyfin.Server/Migrations/JellyfinMigrationService.cs
 +++ b/Jellyfin.Server/Migrations/JellyfinMigrationService.cs
-@@ -369,3 +369,3 @@
+@@ -369,4 +369,4 @@
      private static string GetJellyfinVersion()
      {
 -        return Assembly.GetEntryAssembly()!.GetName().Version!.ToString();
