@@ -16,6 +16,11 @@ public sealed class MainActivity : Activity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu &&
+            CheckSelfPermission("android.permission.POST_NOTIFICATIONS") != Android.Content.PM.Permission.Granted)
+        {
+            RequestPermissions(new[] { "android.permission.POST_NOTIFICATIONS" }, 2001);
+        }
         _handler = new Handler(Looper.MainLooper!);
 
         var layout = new LinearLayout(this) { Orientation = Orientation.Vertical };
