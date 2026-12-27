@@ -83,7 +83,6 @@ jobs:
           dotnet publish upstream/jellyfin/Jellyfin.Server/Jellyfin.Server.csproj \
             --configuration Release --framework net10.0 --no-self-contained \
             --output artifacts/jellyfin-runtime \
-            -p:KiwaFishAndroid=true
           test -f artifacts/jellyfin-runtime/jellyfin.dll
           test -f artifacts/jellyfin-runtime/jellyfin.deps.json
           test -f artifacts/jellyfin-runtime/ServerSetupApp/index.mstemplate.html
