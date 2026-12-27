@@ -6,7 +6,7 @@ KiwaFish no pretende ejecutar un Linux dentro de Android ni envolver un servidor
 
 Cada versión distribuida de KiwaFish deberá generar e incorporar su correspondiente versión del motor Jellyfin adaptado para Android. La app y el motor forman un único producto: no se dependerá de un servidor externo ni de que el usuario instale manualmente un entorno Linux.
 
-> **Estado: port Android no funcional todavía; el ciclo inicial de AI Studio no demostró un servidor Jellyfin arrancable.** Esta rama fija Jellyfin Server/Web `v12.4` como submódulos Git en commits upstream exactos. El hosting HTTP real, la ejecución del servidor, el enlace Kotlin↔motor, SAF conectado, FFmpeg Android y APK siguen pendientes de validación. No se han lanzado Actions.
+> **Estado: integración experimental; todavía no existe un APK Jellyfin funcional validado.** Jellyfin Server/Web `v12.4` están fijados por SHA. Una PoC separada verificó Kestrel, HTTP Range y WebSocket en Android 11/API 30, pero el servidor Jellyfin completo aún no ha superado la compilación integrada. La ejecución #12 falló al aplicar el parche de identidad upstream; se está corrigiendo el preflight antes de volver a compilar. La UI Kotlin, SAF real, FFmpeg Android, plugins y arranque del servidor completo siguen pendientes.
 
 ## Principios no negociables
 
@@ -60,20 +60,20 @@ La arquitectura exacta del motor todavía debe investigarse. La rama de integrac
 |---|---|
 | Objetivo y límites de arquitectura | Definidos |
 | Port Android del motor Jellyfin | Pendiente de investigación y diseño |
-| Hosting HTTP / ASP.NET Core / Kestrel en Android | Bloqueo técnico por resolver |
+| PoC Kestrel / HTTP / Range / WebSocket en Android 11 | Verificado por separado; integración Jellyfin pendiente |
 | Reutilización de lógica upstream | Pendiente de inventario por módulos |
 | FFmpeg / FFprobe Android ARM64 | Investigar builds nativas y alcance funcional |
 | Direct Play sin FFmpeg pesado | Validar con el motor adaptado |
 | Transcodificación voluntaria | Requisito funcional; implementación pendiente |
 | SQLite, SkiaSharp y otras dependencias | Matriz Android pendiente de completar |
 | SAF y acceso a bibliotecas locales | Diseñar integración Android |
-| APK que incorpora app + motor | Objetivo de CI, todavía no implementado |
+| APK que incorpora app + motor | Workflow integrado en construcción; sin APK completo validado |
 | Compatibilidad entre versiones Android | Matriz pendiente |
-| APK funcional | No existe todavía |
+| APK funcional | No existe todavía; falta compilar y probar Jellyfin completo |
 
 ## Documentos
 
-- [Investigación inicial](docs/INITIAL_RESEARCH.md)
+- [Estado de la compilación integrada](docs/INTEGRATED_HOST_BUILD_STATUS.md)\n- [Investigación inicial](docs/INITIAL_RESEARCH.md)
 - [Matriz de viabilidad Android](docs/ANDROID_FEASIBILITY.md)
 - [Instrucciones para AI Studio](docs/AI_STUDIO_BRIEF.md)
 - [POC y artefactos exploratorios](poc/README.md)
