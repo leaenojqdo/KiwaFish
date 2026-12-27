@@ -45,9 +45,10 @@ public sealed class KiwaFishServerService : Service
 
         if (_lifetime is null)
         {
-            _lifetime = new CancellationTokenSource();
+            var lifetime = new CancellationTokenSource();
+            _lifetime = lifetime;
             SetState("STARTING", "Cargando runtime y servidor Jellyfin…");
-            _ = Task.Run(() => StartEngineAsync(_lifetime.Token));
+            _ = Task.Run(() => StartEngineAsync(lifetime.Token));
         }
         return StartCommandResult.NotSticky;
     }
@@ -57,6 +58,7 @@ public sealed class KiwaFishServerService : Service
         try
         {
             await JellyfinEmbeddedRuntime.StartAsync(this, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
             SetState("READY", "Jellyfin respondió en HTTP.");
             while (!token.IsCancellationRequested)
                 await Task.Delay(1000, token).ConfigureAwait(false);
@@ -92,8 +94,23 @@ public sealed class KiwaFishServerService : Service
     public override void OnDestroy()
     {
         _lifetime?.Cancel();
-        _ = JellyfinEmbeddedRuntime.StopAsync();
+        _lifetime?.Dispose();
+        _lifetime = null;
+        _ = StopRuntimeAfterDestroyAsync();
         base.OnDestroy();
+    }
+
+    private static async Task StopRuntimeAfterDestroyAsync()
+    {
+        try
+        {
+            await JellyfinEmbeddedRuntime.StopAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+            // The service is already being destroyed; startup/shutdown failures are
+            // reported through the persisted service state when an activity is alive.
+        }
     }
 
     public override IBinder? OnBind(Intent? intent) => null;
