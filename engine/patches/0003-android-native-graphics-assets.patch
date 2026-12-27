@@ -1,20 +1,14 @@
 --- a/Directory.Packages.props
 +++ b/Directory.Packages.props
-@@ -1,4 +1,6 @@
- <Project>
-+  <PropertyGroup>
-+  </PropertyGroup>
-@@
--  <PackageVersion Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.5" />
-+  <PackageVersion Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.5" />
-+  <PackageVersion Include="HarfBuzzSharp.NativeAssets.Android" Version="8.3.1.5" />
-@@
-   <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
-+  <PackageVersion Include="SkiaSharp.NativeAssets.Android" Version="3.119.4" />
+@@ -21,1 +21,2 @@
+     <PackageVersion Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.5" />
++    <PackageVersion Include="HarfBuzzSharp.NativeAssets.Android" Version="8.3.1.5" />
+@@ -75,1 +76,2 @@
+     <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
++    <PackageVersion Include="SkiaSharp.NativeAssets.Android" Version="3.119.4" />
 --- a/src/Jellyfin.Drawing.Skia/Jellyfin.Drawing.Skia.csproj
 +++ b/src/Jellyfin.Drawing.Skia/Jellyfin.Drawing.Skia.csproj
-@@ -20,8 +20,10 @@
-   <ItemGroup>
+@@ -23,3 +23,5 @@
 -    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" />
 +    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Condition="'$(KiwaFishAndroid)' != 'true'" />
 +    <PackageReference Include="HarfBuzzSharp.NativeAssets.Android" Condition="'$(KiwaFishAndroid)' == 'true'" />
@@ -22,4 +16,3 @@
 -    <PackageReference Include="SkiaSharp.NativeAssets.Linux" />
 +    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Condition="'$(KiwaFishAndroid)' != 'true'" />
 +    <PackageReference Include="SkiaSharp.NativeAssets.Android" Condition="'$(KiwaFishAndroid)' == 'true'" />
-     <PackageReference Include="SkiaSharp.HarfBuzz" />
