@@ -68,7 +68,7 @@ jobs:
             --configuration Release --framework net10.0 --no-self-contained \
             --output artifacts/jellyfin-runtime \
             -p:KiwaFishAndroid=true \
-            '-p:WarningsNotAsErrors=NU1902;NU1903;CA1860'
+            '-p:WarningsNotAsErrors=NU1902%3BNU1903%3BCA1860'
           test -f artifacts/jellyfin-runtime/jellyfin.dll
           test -f artifacts/jellyfin-runtime/jellyfin.deps.json
           # Never package Linux-native binaries in the Android application; keep upstream static content.
