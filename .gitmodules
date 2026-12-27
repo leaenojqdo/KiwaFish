@@ -1,9 +1,7 @@
 [submodule "upstream/jellyfin"]
 	path = upstream/jellyfin
 	url = https://github.com/jellyfin/jellyfin.git
-	branch = v12.4
 
 [submodule "upstream/jellyfin-web"]
 	path = upstream/jellyfin-web
 	url = https://github.com/jellyfin/jellyfin-web.git
-	branch = v12.4
