@@ -133,6 +133,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "All APK outputs:"
+          find android-dotnet/bin/Release/net10.0-android -type f -name '*.apk' -printf '%p (%s bytes)\n'
           APK="$(find android-dotnet/bin/Release/net10.0-android -type f -name '*-Signed.apk' -print -quit)"
           test -n "$APK"
           ls -lh "$APK"
@@ -147,13 +149,13 @@ jobs:
             echo "aapt unavailable; verifying APK entries directly."
           fi
           CONTENTS="$(unzip -Z1 "$APK")"
-          ASSEMBLY_ENTRIES="$(grep -E '^assemblies/' <<<"$CONTENTS" || true)"
-          echo "APK managed assembly/store entries:"
-          if [ -n "$ASSEMBLY_ENTRIES" ]; then
-            printf '%s\n' "$ASSEMBLY_ENTRIES"
-          else
-            echo "(no legacy assemblies/ directory; checking Mono ABI store)"
-          fi
+          echo "All managed/runtime-related entries in selected APK:"
+          printf '%s\n' "$CONTENTS" | grep -Ei 'assembl|jellyfin|lib/arm64-v8a/' | sed -n '1,160p' || true
+          echo "Managed/runtime-related entries across every APK output:"
+          while IFS= read -r candidate; do
+            echo "### $candidate"
+            unzip -Z1 "$candidate" | grep -Ei 'assembl|jellyfin|lib/arm64-v8a/' | sed -n '1,160p' || true
+          done < <(find android-dotnet/bin/Release/net10.0-android -type f -name '*.apk' | sort)
           for entry in \
             assets/jellyfin/web/index.html \
             assets/jellyfin/server/ServerSetupApp/index.mstemplate.html \
@@ -192,9 +194,10 @@ jobs:
           printf '%s\n' "$CONTENTS" | grep -E 'assets/jellyfin/(web/index.html|server/ServerSetupApp/index.mstemplate.html|server/wwwroot/api-docs/swagger/custom.css)|(^|/)jellyfin\.dll$|lib/arm64-v8a/' | sed -n '1,50p'
 
       - name: Upload integrated Android APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: kiwafish-jellyfin-12.4-android-arm64
-          path: android-dotnet/bin/Release/net10.0-android/**/*-Signed.apk
-          if-no-files-found: error
+          path: android-dotnet/bin/Release/net10.0-android/**/*.apk
+          if-no-files-found: warn
           retention-days: 7
