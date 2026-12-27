@@ -178,6 +178,7 @@ jobs:
           CONTENTS="$(unzip -Z1 "$APK")"
           for entry in \
             assets/jellyfin/web/index.html \
+            assets/jellyfin/server/ServerSetupApp/index.mstemplate.html \
             assemblies/jellyfin.dll \
             lib/arm64-v8a/libSkiaSharp.so \
             lib/arm64-v8a/libHarfBuzzSharp.so \
@@ -188,7 +189,7 @@ jobs:
               exit 1
             fi
           done
-          printf '%s\\n' "$CONTENTS" | grep -E 'assets/jellyfin/web/index.html|assemblies/jellyfin.dll|lib/arm64-v8a/' | head -50
+          printf '%s\\n' "$CONTENTS" | grep -E 'assets/jellyfin/(web/index.html|server/ServerSetupApp/index.mstemplate.html)|assemblies/jellyfin.dll|lib/arm64-v8a/' | head -50
 
       - name: Upload integrated Android APK
         uses: actions/upload-artifact@v4
