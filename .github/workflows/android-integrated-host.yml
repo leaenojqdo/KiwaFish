@@ -9,6 +9,7 @@ on:
       - .github/workflows/android-integrated-host.yml
       - android-dotnet/BUILD_TRIGGER
       - android-dotnet/KiwaFish.AndroidHost.csproj
+      - 'android-dotnet/**/*.cs'
       - scripts/collect-android-native-libs.py
 
 permissions:
