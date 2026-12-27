@@ -53,7 +53,7 @@ internal static class JellyfinEmbeddedRuntime
         finally { Gate.Release(); }
 
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
-        var deadline = DateTime.UtcNow.AddMinutes(5);
+        var deadline = DateTime.UtcNow.AddMinutes(10);
         while (DateTime.UtcNow < deadline && !token.IsCancellationRequested)
         {
             if (_serverTask?.IsFaulted == true) await _serverTask.ConfigureAwait(false);
@@ -69,7 +69,7 @@ internal static class JellyfinEmbeddedRuntime
             await Task.Delay(1000, token).ConfigureAwait(false);
         }
         token.ThrowIfCancellationRequested();
-        throw new TimeoutException("Jellyfin no respondió en http://127.0.0.1:8096/health dentro de cinco minutos.");
+        throw new TimeoutException("Jellyfin no respondió en http://127.0.0.1:8096/health dentro de diez minutos.");
     }
 
     public static async Task StopAsync()
