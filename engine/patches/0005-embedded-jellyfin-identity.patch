@@ -1,10 +1,15 @@
 --- a/Jellyfin.Server/Program.cs
 +++ b/Jellyfin.Server/Program.cs
-@@ -152,3 +152,3 @@
+@@ -148,8 +148,8 @@
+             // Use the logging framework for uncaught exceptions instead of std error
+             AppDomain.CurrentDomain.UnhandledException += (_, e)
+                 => _logger.LogCritical((Exception)e.ExceptionObject, "Unhandled Exception");
+ 
              _logger.LogInformation(
                  "Jellyfin version: {Version}",
 -                Assembly.GetEntryAssembly()!.GetName().Version!.ToString(3));
 +                typeof(Program).Assembly.GetName().Version!.ToString(3));
+ 
 --- a/Emby.Server.Implementations/ApplicationHost.cs
 +++ b/Emby.Server.Implementations/ApplicationHost.cs
 @@ -262,10 +262,10 @@
