@@ -1,0 +1,45 @@
+--- a/Jellyfin.Server/Program.cs
++++ b/Jellyfin.Server/Program.cs
+@@
+         private static string? _restoreFromBackup;
++        private static int _embeddedStopRequested;
++        private static CancellationTokenRegistration _embeddedStopRegistration;
+@@
+         public static Task Main(string[] args)
+@@
+                 .MapResult(StartApp, ErrorParsingArguments);
+         }
++
++        /// <summary>
++        /// Runs the upstream server under an Android-owned lifecycle token.
++        /// The normal startup, migrations, dependency injection and HTTP pipeline remain unchanged.
++        /// </summary>
++        public static async Task RunEmbeddedAsync(string[] args, CancellationToken cancellationToken)
++        {
++            Volatile.Write(ref _embeddedStopRequested, 0);
++            _embeddedStopRegistration = cancellationToken.Register(StopEmbedded);
++            try
++            {
++                await Main(args).ConfigureAwait(false);
++            }
++            finally
++            {
++                _embeddedStopRegistration.Dispose();
++            }
++        }
++
++        /// <summary>
++        /// Requests an orderly shutdown of the real upstream ASP.NET Core host.
++        /// </summary>
++        public static void StopEmbedded()
++        {
++            Volatile.Write(ref _embeddedStopRequested, 1);
++            _jellyfinHost?.Services.GetService<IHostApplicationLifetime>()?.StopApplication();
++        }
+@@
+                         await _jellyfinHost.StartAsync().ConfigureAwait(false);
++                        if (Volatile.Read(ref _embeddedStopRequested) != 0)
++                        {
++                            _jellyfinHost.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
++                        }
+***
