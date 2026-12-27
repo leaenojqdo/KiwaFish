@@ -2,11 +2,11 @@
 +++ b/Jellyfin.Server/Program.cs
 @@ -217,4 +217,16 @@
                  _jellyfinHost = Host.CreateDefaultBuilder()
-                     .ConfigureHostConfiguration(configuration =>
-                         configuration.AddInMemoryCollection(new Dictionary<string, string?>
-                         {
-                             [HostDefaults.ApplicationKey] = typeof(Program).Assembly.GetName().Name!
-                         }))
++                    .ConfigureHostConfiguration(configuration =>
++                        configuration.AddInMemoryCollection(new Dictionary<string, string?>
++                        {
++                            [HostDefaults.ApplicationKey] = typeof(Program).Assembly.GetName().Name!
++                        }))
                      .UseConsoleLifetime()
 -                    .ConfigureServices(services => appHost.Init(services))
 +                    .ConfigureServices(services =>
