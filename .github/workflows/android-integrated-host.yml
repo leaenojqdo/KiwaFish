@@ -162,10 +162,16 @@ jobs:
 
           echo "Android ARM64 native libraries:"
           find android-dotnet/native/arm64-v8a -maxdepth 1 -type f -printf '%f\n' | sort
-          test -f android-dotnet/native/arm64-v8a/libSkiaSharp.so
-          test -f android-dotnet/native/arm64-v8a/libHarfBuzzSharp.so
-          test -f android-dotnet/native/arm64-v8a/libe_sqlite3.so
-          test -f android-dotnet/native/arm64-v8a/libpdfium.so
+          test -s android-dotnet/native/arm64-v8a/libSkiaSharp.so
+          test -s android-dotnet/native/arm64-v8a/libHarfBuzzSharp.so
+          test -s android-dotnet/native/arm64-v8a/libe_sqlite3.so
+          test -s android-dotnet/native/arm64-v8a/libpdfium.so
+          for library in android-dotnet/native/arm64-v8a/*.so; do
+            if ! readelf -h "$library" | grep -Fq "AArch64"; then
+              echo "Native library is not ELF AArch64: $library" >&2
+              exit 1
+            fi
+          done
 
       - name: Build .NET Android APK
         run: |
