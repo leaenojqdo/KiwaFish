@@ -32,7 +32,7 @@
 +
          /// <summary>
          /// Requests an orderly shutdown of the real upstream ASP.NET Core host.
-@@ -303,14 +313,24 @@
+@@ -303,13 +313,23 @@
              catch (Exception ex)
              {
                  _restartOnShutdown = false;
