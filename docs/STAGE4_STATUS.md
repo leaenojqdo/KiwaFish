@@ -1,3 +1,5 @@
+> **Nota histórica:** este informe documenta una etapa anterior basada en Jellyfin v12.0 y en una arquitectura de adaptadores que no constituye el host integrado actual. La línea base vigente es Jellyfin Server/Web v12.4. Consultar [INTEGRATED_HOST_BUILD_STATUS.md](INTEGRATED_HOST_BUILD_STATUS.md) y [JELLYFIN_ANDROID_BOOTSTRAP.md](JELLYFIN_ANDROID_BOOTSTRAP.md).
+
 # KiwaFish — Estado de Etapa 4
 
 **Fecha de verificación:** 2026-12-26  

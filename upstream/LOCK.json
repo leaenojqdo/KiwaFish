@@ -1,13 +1,12 @@
 {
-  "baseline": "12.0.0",
-  "tagNamingNote": "Upstream Jellyfin 12 omits the patch '.0' suffix in Git tags (tag 'v12.0', not 'v12.0.0').",
-  "capturedAt": "2026-12-26",
+  "baseline": "12.4.0",
+  "tagNamingNote": "Jellyfin 12 uses X.Y release tags (for example v12.4); server reports version 12.4.0.",
+  "capturedAt": "2026-12-27",
   "repositories": {
     "jellyfin": {
       "url": "https://github.com/jellyfin/jellyfin.git",
-      "archiveUrl": "https://codeload.github.com/jellyfin/jellyfin/tar.gz/refs/tags/v12.0",
-      "tag": "v12.0",
-      "commitSha": "6c073e19ddf604b2369c638716164fdab4c952dc",
+      "tag": "v12.4",
+      "commitSha": "83d0d0e7f76e23e2e085c8ff67d28b772d35967d",
       "expectedLicenseFile": "LICENSE",
       "expectedSolutionFile": "Jellyfin.sln",
       "expectedSdkVersion": "10.0.0",
@@ -15,16 +14,10 @@
     },
     "jellyfin-web": {
       "url": "https://github.com/jellyfin/jellyfin-web.git",
-      "archiveUrl": "https://codeload.github.com/jellyfin/jellyfin-web/tar.gz/refs/tags/v12.0",
-      "tag": "v12.0",
-      "commitSha": "0e83c6a724b31f3e9b5a499244331a288c060a4a",
-      "expectedPackageVersion": "12.0.0",
+      "tag": "v12.4",
+      "commitSha": "0a580ce8df89282dfd120b6d5efb8e106da23bd5",
+      "expectedPackageVersion": "12.4.0",
       "expectedLicense": "GPL-2.0-or-later"
     }
-  },
-  "latestV12ObservedNotUsed": {
-    "tag": "v12.4",
-    "jellyfinCommitSha": "83d0d0e7f76e23e2e085c8ff67d28b772d35967d",
-    "jellyfinWebCommitSha": "0a580ce8df89282dfd120b6d5efb8e106da23bd5"
   }
 }

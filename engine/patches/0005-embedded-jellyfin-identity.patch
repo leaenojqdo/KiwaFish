@@ -1,0 +1,38 @@
+--- a/Jellyfin.Server/Program.cs
++++ b/Jellyfin.Server/Program.cs
+@@ -148,8 +148,8 @@
+             // Use the logging framework for uncaught exceptions instead of std error
+             AppDomain.CurrentDomain.UnhandledException += (_, e)
+                 => _logger.LogCritical((Exception)e.ExceptionObject, "Unhandled Exception");
+ 
+             _logger.LogInformation(
+                 "Jellyfin version: {Version}",
+-                Assembly.GetEntryAssembly()!.GetName().Version!.ToString(3));
++                typeof(Program).Assembly.GetName().Version!.ToString(3));
+ 
+--- a/Emby.Server.Implementations/ApplicationHost.cs
++++ b/Emby.Server.Implementations/ApplicationHost.cs
+@@ -262,10 +262,10 @@
+         /// Gets the current application name.
+         /// </summary>
+         /// <value>The application name.</value>
+-        public string ApplicationProductName { get; } = FileVersionInfo.GetVersionInfo(Assembly.GetEntryAssembly().Location).ProductName;
++        public string ApplicationProductName { get; } = "Jellyfin";
+ 
+         public string SystemId => _deviceId.Value;
+ 
+         /// <inheritdoc/>
+         public string Name => ApplicationProductName;
+ 
+--- a/Jellyfin.Server/Migrations/JellyfinMigrationService.cs
++++ b/Jellyfin.Server/Migrations/JellyfinMigrationService.cs
+@@ -365,8 +365,8 @@
+     }
+ 
+     private static string GetJellyfinVersion()
+     {
+-        return Assembly.GetEntryAssembly()!.GetName().Version!.ToString();
++        return typeof(JellyfinMigrationService).Assembly.GetName().Version!.ToString();
+     }
+ 
+     public async Task CleanupSystemAfterMigration(ILogger logger)

@@ -6,7 +6,7 @@ KiwaFish no pretende ejecutar un Linux dentro de Android ni envolver un servidor
 
 Cada versión distribuida de KiwaFish deberá generar e incorporar su correspondiente versión del motor Jellyfin adaptado para Android. La app y el motor forman un único producto: no se dependerá de un servidor externo ni de que el usuario instale manualmente un entorno Linux.
 
-> **Estado: Etapa 6 completada (ciclo inicial cerrado; sin hosting HTTP/MVC Android por `NETSDK1082`, sin `jellyfin-web dist/` por requisito `Node >= 24`, sin binarios FFmpeg `arm64-v8a` por falta de NDK ni APK de producción todavía).** Línea base `jellyfin v12.0` + `jellyfin-web v12.0` + `jellyfin-ffmpeg v8.1.3-2` / `FFmpeg n8.1.3`; **`scripts/build-engine-android.sh` compila para `android-arm64` con 0 advertencias, 0 errores y 0 fugas ASP.NET Core en 127 DLLs** (incluyendo **`KiwaFish.Engine.Host`, `Jellyfin.Networking`, `Jellyfin.LiveTv` y `Jellyfin.Server.Implementations`**), **`104/104` pruebas Etapa 3+4+5+6**, **`26/26` Etapa 1**, parche `0001-decouple-aspnetcore-android.patch` verificado y `:app:compileDebugKotlin` en verde. Ver [Estado de Etapa 6](docs/STAGE6_STATUS.md), [Estado de Etapa 5](docs/STAGE5_STATUS.md), [Estado de Etapa 4](docs/STAGE4_STATUS.md) y [Estado de Etapa 3](docs/STAGE3_STATUS.md). La propuesta `linux-bionic-arm64` queda descartada. No se han lanzado Actions.
+> **Estado: integración experimental; todavía no existe un APK Jellyfin funcional validado.** Jellyfin Server/Web `v12.4` están fijados por SHA. Una PoC separada verificó Kestrel, HTTP Range y WebSocket en Android 11/API 30, pero el servidor Jellyfin completo aún no ha superado la compilación integrada. La ejecución #14 ya superó el preflight real: los seis parches se aplicaron contra los submódulos fijados. La Web 12.4 compiló correctamente; el publish del servidor llegó a compilar varios proyectos upstream y encontró dos errores C# de integración (tipo de lifetime y CA1849), ya corregidos en la rama. Todavía no hay APK. La UI Kotlin, SAF real, FFmpeg Android, plugins y arranque del servidor completo siguen pendientes.
 
 ## Principios no negociables
 
@@ -44,7 +44,7 @@ APK KiwaFish
        └── otras bibliotecas nativas verificadas
 \`\`\`
 
-La arquitectura exacta del motor todavía debe investigarse. No se da por hecho que ASP.NET Core/Kestrel pueda ejecutarse directamente sobre el runtime Android estándar. Si esa capa no es compatible, habrá que diseñar una adaptación Android del hosting HTTP y del pipeline de servidor que conserve las rutas, contratos y comportamiento de Jellyfin, en lugar de cambiar a un runtime Linux.
+La arquitectura exacta del motor todavía debe investigarse. La rama de integración fija Jellyfin Server/Web 12.4 como submódulos en `upstream/jellyfin` y `upstream/jellyfin-web`; clonar con `git clone --recurse-submodules` o ejecutar `git submodule update --init --recursive`. .NET 11 CoreCLR Android está en evaluación, pero la matriz oficial de SO Android empieza en Android 14, mientras que el dispositivo objetivo usa Android 11. No se da por hecho que ASP.NET Core/Kestrel pueda ejecutarse directamente en Android. Ver [evaluación .NET 11](docs/DOTNET11_ANDROID_FEASIBILITY.md) y [decisión de arquitectura del runtime/hosting](docs/ANDROID_RUNTIME_HOSTING_DECISION.md).
 
 ## Política multimedia y transcodificación
 
@@ -60,20 +60,20 @@ La arquitectura exacta del motor todavía debe investigarse. No se da por hecho 
 |---|---|
 | Objetivo y límites de arquitectura | Definidos |
 | Port Android del motor Jellyfin | Pendiente de investigación y diseño |
-| Hosting HTTP / ASP.NET Core / Kestrel en Android | Bloqueo técnico por resolver |
+| PoC Kestrel / HTTP / Range / WebSocket en Android 11 | Verificado por separado; integración Jellyfin pendiente |
 | Reutilización de lógica upstream | Pendiente de inventario por módulos |
 | FFmpeg / FFprobe Android ARM64 | Investigar builds nativas y alcance funcional |
 | Direct Play sin FFmpeg pesado | Validar con el motor adaptado |
 | Transcodificación voluntaria | Requisito funcional; implementación pendiente |
 | SQLite, SkiaSharp y otras dependencias | Matriz Android pendiente de completar |
 | SAF y acceso a bibliotecas locales | Diseñar integración Android |
-| APK que incorpora app + motor | Objetivo de CI, todavía no implementado |
+| APK que incorpora app + motor | Workflow integrado en construcción; sin APK completo validado |
 | Compatibilidad entre versiones Android | Matriz pendiente |
-| APK funcional | No existe todavía |
+| APK funcional | No existe todavía; falta compilar y probar Jellyfin completo |
 
 ## Documentos
 
-- [Investigación inicial](docs/INITIAL_RESEARCH.md)
+- [Estado de la compilación integrada](docs/INTEGRATED_HOST_BUILD_STATUS.md)\n- [Investigación inicial](docs/INITIAL_RESEARCH.md)
 - [Matriz de viabilidad Android](docs/ANDROID_FEASIBILITY.md)
 - [Instrucciones para AI Studio](docs/AI_STUDIO_BRIEF.md)
 - [POC y artefactos exploratorios](poc/README.md)

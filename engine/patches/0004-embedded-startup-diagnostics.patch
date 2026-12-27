@@ -1,0 +1,60 @@
+--- a/Jellyfin.Server/Program.cs
++++ b/Jellyfin.Server/Program.cs
+@@ -66,5 +66,7 @@
+         private static int _embeddedStopRequested;
+         private static CancellationTokenRegistration _embeddedStopRegistration;
++        private static CancellationToken _embeddedCancellationToken;
++        private static Exception? _embeddedStartupException;
+ 
+         /// <summary>
+         /// The entry point of the application.
+@@ -93,6 +95,8 @@
+         public static async Task RunEmbeddedAsync(string[] args, CancellationToken cancellationToken)
+         {
+             Volatile.Write(ref _embeddedStopRequested, 0);
++            _embeddedCancellationToken = cancellationToken;
++            Volatile.Write(ref _embeddedStartupException, null);
+             _embeddedStopRegistration = cancellationToken.Register(StopEmbedded);
+             try
+             {
+@@ -103,8 +107,14 @@
+             finally
+             {
+-                _embeddedStopRegistration.Dispose();
++                await _embeddedStopRegistration.DisposeAsync().ConfigureAwait(false);
++                _embeddedCancellationToken = default;
+             }
+         }
+ 
++        /// <summary>
++        /// Gets the exception captured by the upstream startup path when embedded startup fails.
++        /// </summary>
++        public static Exception? EmbeddedStartupException => Volatile.Read(ref _embeddedStartupException);
++
+         /// <summary>
+         /// Requests an orderly shutdown of the real upstream ASP.NET Core host.
+@@ -313,13 +323,23 @@
+             catch (Exception ex)
+             {
+                 _restartOnShutdown = false;
++                if (_embeddedCancellationToken.CanBeCanceled)
++                {
++                    Volatile.Write(ref _embeddedStartupException, ex);
++                }
+                 _logger.LogCritical(ex, "Error while starting server");
+                 if (_setupServer!.IsAlive && !configurationCompleted)
+                 {
+                     _setupServer!.SoftStop();
+                     if (options.StartupMode is null or Configuration.StartupMode.MediaServer)
+                     {
+-                        await Task.Delay(TimeSpan.FromMinutes(10)).ConfigureAwait(false);
++                        try
++                        {
++                            await Task.Delay(TimeSpan.FromMinutes(10), _embeddedCancellationToken).ConfigureAwait(false);
++                        }
++                        catch (OperationCanceledException) when (_embeddedCancellationToken.IsCancellationRequested)
++                        {
++                        }
+                     }
+ 
+                     await _setupServer!.StopAsync().ConfigureAwait(false);

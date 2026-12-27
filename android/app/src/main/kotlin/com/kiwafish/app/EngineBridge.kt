@@ -9,7 +9,7 @@ import java.io.File
  */
 object EngineBridge {
 
-    const val JELLYFIN_BASELINE_TAG = "v12.0"
+    const val JELLYFIN_BASELINE_TAG = "v12.4"
     const val HOSTING_BLOCKER =
         "NETSDK1082: Microsoft.AspNetCore.App.Runtime.android-arm64 is unavailable on NuGet (HTTP 404)."
 

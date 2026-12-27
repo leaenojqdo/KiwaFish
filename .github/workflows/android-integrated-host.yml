@@ -1,0 +1,223 @@
+name: Build integrated KiwaFish Android host
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - work/dotnet11-jellyfin-integration
+    paths:
+      - android-dotnet/BUILD_TRIGGER
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kiwafish-integrated-android-host-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build .NET Android host with upstream Jellyfin 12.4
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout pinned upstream submodules
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.405
+
+      - name: Preflight pinned upstream and apply verified Android patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/apply-jellyfin-android-patches.sh
+
+      - name: Install Android workload
+        run: dotnet workload install android --skip-manifest-update
+
+      - name: Install Node.js for Jellyfin Web
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: upstream/jellyfin-web/package-lock.json
+
+      - name: Build matching Jellyfin Web distribution
+        working-directory: upstream/jellyfin-web
+        run: |
+          npm ci
+          npm run build:production
+          test -f dist/index.html
+          mkdir -p ../../android-dotnet/Assets/web
+          cp -a dist/. ../../android-dotnet/Assets/web/
+
+      - name: Publish genuine upstream Jellyfin Server assemblies
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet publish upstream/jellyfin/Jellyfin.Server/Jellyfin.Server.csproj \
+            --configuration Release --framework net10.0 --no-self-contained \
+            --output artifacts/jellyfin-runtime
+          test -f artifacts/jellyfin-runtime/jellyfin.dll
+          test -f artifacts/jellyfin-runtime/jellyfin.deps.json
+          test -f artifacts/jellyfin-runtime/ServerSetupApp/index.mstemplate.html
+          test -f artifacts/jellyfin-runtime/wwwroot/api-docs/swagger/custom.css
+          mkdir -p android-dotnet/Assets/server
+          cp -a artifacts/jellyfin-runtime/ServerSetupApp android-dotnet/Assets/server/
+          cp -a artifacts/jellyfin-runtime/wwwroot android-dotnet/Assets/server/
+          # Never package Linux-native binaries in the Android application; keep upstream static content.
+          find artifacts/jellyfin-runtime -type f \( -name '*.so' -o -name '*.dylib' -o -name '*.a' \) -delete
+          find artifacts/jellyfin-runtime -mindepth 1 -type d -empty -delete
+
+      - name: Add app-local ASP.NET Core managed assemblies
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=10.0.16
+          package=microsoft.aspnetcore.app.runtime.linux-arm64
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 \
+            "https://api.nuget.org/v3-flatcontainer/${package}/${version}/${package}.${version}.nupkg" \
+            --output /tmp/aspnet-runtime.nupkg
+          mkdir -p /tmp/aspnet-runtime
+          unzip -q /tmp/aspnet-runtime.nupkg -d /tmp/aspnet-runtime
+          find /tmp/aspnet-runtime/runtimes/linux-arm64/lib/net10.0 -maxdepth 1 -type f -name '*.dll' \
+            -exec cp -f {} artifacts/jellyfin-runtime/ \;
+          echo "Jellyfin + ASP.NET managed assemblies: $(find artifacts/jellyfin-runtime -maxdepth 1 -name '*.dll' | wc -l)"
+
+      - name: Collect Android ARM64 native dependencies from NuGet
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p android-dotnet/native/arm64-v8a /tmp/kiwafish-android-native
+          download_nuget() {
+            local id="$1" version="$2" folder="/tmp/kiwafish-android-native/$1"
+            local lower
+            lower="$(printf '%s' "$id" | tr '[:upper:]' '[:lower:]')"
+            mkdir -p "$folder"
+            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 \
+              "https://api.nuget.org/v3-flatcontainer/$lower/$version/$lower.$version.nupkg" \
+              --output "$folder/package.nupkg"
+            unzip -q "$folder/package.nupkg" -d "$folder/unpacked"
+            find "$folder/unpacked/runtimes/android-arm64/native" -maxdepth 1 -type f -name '*.so' \
+              -exec cp -f {} android-dotnet/native/arm64-v8a/ \;
+          }
+          # Keep Android-TFM packages out of Jellyfin.Server's net10.0 restore.
+          download_nuget HarfBuzzSharp.NativeAssets.Android 8.3.1.5
+          download_nuget SkiaSharp.NativeAssets.Android 3.119.4
+
+          # Match SQLite's Android native binary to the SQLitePCLRaw bundle actually resolved by Jellyfin.
+          sqlite_bundle_version="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          deps = json.loads(Path("artifacts/jellyfin-runtime/jellyfin.deps.json").read_text())
+          matches = [name.rsplit("/", 1)[1] for name in deps["libraries"] if name.lower().startswith("sqlitepclraw.bundle_e_sqlite3/")]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one resolved SQLitePCLRaw bundle, found: {matches}")
+          print(matches[0])
+          PY
+          )"
+          python3 - "$sqlite_bundle_version" <<'PY'
+          import sys
+          version = tuple(int(part) for part in sys.argv[1].split("."))
+          if version < (2, 1, 12):
+              raise SystemExit(
+                  f"Refusing vulnerable SQLitePCLRaw {sys.argv[1]}; "
+                  "2.1.12 or newer is required (CVE-2025-6965)."
+              )
+          print(f"SQLitePCLRaw native package version accepted: {sys.argv[1]}")
+          PY
+          download_nuget SQLitePCLRaw.lib.e_sqlite3.android "$sqlite_bundle_version"
+
+          # PDFtoImage resolves a Linux PDFium package for net10.0; mirror its exact
+          # resolved version with the Android ARM64 package.
+          pdfium_version="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          deps = json.loads(Path("artifacts/jellyfin-runtime/jellyfin.deps.json").read_text())
+          matches = [name.rsplit("/", 1)[1] for name in deps["libraries"] if name.lower().startswith("bblanchon.pdfium.linux/")]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one resolved PDFium Linux package, found: {matches}")
+          print(matches[0])
+          PY
+          )"
+          download_nuget bblanchon.PDFium.Android "$pdfium_version"
+
+          # Inspect ELF dependencies and add the NDK C++ shared runtime only when required.
+          needed_libraries="$(for library in android-dotnet/native/arm64-v8a/*.so; do
+            readelf -d "$library" 2>/dev/null
+          done | sed -n 's/.*Shared library: \[\(.*\)\].*/\1/p' | sort -u)"
+          echo "Native shared-library dependencies:"
+          printf '%s\n' "$needed_libraries"
+          if grep -Fxq "libc++_shared.so" <<<"$needed_libraries" &&
+             [ ! -f android-dotnet/native/arm64-v8a/libc++_shared.so ]; then
+            NDK_CXX="$(find "$ANDROID_HOME/ndk" -path '*/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so' -print -quit)"
+            test -n "$NDK_CXX"
+            cp "$NDK_CXX" android-dotnet/native/arm64-v8a/libc++_shared.so
+          fi
+
+          echo "Android ARM64 native libraries:"
+          find android-dotnet/native/arm64-v8a -maxdepth 1 -type f -printf '%f\n' | sort
+          test -s android-dotnet/native/arm64-v8a/libSkiaSharp.so
+          test -s android-dotnet/native/arm64-v8a/libHarfBuzzSharp.so
+          test -s android-dotnet/native/arm64-v8a/libe_sqlite3.so
+          test -s android-dotnet/native/arm64-v8a/libpdfium.so
+          for library in android-dotnet/native/arm64-v8a/*.so; do
+            if ! readelf -h "$library" | grep -Fq "AArch64"; then
+              echo "Native library is not ELF AArch64: $library" >&2
+              exit 1
+            fi
+          done
+
+      - name: Build .NET Android APK
+        run: |
+          dotnet build android-dotnet/KiwaFish.AndroidHost.csproj \
+            --configuration Release \
+            -p:AndroidBuildApplicationPackage=true \
+            -p:JellyfinRuntimeDir="$GITHUB_WORKSPACE/artifacts/jellyfin-runtime"
+
+      - name: Inspect APK contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find android-dotnet/bin/Release/net10.0-android -type f -name '*-Signed.apk' -print -quit)"
+          test -n "$APK"
+          ls -lh "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print 2>/dev/null | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print 2>/dev/null | sort -V | tail -n 1)"
+          if [ -n "$AAPT" ]; then
+            "$AAPT" dump badging "$APK" > /tmp/kiwafish-apk-badging.txt
+            head -12 /tmp/kiwafish-apk-badging.txt
+          else
+            echo "aapt unavailable; verifying APK entries directly."
+          fi
+          CONTENTS="$(unzip -Z1 "$APK")"
+          for entry in \
+            assets/jellyfin/web/index.html \
+            assets/jellyfin/server/ServerSetupApp/index.mstemplate.html \
+            assets/jellyfin/server/wwwroot/api-docs/swagger/custom.css \
+            assemblies/jellyfin.dll \
+            lib/arm64-v8a/libSkiaSharp.so \
+            lib/arm64-v8a/libHarfBuzzSharp.so \
+            lib/arm64-v8a/libe_sqlite3.so \
+            lib/arm64-v8a/libpdfium.so; do
+            if ! grep -Fxq "$entry" <<<"$CONTENTS"; then
+              echo "Required APK entry is missing: $entry" >&2
+              exit 1
+            fi
+          done
+          printf '%s\n' "$CONTENTS" | grep -E 'assets/jellyfin/(web/index.html|server/ServerSetupApp/index.mstemplate.html|server/wwwroot/api-docs/swagger/custom.css)|assemblies/jellyfin.dll|lib/arm64-v8a/' | head -50
+
+      - name: Upload integrated Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kiwafish-jellyfin-12.4-android-arm64
+          path: android-dotnet/bin/Release/net10.0-android/**/*-Signed.apk
+          if-no-files-found: error
+          retention-days: 7

@@ -4,49 +4,46 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCK_FILE="${ROOT_DIR}/upstream/LOCK.json"
 
-if [[ ! -f "${LOCK_FILE}" ]]; then
-  echo "ERROR: Missing ${LOCK_FILE}" >&2
+command -v git >/dev/null || { echo "ERROR: git is required" >&2; exit 1; }
+command -v python3 >/dev/null || { echo "ERROR: python3 is required" >&2; exit 1; }
+
+if [[ ! -f "${LOCK_FILE}" || ! -f "${ROOT_DIR}/.gitmodules" ]]; then
+  echo "ERROR: Missing upstream lock or .gitmodules" >&2
   exit 1
 fi
 
-fetch_repo() {
-  local name="$1"
-  local url="$2"
-  local archive_url="$3"
-  local tag="$4"
-  local expected_sha="$5"
-  local dest="${ROOT_DIR}/upstream/${name}"
+echo "=== Initializing pinned Jellyfin source submodules ==="
+git -C "${ROOT_DIR}" submodule sync --recursive
+git -C "${ROOT_DIR}" submodule update --init --recursive
 
-  echo "=== Verifying remote ref for ${name} (${tag}) ==="
-  local remote_sha
-  remote_sha="$(git ls-remote "${url}" "refs/tags/${tag}" | awk 'NR==1 {print $1}')"
-  if [[ -z "${remote_sha}" ]]; then
-    echo "ERROR: Tag ${tag} not found on ${url}" >&2
-    exit 1
-  fi
-  if [[ "${remote_sha}" != "${expected_sha}" ]]; then
-    echo "ERROR: SHA mismatch for ${name}: remote=${remote_sha} expected=${expected_sha}" >&2
-    exit 1
-  fi
-  echo "Remote SHA verified: ${remote_sha}"
-
-  rm -rf "${dest}"
-  mkdir -p "${dest}"
-  echo "Downloading ${archive_url} ..."
-  curl -sSL "${archive_url}" | tar -xz --strip-components=1 -C "${dest}"
-
-  local count
-  count="$(find "${dest}" -type f | wc -l | tr -d ' ')"
-  echo "Extracted ${name}: ${count} files into ${dest}"
-}
-
-python3 - "${LOCK_FILE}" <<'PY' | while IFS='|' read -r name url archive tag sha; do
-import json, sys
-data = json.load(open(sys.argv[1], encoding="utf-8"))
-for name, info in data["repositories"].items():
-    print(f"{name}|{info['url']}|{info['archiveUrl']}|{info['tag']}|{info['commitSha']}")
+python3 - "${LOCK_FILE}" "${ROOT_DIR}" <<'PY'
+import json, pathlib, subprocess, sys
+lock = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+root = pathlib.Path(sys.argv[2])
+failed = False
+for name, info in lock["repositories"].items():
+    path = root / "upstream" / name
+    expected = info["commitSha"]
+    if not (path / ".git").exists():
+        print(f"ERROR: {name} submodule is not initialized: {path}")
+        failed = True
+        continue
+    actual = subprocess.check_output(
+        ["git", "-C", str(path), "rev-parse", "HEAD"], text=True
+    ).strip()
+    if actual != expected:
+        print(f"ERROR: {name} checkout mismatch: actual={actual} expected={expected}")
+        failed = True
+        continue
+    print(f"OK: {name} {info['tag']} @ {actual}")
+    for required in (info.get("expectedLicenseFile"), info.get("expectedSolutionFile")):
+        if required and not (path / required).is_file():
+            print(f"ERROR: {name} missing required file: {required}")
+            failed = True
+    if name == "jellyfin-web" and not (path / "package.json").is_file():
+        print("ERROR: jellyfin-web missing package.json")
+        failed = True
+if failed:
+    sys.exit(1)
+print("Both upstream submodules match upstream/LOCK.json.")
 PY
-  fetch_repo "${name}" "${url}" "${archive}" "${tag}" "${sha}"
-done
-
-echo "Done. Both upstream repositories match upstream/LOCK.json."

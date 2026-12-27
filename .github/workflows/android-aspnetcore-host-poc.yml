@@ -1,0 +1,70 @@
+name: Android ASP.NET Core host PoC
+
+on:
+  push:
+    branches:
+      - work/dotnet11-jellyfin-integration
+    paths:
+      - experiments/aspnetcore-android-host/**
+      - .github/workflows/android-aspnetcore-host-poc.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-aspnetcore-host-poc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android-poc:
+    name: Build .NET 10 Android app-local Kestrel PoC
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: experiments/aspnetcore-android-host
+    steps:
+      - name: Check out KiwaFish
+        uses: actions/checkout@v5
+
+      - name: Verify pinned SDK and preinstalled Android SDK
+        run: |
+          set -euo pipefail
+          dotnet --version
+          printf 'Android platforms: '
+          find "$ANDROID_HOME/platforms" -mindepth 1 -maxdepth 1 -type d -printf '%f '
+          echo
+          printf 'Android build tools: '
+          find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f '
+          echo
+          printf 'Android NDKs: '
+          find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d -printf '%f '
+          echo
+
+      - name: Install only the .NET Android workload
+        run: dotnet workload install android --skip-manifest-update
+
+      - name: Restore the isolated PoC
+        run: dotnet restore AspNetCoreAndroidHostPoc.csproj
+
+      - name: Build Android APK
+        run: dotnet build AspNetCoreAndroidHostPoc.csproj --configuration Release --no-restore
+
+      - name: Inspect generated APK
+        run: |
+          set -euo pipefail
+          APK="$(find bin/Release/net10.0-android -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          ls -lh "$APK"
+          echo "APK archive entries:"
+          unzip -l "$APK" | grep -E 'lib/(arm64-v8a|x86_64)/' | head -30
+          echo "Manifest package and SDK metadata:"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -8
+
+      - name: Upload experimental APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aspnetcore-android-host-poc-apk
+          path: experiments/aspnetcore-android-host/bin/Release/net10.0-android/**/*.apk
+          if-no-files-found: error
+          retention-days: 5

@@ -1,0 +1,48 @@
+--- a/Jellyfin.Server/Program.cs
++++ b/Jellyfin.Server/Program.cs
+@@ -217,4 +217,16 @@
+                 _jellyfinHost = Host.CreateDefaultBuilder()
++                    .ConfigureHostConfiguration(configuration =>
++                        configuration.AddInMemoryCollection(new Dictionary<string, string?>
++                        {
++                            [HostDefaults.ApplicationKey] = typeof(Program).Assembly.GetName().Name!
++                        }))
+                     .UseConsoleLifetime()
+-                    .ConfigureServices(services => appHost.Init(services))
++                    .ConfigureServices(services =>
++                    {
++                        appHost.Init(services);
++                        if (_embeddedCancellationToken.CanBeCanceled)
++                        {
++                            services.AddSingleton<IHostLifetime, EmbeddedHostLifetime>();
++                        }
++                    })
+                     .ConfigureWebHostDefaults(webHostBuilder =>
+@@ -479,2 +491,12 @@
+     }
++
++    internal sealed class EmbeddedHostLifetime : IHostLifetime
++    {
++        public EmbeddedHostLifetime()
++        {
++        }
++
++        public Task WaitForStartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
++        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
++    }
+ }
+--- a/Jellyfin.Server/ServerSetupApp/SetupServer.cs
++++ b/Jellyfin.Server/ServerSetupApp/SetupServer.cs
+@@ -102,6 +102,11 @@
+         _startupServer = Host.CreateDefaultBuilder(["hostBuilder:reloadConfigOnChange=false"])
+-            .UseConsoleLifetime()
++            .ConfigureHostConfiguration(configuration =>
++                configuration.AddInMemoryCollection(new Dictionary<string, string?>
++                {
++                    [HostDefaults.ApplicationKey] = typeof(Jellyfin.Server.Program).Assembly.GetName().Name!
++                }))
+             .UseSerilog()
+             .ConfigureServices(serv =>
+             {
++                serv.AddSingleton<IHostLifetime, Jellyfin.Server.EmbeddedHostLifetime>();
+                 serv.AddSingleton(this);

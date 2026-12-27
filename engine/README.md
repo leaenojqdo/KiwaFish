@@ -4,7 +4,7 @@ Este directorio separa las adaptaciones específicas de Android del código upst
 
 ## Estructura
 
-- `adapters/` — Adaptadores administrados Android (SAF/`IFileSystem`, política Direct Play / transcodificación opt-in, red loopback por defecto, compatibilidad de plugins y contrato opcional Shizuku). Reservado para Etapa 2+.
+- `adapters/` — Adaptadores administrados Android (SAF/`IFileSystem`, política Direct Play / transcodificación opt-in, red loopback por defecto, compatibilidad de plugins y contrato opcional Shizuku). En integración gradual; no sustituye los servicios upstream.
 - `patches/` — Parches mínimos y reproducibles contra `upstream/jellyfin/` (para mantener upstream auditable y actualizable).
 
 ## Restricciones vigentes
@@ -12,4 +12,4 @@ Este directorio separa las adaptaciones específicas de Android del código upst
 - Sin CoreCLR `linux-bionic-arm64` como runtime externo Linux.
 - Sin `proot`, `rootfs`, contenedores ni Fishbowl.
 - Conservar APIs, controladores, bibliotecas y sistema de plugins upstream.
-- Requiere `.NET SDK 10.x` (no instalado por defecto en el entorno actual) para compilar proyectos C# en etapas posteriores.
+- El host Android principal de esta fase está en `android-dotnet/`; su compilación se realiza en GitHub Actions con .NET 10 y Android workload. El proyecto `android/` sigue siendo el prototipo Kotlin anterior.

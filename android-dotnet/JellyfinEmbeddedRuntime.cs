@@ -1,0 +1,205 @@
+using System.Net.Http;
+using System.Xml.Linq;
+using Android.Content;
+using Android.Content.Res;
+using Jellyfin.Server;
+
+namespace KiwaFish.AndroidHost;
+
+/// <summary>
+/// Starts the real upstream Jellyfin Server entry point from the managed assemblies
+/// linked into the .NET Android APK. Jellyfin owns its normal ASP.NET Core/Kestrel pipeline.
+/// </summary>
+internal static class JellyfinEmbeddedRuntime
+{
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static Task? _serverTask;
+
+    public static async Task StartAsync(Context context, CancellationToken token)
+    {
+        await Gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            if (_serverTask is not { IsCompleted: false })
+            {
+                var root = Path.Combine(context.FilesDir!.AbsolutePath, "jellyfin");
+                await StageServerSetupTemplateAsync(context, root, token).ConfigureAwait(false);
+
+                var webDirectory = Path.Combine(root, "web");
+                Directory.CreateDirectory(webDirectory);
+                await StageWebAssetsAsync(context, webDirectory, token).ConfigureAwait(false);
+                if (!File.Exists(Path.Combine(webDirectory, "index.html")))
+                    throw new FileNotFoundException("No se encontró la distribución real de Jellyfin Web dentro del APK.");
+
+                var data = Path.Combine(root, "data");
+                var config = Path.Combine(root, "config");
+                var cache = Path.Combine(root, "cache");
+                var logs = Path.Combine(root, "logs");
+                foreach (var directory in new[] { data, config, cache, logs }) Directory.CreateDirectory(directory);
+
+                EnsureLoopbackNetworkConfig(config);
+                var args = new[]
+                {
+                    "--datadir", data,
+                    "--configdir", config,
+                    "--cachedir", cache,
+                    "--logdir", logs,
+                    "--webdir", webDirectory,
+                    "--nonetchange"
+                };
+
+                // This is the pinned upstream Program.Main orchestration with a cancellation-aware
+                // lifecycle wrapper applied by engine/patches/0002-embedded-host-lifecycle.patch.
+                _serverTask = Program.RunEmbeddedAsync(args, token);
+            }
+        }
+        finally { Gate.Release(); }
+
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        var deadline = DateTime.UtcNow.AddMinutes(10);
+        while (DateTime.UtcNow < deadline && !token.IsCancellationRequested)
+        {
+            if (Program.EmbeddedStartupException is { } startupFailure)
+                throw new InvalidOperationException("Jellyfin informó un error durante el arranque.", startupFailure);
+            if (_serverTask?.IsFaulted == true) await _serverTask.ConfigureAwait(false);
+            if (_serverTask?.IsCompleted == true)
+                throw new InvalidOperationException("El proceso upstream de Jellyfin terminó antes de responder.");
+            try
+            {
+                using var response = await client.GetAsync("http://127.0.0.1:8096/health", token).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode) return;
+            }
+            catch (HttpRequestException) { }
+            catch (TaskCanceledException) when (!token.IsCancellationRequested) { }
+
+            // During startup, upstream SetupServer intentionally serves its status page
+            // with HTTP 503 while the main Jellyfin host is still initializing. Treat that
+            // HTML page as available so the user can watch progress instead of waiting for
+            // main-host /health before the UI can be opened.
+            try
+            {
+                using var setupResponse = await client.GetAsync("http://127.0.0.1:8096/", token).ConfigureAwait(false);
+                if (setupResponse.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable &&
+                    string.Equals(setupResponse.Content.Headers.ContentType?.MediaType, "text/html", StringComparison.OrdinalIgnoreCase))
+                    return;
+            }
+            catch (HttpRequestException) { }
+            catch (TaskCanceledException) when (!token.IsCancellationRequested) { }
+            await Task.Delay(1000, token).ConfigureAwait(false);
+        }
+        token.ThrowIfCancellationRequested();
+        throw new TimeoutException("Jellyfin no respondió en http://127.0.0.1:8096/health dentro de diez minutos.");
+    }
+
+    public static async Task MonitorAsync(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            if (Program.EmbeddedStartupException is { } startupException)
+                throw new InvalidOperationException("Jellyfin reported a startup failure.", startupException);
+
+            var serverTask = _serverTask;
+            if (serverTask is null)
+                throw new InvalidOperationException("Jellyfin upstream startup task disappeared unexpectedly.");
+            if (serverTask.IsCompleted)
+            {
+                await serverTask.ConfigureAwait(false);
+                throw new InvalidOperationException("Jellyfin upstream server exited unexpectedly.");
+            }
+            await Task.Delay(1000, token).ConfigureAwait(false);
+        }
+    }
+
+    public static async Task StopAsync()
+    {
+        Program.StopEmbedded();
+        if (_serverTask is not null)
+        {
+            var completed = await Task.WhenAny(_serverTask, Task.Delay(TimeSpan.FromSeconds(60))).ConfigureAwait(false);
+            if (completed != _serverTask)
+                throw new TimeoutException("Jellyfin no completó el apagado ordenado en 60 segundos.");
+            await _serverTask.ConfigureAwait(false);
+            _serverTask = null;
+        }
+    }
+
+    private static async Task StageServerSetupTemplateAsync(Context context, string root, CancellationToken token)
+    {
+        const string templateAsset = "jellyfin/server/ServerSetupApp/index.mstemplate.html";
+        var serverDirectory = Path.Combine(root, "server");
+        var templatePath = Path.Combine(serverDirectory, "ServerSetupApp", "index.mstemplate.html");
+        Directory.CreateDirectory(Path.GetDirectoryName(templatePath)!);
+        await using (var input = context.Assets!.Open(templateAsset))
+        await using (var output = File.Create(templatePath))
+            await input.CopyToAsync(output, token).ConfigureAwait(false);
+
+        // Preserve Jellyfin's server-side static resources (Swagger/Redoc) and make
+        // them the ASP.NET Core content root for UseStaticFiles().
+        await CopyAssetTreeAsync(
+            context.Assets!,
+            "jellyfin/server/wwwroot",
+            Path.Combine(serverDirectory, "wwwroot"),
+            token).ConfigureAwait(false);
+        Environment.CurrentDirectory = serverDirectory;
+
+        // Upstream SetupServer reads this template before it starts the main Kestrel host.
+        Environment.SetEnvironmentVariable("JELLYFIN_SERVER_SETUP_TEMPLATE", templatePath);
+    }
+
+    private static async Task StageWebAssetsAsync(Context context, string destination, CancellationToken token)
+    {
+        var marker = Path.Combine(destination, ".kiwafish-web-staged");
+        if (File.Exists(marker) &&
+            string.Equals(await File.ReadAllTextAsync(marker, token).ConfigureAwait(false), "12.4", StringComparison.Ordinal))
+            return;
+        if (Directory.Exists(destination))
+            foreach (var file in Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories))
+                File.Delete(file);
+        await CopyAssetTreeAsync(context.Assets!, "jellyfin/web", destination, token).ConfigureAwait(false);
+        Directory.CreateDirectory(destination);
+        await File.WriteAllTextAsync(marker, "12.4", token).ConfigureAwait(false);
+    }
+
+    private static async Task CopyAssetTreeAsync(AssetManager assets, string assetPath, string destination, CancellationToken token)
+    {
+        var children = assets.List(assetPath) ?? Array.Empty<string>();
+        if (children.Length == 0)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            await using var input = assets.Open(assetPath);
+            await using var output = File.Create(destination);
+            await input.CopyToAsync(output, token).ConfigureAwait(false);
+            return;
+        }
+        Directory.CreateDirectory(destination);
+        foreach (var child in children)
+            await CopyAssetTreeAsync(assets, assetPath + "/" + child, Path.Combine(destination, child), token).ConfigureAwait(false);
+    }
+
+    private static void EnsureLoopbackNetworkConfig(string configDirectory)
+    {
+        var path = Path.Combine(configDirectory, "network.xml");
+        var document = File.Exists(path)
+            ? XDocument.Load(path)
+            : new XDocument(new XElement("NetworkConfiguration"));
+        var root = document.Root ?? new XElement("NetworkConfiguration");
+        if (document.Root is null)
+            document.Add(root);
+
+        // This first integrated build is intentionally loopback-only. Reapply these
+        // values on every start so an earlier wizard/configuration cannot expose Kestrel
+        // or Jellyfin discovery on the LAN before the LAN feature is implemented.
+        root.SetElementValue("EnableIPv4", true);
+        root.SetElementValue("EnableIPv6", false);
+        root.SetElementValue("EnableRemoteAccess", false);
+        root.SetElementValue("AutoDiscovery", false);
+        var addresses = root.Element("LocalNetworkAddresses");
+        if (addresses is null)
+        {
+            addresses = new XElement("LocalNetworkAddresses");
+            root.Add(addresses);
+        }
+        addresses.ReplaceNodes(new XElement("string", "127.0.0.1"));
+        document.Save(path);
+    }
+}

@@ -1,0 +1,14 @@
+--- a/Jellyfin.Server/ServerSetupApp/SetupServer.cs
++++ b/Jellyfin.Server/ServerSetupApp/SetupServer.cs
+@@ -91,8 +91,9 @@ public sealed class SetupServer : IDisposable
+     public async Task RunAsync()
+     {
+         ReportActivity(StartupActivity.Starting);
+-        _startupUiRenderer = await StartupUiRenderer.CreateAsync(
+-            Path.Combine(AppContext.BaseDirectory, "ServerSetupApp", "index.mstemplate.html")).ConfigureAwait(false);
++        var templatePath = Environment.GetEnvironmentVariable("JELLYFIN_SERVER_SETUP_TEMPLATE")
++            ?? Path.Combine(AppContext.BaseDirectory, "ServerSetupApp", "index.mstemplate.html");
++        _startupUiRenderer = await StartupUiRenderer.CreateAsync(templatePath).ConfigureAwait(false);
+ 
+         ThrowIfDisposed();
+         var retryAfterValue = TimeSpan.FromSeconds(5);

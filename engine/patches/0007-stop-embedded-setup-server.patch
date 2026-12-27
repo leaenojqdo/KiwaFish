@@ -1,0 +1,58 @@
+--- a/Jellyfin.Server/ServerSetupApp/SetupServer.cs
++++ b/Jellyfin.Server/ServerSetupApp/SetupServer.cs
+@@ -231,5 +231,13 @@
++    internal void RequestStop()
++    {
++        if (IsAlive)
++        {
++            _startupServer?.Services.GetService<IHostApplicationLifetime>()?.StopApplication();
++        }
++    }
++
+     /// <summary>
+     /// Stops the Setup server.
+     /// </summary>
+     /// <returns>A task. Duh.</returns>
+     public async Task StopAsync()
+--- a/Jellyfin.Server/Program.cs
++++ b/Jellyfin.Server/Program.cs
+@@ -119,4 +119,5 @@
+         {
+             Volatile.Write(ref _embeddedStopRequested, 1);
+             _jellyfinHost?.Services.GetService<IHostApplicationLifetime>()?.StopApplication();
++            _setupServer?.RequestStop();
+         }
+@@ -146,6 +147,13 @@
+             _logger = _loggerFactory.CreateLogger("Main");
+             StartupLogger.Logger = new StartupLogger(_logger);
+ 
++            if (Volatile.Read(ref _embeddedStopRequested) != 0)
++            {
++                await _setupServer.StopAsync().ConfigureAwait(false);
++                _setupServer.Dispose();
++                return;
++            }
++
+             // Use the logging framework for uncaught exceptions instead of std error
+             AppDomain.CurrentDomain.UnhandledException += (_, e)
+                 => _logger.LogCritical((Exception)e.ExceptionObject, "Unhandled Exception");
+@@ -189,5 +197,12 @@
+             SetupServer.ReportActivity(StartupActivity.Initializing);
+             await ApplyStartupMigrationAsync(appPaths, startupConfig, options).ConfigureAwait(false);
+ 
++            if (Volatile.Read(ref _embeddedStopRequested) != 0)
++            {
++                await _setupServer.StopAsync().ConfigureAwait(false);
++                _setupServer.Dispose();
++                return;
++            }
++
+             do
+             {
+@@ -216,5 +231,5 @@
+                 }
+-            } while (_restartOnShutdown);
++            } while (_restartOnShutdown && Volatile.Read(ref _embeddedStopRequested) == 0);
+ 
+             _setupServer.Dispose();
+         }

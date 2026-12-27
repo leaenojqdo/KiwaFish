@@ -24,7 +24,7 @@ namespace KiwaFish.Engine.Host;
 /// </summary>
 public sealed class KiwaFishEngineBootstrap
 {
-    public const string BaselineTag = "v12.0";
+    public const string BaselineTag = "v12.4";
 
     private readonly Lock _gate = new();
     private readonly List<KiwaFishLibraryRoot> _libraries = [];
