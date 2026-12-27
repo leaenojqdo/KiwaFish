@@ -48,7 +48,7 @@ class MainActivity : Activity(), EngineController.Listener {
         }
 
         column.addView(text(getString(R.string.app_name), 26f, bold = true))
-        column.addView(text("Integración nativa, motor Jellyfin v12.0 y pruebas (Etapa 6)", 14f, bottomMarginDp = 16))
+        column.addView(text("Integración Android experimental · Jellyfin Server 12.4", 14f, bottomMarginDp = 16))
 
         statusView = text("", 15f, bold = true, bottomMarginDp = 6)
         column.addView(statusView)
