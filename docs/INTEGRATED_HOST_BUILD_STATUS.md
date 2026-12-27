@@ -42,7 +42,7 @@ No se debe confundir la corrección de estos fallos de preparación con una comp
 - El host Android ejecuta el Program.Main real de Jellyfin mediante RunEmbeddedAsync; no recrea sus controladores ni endpoints.
 - El paquete ASP.NET Core Linux ARM64 se usa solo como fuente de assemblies administrados app-local. No se copian bibliotecas Linux nativas.
 - Las bibliotecas nativas se recogen separadamente para Android ARM64 (SkiaSharp, HarfBuzzSharp, SQLite y PDFium) y deben superar auditoría ELF y comprobación dentro del APK.
-- Los recursos Web y de setup se empaquetan como Android Assets y se extraen a almacenamiento privado.
+- Los recursos Web y de setup se empaquetan como Android Assets y se extraen a almacenamiento privado. El assembly store de Mono se desactiva temporalmente para que el APK contenga `assemblies/jellyfin.dll` como entrada verificable individual.
 - El primer host escucha solo en loopback. No hay exposición LAN en esta fase.
 - La UI C# mínima de android-dotnet/ es una carcasa experimental; no es todavía la UI Kotlin definitiva.
 
@@ -55,9 +55,9 @@ No se debe confundir la corrección de estos fallos de preparación con una comp
 5. **Contenido estático:** confirmar que ServerSetupApp/index.mstemplate.html, wwwroot y todo jellyfin-web/dist aparecen en el APK y se extraen correctamente.
 6. **Arranque y apagado:** probar el host Setup, migraciones, Kestrel principal, cancelación durante cada fase, liberación SQLite y reinicio.
 7. **Identidad del ensamblado:** el entry assembly del APK es KiwaFish, no Jellyfin; todos los usos relevantes de Assembly.GetEntryAssembly() deben revisarse contra el código fijado.
-8. **Firma y actualizaciones:** el build usa firma temporal de CI; no es todavía una clave persistente de producción y puede no permitir actualización in-place entre APK.
-9. **Compatibilidad del dispositivo:** Android 11/API 30 es objetivo empírico; la matriz oficial de soporte .NET no equivale al mínimo técnico de API.
-10. **Funciones fuera del primer gate:** SAF real, FFmpeg/FFprobe Android, carga de plugins, LAN, servicio resistente a presión de memoria y UI Kotlin integrada.
+8. **Almacenamiento de assemblies:** se desactivó `AndroidUseAssemblyStore`/compresión para verificar el DLL real por nombre; la próxima run debe confirmar que el workload respeta esa configuración.\n9. **Firma y actualizaciones:** el build usa firma temporal de CI; no es todavía una clave persistente de producción y puede no permitir actualización in-place entre APK.
+10. **Compatibilidad del dispositivo:** Android 11/API 30 es objetivo empírico; la matriz oficial de soporte .NET no equivale al mínimo técnico de API.
+11. **Funciones fuera del primer gate:** SAF real, FFmpeg/FFprobe Android, carga de plugins, LAN, servicio resistente a presión de memoria y UI Kotlin integrada.
 
 ## 6. Orden de aceptación para la próxima ejecución
 
