@@ -1,6 +1,6 @@
 --- a/Jellyfin.Server/ServerSetupApp/SetupServer.cs
 +++ b/Jellyfin.Server/ServerSetupApp/SetupServer.cs
-@@ -231,6 +231,14 @@
+@@ -231,5 +231,13 @@
 +    internal void RequestStop()
 +    {
 +        if (IsAlive)
@@ -16,13 +16,13 @@
      public async Task StopAsync()
 --- a/Jellyfin.Server/Program.cs
 +++ b/Jellyfin.Server/Program.cs
-@@ -117,4 +117,5 @@
+@@ -119,4 +119,5 @@
          {
              Volatile.Write(ref _embeddedStopRequested, 1);
              _jellyfinHost?.Services.GetService<IHostApplicationLifetime>()?.StopApplication();
 +            _setupServer?.RequestStop();
          }
-@@ -145,6 +146,13 @@
+@@ -146,6 +147,13 @@
              _logger = _loggerFactory.CreateLogger("Main");
              StartupLogger.Logger = new StartupLogger(_logger);
  
@@ -36,7 +36,7 @@
              // Use the logging framework for uncaught exceptions instead of std error
              AppDomain.CurrentDomain.UnhandledException += (_, e)
                  => _logger.LogCritical((Exception)e.ExceptionObject, "Unhandled Exception");
-@@ -181,5 +189,12 @@
+@@ -189,5 +197,12 @@
              SetupServer.ReportActivity(StartupActivity.Initializing);
              await ApplyStartupMigrationAsync(appPaths, startupConfig, options).ConfigureAwait(false);
  
@@ -49,7 +49,7 @@
 +
              do
              {
-@@ -202,5 +216,5 @@
+@@ -216,5 +231,5 @@
                  }
 -            } while (_restartOnShutdown);
 +            } while (_restartOnShutdown && Volatile.Read(ref _embeddedStopRequested) == 0);
