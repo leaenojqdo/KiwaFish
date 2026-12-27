@@ -60,18 +60,6 @@ jobs:
           git -C upstream/jellyfin apply --check ../../engine/patches/0007-stop-embedded-setup-server.patch
           git -C upstream/jellyfin apply ../../engine/patches/0007-stop-embedded-setup-server.patch
           python3 scripts/prepare-jellyfin-android.py upstream/jellyfin
-          # The pinned upstream .editorconfig promotes CA1860 to error, but this source
-          # snapshot contains seven CA1860 violations under SDK 10.0.405. Downgrade
-          # only that analyzer in this disposable checkout; keep every other rule strict.
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("upstream/jellyfin/.editorconfig")
-          content = path.read_text()
-          old = "dotnet_diagnostic.CA1860.severity = error"
-          if content.count(old) != 1:
-              raise SystemExit("Expected exactly one upstream CA1860 severity declaration.")
-          path.write_text(content.replace(old, "dotnet_diagnostic.CA1860.severity = suggestion", 1))
-          PY
 
       - name: Build matching Jellyfin Web distribution
         working-directory: upstream/jellyfin-web
