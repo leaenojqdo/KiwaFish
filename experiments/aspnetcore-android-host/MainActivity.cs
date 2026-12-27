@@ -1,20 +1,12 @@
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
 using System.Net.WebSockets;
-using System.Runtime.InteropServices;
 using System.Text;
 using Android.App;
+using Android.Content;
 using Android.OS;
 using Android.Widget;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Hosting;
-
-[assembly: Android.App.UsesPermission(Android.Manifest.Permission.Internet)]
 
 namespace KiwaFish.AspNetCoreAndroidHostPoc;
 
@@ -24,146 +16,97 @@ namespace KiwaFish.AspNetCoreAndroidHostPoc;
     Exported = true)]
 public sealed class MainActivity : Activity
 {
-    // Deliberately separate from Jellyfin's conventional HTTP/HTTPS ports (8096/8920).
-    // This is a PoC port only; the production server port will be configurable.
     private const int TestPort = 18096;
     private TextView? _status;
-    private WebApplication? _application;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
 
+        var layout = new LinearLayout(this)
+        {
+            Orientation = Orientation.Vertical
+        };
+        layout.SetPadding(24, 32, 24, 24);
+
         _status = new TextView(this)
         {
-            Text = "Starting .NET 10 Android + ASP.NET Core network tests...",
+            Text = "Starting KiwaFish foreground service...",
             TextSize = 15
         };
-        _status.SetPadding(24, 32, 24, 32);
-        SetContentView(_status);
+        layout.AddView(_status, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MatchParent, 0, 1));
 
-        _ = StartKestrelAsync();
+        var stopButton = new Button(this) { Text = "Stop server" };
+        stopButton.Click += (_, _) =>
+        {
+            StopService(new Intent(this, typeof(KiwaFishServerService)));
+            SetStatus("Stop requested. The foreground service and Kestrel host are shutting down.");
+        };
+        layout.AddView(stopButton, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
+
+        SetContentView(layout);
+
+        var serviceIntent = new Intent(this, typeof(KiwaFishServerService));
+        if (Build.VERSION.SdkInt >= BuildVersionCodes.O)
+            StartForegroundService(serviceIntent);
+        else
+            StartService(serviceIntent);
+
+        _ = RunSelfTestsAsync();
     }
 
-    private async Task StartKestrelAsync()
+    private async Task RunSelfTestsAsync()
     {
         try
         {
-            var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+
+            string health = "";
+            Exception? lastError = null;
+            while (!timeout.IsCancellationRequested)
             {
-                Args = Array.Empty<string>(),
-                ApplicationName = typeof(MainActivity).Assembly.GetName().Name,
-                ContentRootPath = FilesDir?.AbsolutePath ?? CacheDir?.AbsolutePath
-            });
-
-            // Bind all IPv4 interfaces. Kestrel's bind is the port-conflict check.
-            builder.WebHost.UseKestrel(options => options.Listen(IPAddress.Any, TestPort));
-
-            var app = builder.Build();
-            app.UseWebSockets();
-
-            app.MapGet("/health", () => Results.Json(new
-            {
-                ok = true,
-                framework = RuntimeInformation.FrameworkDescription,
-                os = RuntimeInformation.OSDescription,
-                android = OperatingSystem.IsAndroid(),
-                architecture = RuntimeInformation.ProcessArchitecture.ToString(),
-                bind = "0.0.0.0",
-                port = TestPort,
-                endpoints = new[] { "/health", "/range", "/ws" }
-            }));
-
-            // Deterministic in-memory payload for HTTP Range validation.
-            var rangePayload = Enumerable.Range(0, 256 * 1024)
-                .Select(index => (byte)(index % 251))
-                .ToArray();
-            app.MapGet("/range", () => Results.File(
-                rangePayload,
-                contentType: "application/octet-stream",
-                enableRangeProcessing: true));
-
-            // WebSocket echo endpoint.
-            app.Map("/ws", async context =>
-            {
-                if (!context.WebSockets.IsWebSocketRequest)
+                try
                 {
-                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                    await context.Response.WriteAsync("WebSocket upgrade required.");
-                    return;
+                    health = await client.GetStringAsync(
+                        $"http://127.0.0.1:{TestPort}/health", timeout.Token);
+                    lastError = null;
+                    break;
                 }
-
-                using var socket = await context.WebSockets.AcceptWebSocketAsync();
-                var buffer = new byte[8192];
-
-                while (socket.State == WebSocketState.Open)
+                catch (Exception exception) when (
+                    exception is HttpRequestException or TaskCanceledException)
                 {
-                    using var message = new MemoryStream();
-                    WebSocketReceiveResult received;
-                    do
-                    {
-                        received = await socket.ReceiveAsync(
-                            new ArraySegment<byte>(buffer), CancellationToken.None);
-
-                        if (received.MessageType == WebSocketMessageType.Close)
-                        {
-                            await socket.CloseAsync(
-                                WebSocketCloseStatus.NormalClosure,
-                                "PoC client closed",
-                                CancellationToken.None);
-                            return;
-                        }
-
-                        message.Write(buffer, 0, received.Count);
-                    }
-                    while (!received.EndOfMessage);
-
-                    await socket.SendAsync(
-                        new ArraySegment<byte>(message.ToArray()),
-                        received.MessageType,
-                        endOfMessage: true,
-                        CancellationToken.None);
+                    lastError = exception;
+                    await Task.Delay(350, timeout.Token);
                 }
-            });
+            }
 
-            await app.StartAsync();
-            _application = app;
+            if (lastError is not null)
+                throw new InvalidOperationException(
+                    "Foreground service did not expose /health before the timeout.", lastError);
 
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-            var health = await client.GetStringAsync(
-                $"http://127.0.0.1:{TestPort}/health", timeout.Token);
-
-            var rangeResult = await RunRangeSelfTestAsync(client, rangePayload, timeout.Token);
-            var websocketResult = await RunWebSocketSelfTestAsync(timeout.Token);
-            var addresses = GetLanAddresses();
-            var addressText = addresses.Count == 0
-                ? "No LAN IPv4 address detected. Connect the phone to Wi-Fi."
-                : string.Join("\n", addresses.Select(address =>
-                    $"http://{address}:{TestPort}/health"));
+            var range = await RunRangeSelfTestAsync(client, timeout.Token);
+            var websocket = await RunWebSocketSelfTestAsync(timeout.Token);
 
             SetStatus(
-                "Kestrel test server is running.\n\n" +
+                "Foreground service is hosting Kestrel.\n\n" +
+                "Service start: PASS\n" +
                 $"Loopback HTTP: PASS\n{health}\n\n" +
-                $"HTTP Range (206 + exact bytes): {rangeResult}\n" +
-                $"WebSocket echo round-trip: {websocketResult}\n\n" +
-                "LAN bind: PASS (0.0.0.0; external reachability is not tested here)\n" +
-                "LAN address candidates:\n" + addressText +
-                $"\n\nOptional external check: http://<phone-ip>:{TestPort}/health" +
-                "\nKeep this screen open. The next milestone is Android foreground-service hosting.");
+                $"HTTP Range (206 + exact bytes): {range}\n" +
+                $"WebSocket echo round-trip: {websocket}\n\n" +
+                "Foreground notification should remain visible after leaving this screen.\n" +
+                "Use Stop server to stop Kestrel.");
         }
         catch (Exception exception)
         {
-            SetStatus(
-                $"Kestrel could not start on test port {TestPort}. " +
-                "The port may already be occupied, or Android may have rejected the bind.\n\n" +
-                exception);
+            SetStatus("Foreground-service host test failed:\n\n" + ShortError(exception));
         }
     }
 
     private static async Task<string> RunRangeSelfTestAsync(
         HttpClient client,
-        byte[] payload,
         CancellationToken cancellationToken)
     {
         try
@@ -175,7 +118,7 @@ public sealed class MainActivity : Activity
             using var response = await client.SendAsync(
                 request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            var expected = payload.Skip(100).Take(100).ToArray();
+            var expected = Enumerable.Range(100, 100).Select(index => (byte)(index % 251));
             var range = response.Content.Headers.ContentRange;
 
             var passed =
@@ -201,8 +144,7 @@ public sealed class MainActivity : Activity
         try
         {
             using var socket = new ClientWebSocket();
-            var uri = new Uri($"ws://127.0.0.1:{TestPort}/ws");
-            await socket.ConnectAsync(uri, cancellationToken);
+            await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{TestPort}/ws"), cancellationToken);
 
             var sent = Encoding.UTF8.GetBytes("KiwaFish-WebSocket-self-test-Android");
             await socket.SendAsync(
@@ -224,14 +166,11 @@ public sealed class MainActivity : Activity
             }
             while (!result.EndOfMessage);
 
-            var passed =
-                result.MessageType == WebSocketMessageType.Text &&
-                received.ToArray().SequenceEqual(sent);
+            var passed = result.MessageType == WebSocketMessageType.Text &&
+                         received.ToArray().SequenceEqual(sent);
 
             await socket.CloseAsync(
-                WebSocketCloseStatus.NormalClosure,
-                "Self-test complete",
-                cancellationToken);
+                WebSocketCloseStatus.NormalClosure, "Self-test complete", cancellationToken);
 
             return passed ? "PASS (message echoed byte-for-byte)" : "FAIL (echo mismatch)";
         }
@@ -244,30 +183,7 @@ public sealed class MainActivity : Activity
     private static string ShortError(Exception exception)
     {
         var message = exception.GetBaseException().Message.Replace('\n', ' ').Replace('\r', ' ');
-        return message.Length > 180 ? message[..180] : message;
-    }
-
-    private static List<string> GetLanAddresses()
-    {
-        var addresses = new List<string>();
-        foreach (var network in NetworkInterface.GetAllNetworkInterfaces())
-        {
-            if (network.OperationalStatus != OperationalStatus.Up)
-                continue;
-
-            foreach (var unicast in network.GetIPProperties().UnicastAddresses)
-            {
-                var address = unicast.Address;
-                if (address.AddressFamily == AddressFamily.InterNetwork &&
-                    !IPAddress.IsLoopback(address) &&
-                    !address.ToString().StartsWith("169.254.", StringComparison.Ordinal))
-                {
-                    addresses.Add(address.ToString());
-                }
-            }
-        }
-
-        return addresses.Distinct().ToList();
+        return message.Length > 220 ? message[..220] : message;
     }
 
     private void SetStatus(string message)
@@ -277,24 +193,5 @@ public sealed class MainActivity : Activity
             if (_status is not null)
                 _status.Text = message;
         });
-    }
-
-    protected override async void OnDestroy()
-    {
-        if (_application is not null)
-        {
-            try
-            {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-                await _application.StopAsync(timeout.Token);
-                await _application.DisposeAsync();
-            }
-            catch
-            {
-                // Best-effort shutdown for this isolated foreground-only PoC.
-            }
-        }
-
-        base.OnDestroy();
     }
 }
