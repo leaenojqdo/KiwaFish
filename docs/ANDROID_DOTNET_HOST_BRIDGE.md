@@ -7,8 +7,8 @@ The existing `android/` Gradle application cannot load Jellyfin's managed assemb
 The first integrated APK is built from `android-dotnet/KiwaFish.AndroidHost.csproj`:
 - .NET 10 Android with Mono runtime, ARM64 only, minimum Android API 30.
 - A small native Android Activity and foreground Service.
-- Genuine Jellyfin Server 12.4 publish output staged from APK assets and loaded into the app's .NET runtime.
-- App-local ASP.NET Core managed assemblies from the tested .NET 10.0.16 runtime pack.
+- Genuine Jellyfin Server 12.4 publish output linked as managed assemblies into the .NET Android APK.
+- App-local ASP.NET Core managed assemblies from the tested .NET 10.0.16 runtime pack, referenced alongside Jellyfin.
 - The matching Jellyfin Web 12.4 production distribution built from the pinned web submodule.
 - Android ARM64 native libraries selected from NuGet assets, including the Android Skia/HarfBuzz variants.
 
