@@ -1,6 +1,6 @@
 --- a/Jellyfin.Server/ServerSetupApp/SetupServer.cs
 +++ b/Jellyfin.Server/ServerSetupApp/SetupServer.cs
-@@ -234,2 +234,10 @@
+@@ -234,4 +234,12 @@
      /// <returns>A task. Duh.</returns>
 +    internal void RequestStop()
 +    {
@@ -21,7 +21,7 @@
              _jellyfinHost?.Services?.GetService<IHostApplicationLifetime>()?.StopApplication();
 +            _setupServer?.RequestStop();
          }
-@@ -145,4 +146,11 @@
+@@ -145,6 +146,13 @@
              _logger = _loggerFactory.CreateLogger("Main");
              StartupLogger.Logger = new StartupLogger(_logger);
  
@@ -35,7 +35,7 @@
              // Use the logging framework for uncaught exceptions instead of std error
              AppDomain.CurrentDomain.UnhandledException += (_, e)
                  => _logger.LogCritical((Exception)e.ExceptionObject, "Unhandled Exception");
-@@ -181,5 +189,11 @@
+@@ -181,5 +189,12 @@
              SetupServer.ReportActivity(StartupActivity.Initializing);
              await ApplyStartupMigrationAsync(appPaths, startupConfig, options).ConfigureAwait(false);
  
