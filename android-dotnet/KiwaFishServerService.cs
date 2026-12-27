@@ -59,9 +59,8 @@ public sealed class KiwaFishServerService : Service
         {
             await JellyfinEmbeddedRuntime.StartAsync(this, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
-            SetState("READY", "La interfaz de configuración o Jellyfin respondió en HTTP.");
-            while (!token.IsCancellationRequested)
-                await Task.Delay(1000, token).ConfigureAwait(false);
+            SetState("READY", "La pantalla de arranque o Jellyfin está disponible.");
+            await JellyfinEmbeddedRuntime.MonitorAsync(token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
