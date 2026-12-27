@@ -103,16 +103,16 @@ Esto confirma que el runtime base Android y el targeting pack ASP.NET Core exist
 
 Además, la issue [dotnet/sdk #29567](https://github.com/dotnet/sdk/issues/29567), que pregunta por usar `Microsoft.AspNetCore.App` como servidor Blazor accesible desde otros dispositivos Android, sigue abierta y fue marcada stale en diciembre de 2026. En 2022 un miembro del equipo indicó que esa capacidad no estaba en la hoja de ruta. Es una señal adicional de que no debemos suponer soporte oficial de hosting ASP.NET Core en Android.
 
-La siguiente inspección de Actions descarga solo el paquete ASP.NET Core Linux ARM64 para contar DLL administradas y bibliotecas nativas. Es una investigación de si se podría construir un paquete app-local propio; no se pretende reutilizar bibliotecas Linux nativas en Android.
+La siguiente inspección de Actions descargó únicamente el paquete ASP.NET Core Linux ARM64 10.0.16. El paquete contiene 141 entradas DLL y cero entradas `.so`. Esto abre la posibilidad de estudiar un empaquetado app-local de assemblies administrados con el runtime Android, pero no demuestra que sean automáticamente portables ni que el pipeline arranque: hay que verificar formato, dependencias transitivas, APIs de plataforma, resolución de assemblies, TLS y Kestrel en Android. No se pretende reutilizar bibliotecas Linux nativas en Android.
 
 ## 9. Gates de prueba requeridos
 
-1. Consultar disponibilidad/versiones exactas de runtime packs .NET y ASP.NET Core para Android arm64.
-2. Crear un proyecto mínimo .NET 10 Android con CoreCLR opt-in que muestre runtime/ABI/API y arranque desde APK.
-3. Ejecutarlo en Android 11/API 30 (dispositivo real) y Android 14+ (plataforma oficialmente listada).
-4. Medir si Android 11 funciona como compatibilidad empírica, distinguiéndola de soporte oficial.
+1. Terminar de inspeccionar el contenido del runtime pack Linux: formato de las DLL, dependencias nativas y referencias de plataforma.
+2. Crear una prueba mínima .NET 10 Android con Mono (predeterminado) y otra con CoreCLR opt-in; no incluir Jellyfin todavía.
+3. Probar carga dinámica de assemblies y dependencias de plugins en ambos runtimes.
+4. Ejecutar las pruebas en Android 11/API 30 real y Android 14+ (plataforma oficialmente listada).
 5. Comprobar sockets loopback, bind a LAN, almacenamiento privado, SAF vía ContentResolver, SQLite, seek, cancellation, WebSockets y foreground service.
-6. Probar el paquete y referencias exactas de `Microsoft.AspNetCore.App` y `Microsoft.AspNetCore.Server.Kestrel`; verificar un runtime pack Android compatible.
+6. Probar el empaquetado app-local del shared framework ASP.NET Core real, sin los contratos falsos actuales.
 7. Ejecutar una aplicación ASP.NET Core real con MVC, DI, middleware, auth, WebSockets y Kestrel en el dispositivo.
 8. Solo después compilar e iniciar `Jellyfin.Server` sin reemplazar su Program/Startup/CoreAppHost.
 9. Ejecutar smoke tests contra endpoints reales de Jellyfin y reproducir un archivo Direct Play desde Jellyfin Web.
