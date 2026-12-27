@@ -1,6 +1,6 @@
 --- a/Jellyfin.Server/ServerSetupApp/SetupServer.cs
 +++ b/Jellyfin.Server/ServerSetupApp/SetupServer.cs
-@@ -76,8 +76,9 @@ public sealed class SetupServer : IDisposable
+@@ -91,8 +91,9 @@ public sealed class SetupServer : IDisposable
      public async Task RunAsync()
      {
          ReportActivity(StartupActivity.Starting);
