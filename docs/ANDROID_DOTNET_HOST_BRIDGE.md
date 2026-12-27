@@ -41,7 +41,7 @@ The first device build creates a Jellyfin network configuration bound to `127.0.
 
 Workflow: `.github/workflows/android-integrated-host.yml` (manual dispatch only, to avoid repeated Actions runs).
 
-It verifies the exact pinned Server/Web submodule SHAs, applies the two Android patches in the CI checkout only, builds the matching Web distribution, publishes the real Server assemblies, adds app-local ASP.NET Core assemblies and Android native assets, then creates an ARM64 APK.
+It verifies the exact pinned Server/Web submodule SHAs, applies the upstream lifecycle patch and exact-match Android native-asset preparation script in the CI checkout only, builds the matching Web distribution, publishes the real Server assemblies, adds app-local ASP.NET Core assemblies and Android native assets, then creates an ARM64 APK.
 
 ## Explicitly unverified / not included in this first milestone
 
