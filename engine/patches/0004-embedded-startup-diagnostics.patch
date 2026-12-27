@@ -20,7 +20,7 @@
 @@ -103,8 +107,14 @@
              finally
              {
- -                _embeddedStopRegistration.Dispose();
+-                _embeddedStopRegistration.Dispose();
 +                await _embeddedStopRegistration.DisposeAsync().ConfigureAwait(false);
 +                _embeddedCancellationToken = default;
              }
