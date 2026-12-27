@@ -154,7 +154,13 @@ jobs:
               exit 1
             fi
           done
-          JELLYFIN_DLL_ENTRY="$(grep -E '(^|/)jellyfin\.dll'assets/jellyfin/(web/index.html|server/ServerSetupApp/index.mstemplate.html|server/wwwroot/api-docs/swagger/custom.css)|assemblies/jellyfin.dll|lib/arm64-v8a/' | head -50
+          JELLYFIN_DLL_ENTRY="$(grep -E '(^|/)jellyfin\.dll$' <<<"$CONTENTS" | head -n 1 || true)"
+          if [ -z "$JELLYFIN_DLL_ENTRY" ]; then
+            echo "Jellyfin managed assembly is missing from the APK." >&2
+            exit 1
+          fi
+          echo "Jellyfin managed assembly found in APK: $JELLYFIN_DLL_ENTRY"
+          printf '%s\n' "$CONTENTS" | grep -E 'assets/jellyfin/(web/index.html|server/ServerSetupApp/index.mstemplate.html|server/wwwroot/api-docs/swagger/custom.css)|(^|/)jellyfin\.dll$|lib/arm64-v8a/' | head -50
 
       - name: Upload integrated Android APK
         uses: actions/upload-artifact@v4
