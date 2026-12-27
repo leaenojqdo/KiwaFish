@@ -1,3 +1,5 @@
+> **Decisión vigente 2026-12-27:** para el primer host que debe funcionar en Android 11/API 30 se usa .NET 10 + Mono, no .NET 11 CoreCLR. La evaluación de .NET 11 que sigue es investigación de compatibilidad futura y no describe el TFM del build actual. No subir minSdk para excluir el Moto E32.
+
 # .NET 11 en KiwaFish: evaluación de compatibilidad Android
 
 **Fecha:** 2026-12-27  
