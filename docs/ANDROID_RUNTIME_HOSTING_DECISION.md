@@ -157,3 +157,10 @@ Do not immediately replace ASP.NET Core or downgrade Jellyfin. First classify th
 5. **No acceptable compatibility path:** report Android 11 as unsupported rather than silently changing minSdk or shipping a server that only partially works.
 
 Any transport adaptation must pass HTTP/1.1, range requests, streaming, cancellation, TLS, WebSockets, keep-alive, concurrent clients, authentication middleware, reverse-proxy headers where used, graceful shutdown, and LAN binding tests. API 30 is not assumed to be the cause until a failing test identifies an OS-specific dependency.
+
+
+## PoC build result (2026-12-27)
+
+The first isolated .NET 10 Android + Mono build completed successfully and produced a signed APK. The APK archive was approximately 65.5 MB and included both arm64-v8a and x86_64 assemblies/runtime payloads. This confirms the app-local ASP.NET Core managed references can pass Android packaging, but it is not a runtime/Kestrel success: no Android device executed the app yet.
+
+The project is now restricted to `android-arm64` for the user's ARM64 Moto E32 test and to avoid shipping an unused x86_64 payload. A follow-up Actions run is rebuilding and inspecting the ABI and manifest before its APK is offered for device testing.
