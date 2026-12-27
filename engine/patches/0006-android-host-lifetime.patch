@@ -13,11 +13,15 @@
 +                        }
 +                    })
                      .ConfigureWebHostDefaults(webHostBuilder =>
-@@ -467,2 +474,8 @@
+@@ -467,2 +474,12 @@
      }
 +
 +    internal sealed class EmbeddedHostLifetime : IHostLifetime
 +    {
++        public EmbeddedHostLifetime()
++        {
++        }
++
 +        public Task WaitForStartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 +        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 +    }
