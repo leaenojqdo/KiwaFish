@@ -9,6 +9,7 @@
     <SupportedOSPlatformVersion>30</SupportedOSPlatformVersion>
     <TargetSdkVersion>35</TargetSdkVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidManifest>AndroidManifest.xml</AndroidManifest>
     <AndroidUseAapt2>true</AndroidUseAapt2>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -18,6 +19,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <AndroidNativeLibrary Include="$(MSBuildThisFileDirectory)native\arm64-v8a\*.so" />
     <AndroidAsset Include="$(JellyfinRuntimeDir)\**\*" Link="jellyfin/runtime/%(RecursiveDir)%(Filename)%(Extension)" />
     <AndroidAsset Include="$(MSBuildThisFileDirectory)Assets\web\**\*" Link="jellyfin/web/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
