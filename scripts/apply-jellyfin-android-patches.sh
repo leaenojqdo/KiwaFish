@@ -78,5 +78,19 @@ grep -Fq 'typeof(JellyfinMigrationService).Assembly.GetName().Version!.ToString(
 grep -Fq 'internal sealed class EmbeddedHostLifetime : IHostLifetime' "${UPSTREAM_DIR}/Jellyfin.Server/Program.cs"
 grep -Fq 'JELLYFIN_SERVER_SETUP_TEMPLATE' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
 grep -Fq 'RequestStop()' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
+grep -Fq 'HostDefaults.ApplicationKey' "${UPSTREAM_DIR}/Jellyfin.Server/Program.cs"
+grep -Fq 'HostDefaults.ApplicationKey' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
+grep -Fq 'services.AddSingleton<IHostLifetime, EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/Program.cs"
+grep -Fq 'serv.AddSingleton<IHostLifetime, Jellyfin.Server.Program.EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
+if grep -Fq '.UseConsoleLifetime()' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"; then
+  echo "SetupServer still registers ConsoleLifetime, which uses unsupported console signals on Android." >&2
+  exit 1
+fi
+if grep -Fq 'Assembly.GetEntryAssembly()' "${UPSTREAM_DIR}/Jellyfin.Server/Program.cs" ||
+   grep -Fq 'Assembly.GetEntryAssembly()' "${UPSTREAM_DIR}/Emby.Server.Implementations/ApplicationHost.cs" ||
+   grep -Fq 'Assembly.GetEntryAssembly()' "${UPSTREAM_DIR}/Jellyfin.Server/Migrations/JellyfinMigrationService.cs"; then
+  echo "A Jellyfin identity path still depends on the Android host entry assembly." >&2
+  exit 1
+fi
 
 echo "All pinned Jellyfin patches applied and post-patch assertions passed."
