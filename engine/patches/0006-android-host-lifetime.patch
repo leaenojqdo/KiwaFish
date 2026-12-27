@@ -1,6 +1,6 @@
 --- a/Jellyfin.Server/Program.cs
 +++ b/Jellyfin.Server/Program.cs
-@@ -217,4 +217,12 @@
+@@ -217,4 +217,11 @@
                  _jellyfinHost = Host.CreateDefaultBuilder()
                      .UseConsoleLifetime()
 -                    .ConfigureServices(services => appHost.Init(services))
@@ -13,7 +13,7 @@
 +                        }
 +                    })
                      .ConfigureWebHostDefaults(webHostBuilder =>
-@@ -467,2 +475,8 @@
+@@ -467,2 +474,8 @@
      }
 +
 +    internal sealed class EmbeddedHostLifetime : IHostLifetime
