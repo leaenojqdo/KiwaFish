@@ -1,0 +1,126 @@
+name: Build integrated KiwaFish Android host
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - work/dotnet11-jellyfin-integration
+    paths:
+      - android-dotnet/**
+      - engine/patches/0002-embedded-host-lifecycle.patch
+      - .github/workflows/android-integrated-host.yml
+      - upstream/LOCK.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kiwafish-integrated-android-host-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build .NET Android host with upstream Jellyfin 12.4
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout pinned upstream submodules
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.405
+
+      - name: Install Android workload
+        run: dotnet workload install android --skip-manifest-update
+
+      - name: Install Node.js for Jellyfin Web
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: upstream/jellyfin-web/package-lock.json
+
+      - name: Verify upstream pins and apply minimal embedded-lifecycle patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C upstream/jellyfin rev-parse HEAD)" = "83d0d0e7f76e23e2e085c8ff67d28b772d35967d"
+          test "$(git -C upstream/jellyfin-web rev-parse HEAD)" = "0a580ce8df89282dfd120b6d5efb8e106da23bd5"
+          git -C upstream/jellyfin apply --check ../../engine/patches/0002-embedded-host-lifecycle.patch
+          git -C upstream/jellyfin apply ../../engine/patches/0002-embedded-host-lifecycle.patch
+
+      - name: Build matching Jellyfin Web distribution
+        working-directory: upstream/jellyfin-web
+        run: |
+          npm ci
+          npm run build:production
+          test -f dist/index.html
+          mkdir -p ../../android-dotnet/Assets/web
+          cp -a dist/. ../../android-dotnet/Assets/web/
+
+      - name: Publish genuine upstream Jellyfin Server assemblies
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet publish upstream/jellyfin/Jellyfin.Server/Jellyfin.Server.csproj \
+            --configuration Release --framework net10.0 --no-self-contained \
+            --output artifacts/jellyfin-runtime
+          test -f artifacts/jellyfin-runtime/jellyfin.dll
+          test -f artifacts/jellyfin-runtime/jellyfin.deps.json
+
+      - name: Add app-local ASP.NET Core managed assemblies
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=10.0.16
+          package=microsoft.aspnetcore.app.runtime.linux-arm64
+          curl --fail --silent --show-error --location \
+            "https://api.nuget.org/v3-flatcontainer/${package}/${version}/${package}.${version}.nupkg" \
+            --output /tmp/aspnet-runtime.nupkg
+          mkdir -p /tmp/aspnet-runtime
+          unzip -q /tmp/aspnet-runtime.nupkg -d /tmp/aspnet-runtime
+          find /tmp/aspnet-runtime/runtimes/linux-arm64/lib/net10.0 -maxdepth 1 -type f -name '*.dll' \
+            -exec cp -f {} artifacts/jellyfin-runtime/ \;
+          echo "Jellyfin assemblies: $(find artifacts/jellyfin-runtime -maxdepth 1 -name '*.dll' | wc -l)"
+          echo "ASP.NET assemblies copied: $(find /tmp/aspnet-runtime/runtimes/linux-arm64/lib/net10.0 -maxdepth 1 -name '*.dll' | wc -l)"
+
+      - name: Collect Android ARM64 native dependencies from restored NuGet packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p android-dotnet/native/arm64-v8a
+          while IFS= read -r file; do
+            cp -n "$file" android-dotnet/native/arm64-v8a/
+          done < <(find "$HOME/.nuget/packages" -path '*/runtimes/android-arm64/native/*.so' -type f | sort)
+          echo "Android ARM64 native libraries:"
+          find android-dotnet/native/arm64-v8a -maxdepth 1 -type f -printf '%f\n' | sort
+          echo "If no Android native libraries are present, the first server startup is expected to expose the missing native dependency."
+
+      - name: Build .NET Android APK
+        run: |
+          dotnet build android-dotnet/KiwaFish.AndroidHost.csproj \
+            --configuration Release \
+            -p:JellyfinRuntimeDir="$GITHUB_WORKSPACE/artifacts/jellyfin-runtime"
+
+      - name: Inspect APK contents and Android metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find android-dotnet/bin/Release/net10.0-android -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          ls -lh "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -12
+          unzip -l "$APK" | grep -E 'assets/jellyfin/(runtime/jellyfin.dll|web/index.html)|lib/arm64-v8a/' | head -50
+          echo "APK=$APK" >> "$GITHUB_ENV"
+
+      - name: Upload integrated Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kiwafish-jellyfin-12.4-android-arm64
+          path: android-dotnet/bin/Release/net10.0-android/**/*.apk
+          if-no-files-found: error
+          retention-days: 7
