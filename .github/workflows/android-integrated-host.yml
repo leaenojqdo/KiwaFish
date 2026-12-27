@@ -31,6 +31,13 @@ jobs:
         with:
           dotnet-version: 10.0.405
 
+      - name: Preflight pinned upstream and apply verified Android patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C upstream/jellyfin-web rev-parse HEAD)" = "0a580ce8df89282dfd120b6d5efb8e106da23bd5"
+          bash scripts/apply-jellyfin-android-patches.sh
+
       - name: Install Android workload
         run: dotnet workload install android --skip-manifest-update
 
@@ -40,26 +47,6 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: upstream/jellyfin-web/package-lock.json
-
-      - name: Verify upstream pins and apply Android host patches
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git -C upstream/jellyfin rev-parse HEAD)" = "83d0d0e7f76e23e2e085c8ff67d28b772d35967d"
-          test "$(git -C upstream/jellyfin-web rev-parse HEAD)" = "0a580ce8df89282dfd120b6d5efb8e106da23bd5"
-          git -C upstream/jellyfin apply --check ../../engine/patches/0002-embedded-host-lifecycle.patch
-          git -C upstream/jellyfin apply ../../engine/patches/0002-embedded-host-lifecycle.patch
-          git -C upstream/jellyfin apply --check ../../engine/patches/0003-android-server-setup-template.patch
-          git -C upstream/jellyfin apply ../../engine/patches/0003-android-server-setup-template.patch
-          git -C upstream/jellyfin apply --check ../../engine/patches/0004-embedded-startup-diagnostics.patch
-          git -C upstream/jellyfin apply ../../engine/patches/0004-embedded-startup-diagnostics.patch
-          git -C upstream/jellyfin apply --check ../../engine/patches/0005-embedded-jellyfin-identity.patch
-          git -C upstream/jellyfin apply ../../engine/patches/0005-embedded-jellyfin-identity.patch
-          git -C upstream/jellyfin apply --check ../../engine/patches/0006-android-host-lifetime.patch
-          git -C upstream/jellyfin apply ../../engine/patches/0006-android-host-lifetime.patch
-          git -C upstream/jellyfin apply --check ../../engine/patches/0007-stop-embedded-setup-server.patch
-          git -C upstream/jellyfin apply ../../engine/patches/0007-stop-embedded-setup-server.patch
-          python3 scripts/prepare-jellyfin-android.py upstream/jellyfin
 
       - name: Build matching Jellyfin Web distribution
         working-directory: upstream/jellyfin-web
