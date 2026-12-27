@@ -22,6 +22,8 @@ internal static class JellyfinEmbeddedRuntime
             if (_serverTask is { IsCompleted: false }) return;
 
             var root = Path.Combine(context.FilesDir!.AbsolutePath, "jellyfin");
+            await StageServerSetupTemplateAsync(context, root, token).ConfigureAwait(false);
+
             var webDirectory = Path.Combine(root, "web");
             Directory.CreateDirectory(webDirectory);
             await StageWebAssetsAsync(context, webDirectory, token).ConfigureAwait(false);
@@ -81,6 +83,19 @@ internal static class JellyfinEmbeddedRuntime
             await _serverTask.ConfigureAwait(false);
             _serverTask = null;
         }
+    }
+
+    private static async Task StageServerSetupTemplateAsync(Context context, string root, CancellationToken token)
+    {
+        const string assetPath = "jellyfin/server/ServerSetupApp/index.mstemplate.html";
+        var templatePath = Path.Combine(root, "server", "ServerSetupApp", "index.mstemplate.html");
+        Directory.CreateDirectory(Path.GetDirectoryName(templatePath)!);
+        await using var input = context.Assets!.Open(assetPath);
+        await using var output = File.Create(templatePath);
+        await input.CopyToAsync(output, token).ConfigureAwait(false);
+
+        // Upstream SetupServer reads this template before it starts the main Kestrel host.
+        Environment.SetEnvironmentVariable("JELLYFIN_SERVER_SETUP_TEMPLATE", templatePath);
     }
 
     private static async Task StageWebAssetsAsync(Context context, string destination, CancellationToken token)
