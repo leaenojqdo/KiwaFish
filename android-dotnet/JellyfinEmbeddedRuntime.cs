@@ -79,9 +79,9 @@ internal static class JellyfinEmbeddedRuntime
         Program.StopEmbedded();
         if (_serverTask is not null)
         {
-            var completed = await Task.WhenAny(_serverTask, Task.Delay(TimeSpan.FromSeconds(30))).ConfigureAwait(false);
+            var completed = await Task.WhenAny(_serverTask, Task.Delay(TimeSpan.FromSeconds(60))).ConfigureAwait(false);
             if (completed != _serverTask)
-                throw new TimeoutException("Jellyfin no completó el apagado ordenado en 30 segundos.");
+                throw new TimeoutException("Jellyfin no completó el apagado ordenado en 60 segundos.");
             await _serverTask.ConfigureAwait(false);
             _serverTask = null;
         }
