@@ -1,18 +1,36 @@
 # Decisión arquitectónica: runtime .NET, Kotlin y hosting Jellyfin
 
-**Estado:** bloqueo de arquitectura abierto; no aprobado para implementación productiva.  
+**Estado:** A seleccionada para una prueba de concepto acotada; no aprobada para producción.  
 **Fecha:** 2026-12-27  
 **Rama:** work/dotnet11-jellyfin-integration
 
-## 1. Tres problemas distintos que no deben confundirse
+## 1. Decisión provisional
+
+**Preferencia: A — una aplicación .NET Android como anfitriona del proceso, con la UI Kotlin integrada como biblioteca Android/AAR.**
+
+**Descartar B — NativeAOT — como arquitectura principal** mientras el requisito sea conservar el sistema de plugins y la carga dinámica de Jellyfin upstream.
+
+Aún no se ha demostrado que ASP.NET Core/Kestrel pueda ejecutarse como shared framework completo en Android. Tampoco existe todavía una prueba de que Jellyfin Server pueda arrancar en Android 11. Esta decisión solo selecciona el camino de experimentación, no declara que el port sea viable.
+
+## 2. Tres problemas distintos que no deben confundirse
 
 1. Ejecutar código administrado C# en Android.
 2. Integrar ese runtime con la aplicación Android existente, cuya UI y ciclo de vida son Kotlin.
 3. Ejecutar el servidor ASP.NET Core/Jellyfin completo, incluyendo Kestrel, MVC, middleware, autenticación, WebSockets y plugins.
 
-.NET 11 resuelve parcialmente el primer punto: las aplicaciones Android construidas con .NET 11 usan CoreCLR y hay runtime packs `android-arm64`. Esto no implica que CoreCLR pueda insertarse como una biblioteca dentro de cualquier APK Kotlin, ni que el shared framework `Microsoft.AspNetCore.App` exista para Android.
+.NET Android resuelve el primer punto dentro de su propio modelo de aplicación. No implica que CoreCLR pueda insertarse como una biblioteca dentro de cualquier APK Kotlin, ni que el shared framework `Microsoft.AspNetCore.App` esté disponible para Android.
 
-## 2. Evidencia directa del árbol Jellyfin 12.4
+## 3. Qué versión de .NET tiene más sentido
+
+Jellyfin Server v12.4 apunta a `net10.0`. Por tanto:
+
+- **.NET 10 + CoreCLR Android opt-in:** es la primera combinación que debe probarse. Mantiene el mismo major de .NET que el servidor upstream. En .NET 10, CoreCLR Android es experimental; las apps Android usan Mono por defecto salvo que se active explícitamente CoreCLR.
+- **.NET 11 + CoreCLR:** CoreCLR ya es el runtime predeterminado para aplicaciones Android. Sin embargo, Jellyfin 12.4 sigue apuntando a .NET 10. No debemos asumir que alojar assemblies net10 en un host net11 y resolver el shared framework ASP.NET Core 10→11 funcionará sin cambios o sin regresiones.
+- No cambiar automáticamente Jellyfin a net11 ni actualizar todo su grafo de dependencias para adaptarlo al host. Primero probar la opción net10, que evita introducir un salto de major innecesario.
+
+La documentación oficial indica que el mínimo técnico es API 21 en .NET 10 y API 24 en .NET 11. Pero las matrices oficiales de sistemas operativos de ambas versiones enumeran Android 14–17. **Android 11/API 30 queda fuera del soporte oficial en ambas matrices**, aunque supere el mínimo técnico. Esto no demuestra que sea imposible ejecutarlo allí; significa que cualquier funcionamiento en Android 11 sería compatibilidad empírica no respaldada oficialmente.
+
+## 4. Evidencia directa del árbol Jellyfin 12.4
 
 En el tag oficial v12.4:
 - `MediaBrowser.Model.csproj` declara `<FrameworkReference Include="Microsoft.AspNetCore.App" />`.
@@ -23,7 +41,7 @@ En el tag oficial v12.4:
 
 La referencia `FrameworkReference Microsoft.AspNetCore.App` no es una referencia a unos pocos tipos que puedan reemplazarse con clases de igual nombre. Representa el shared framework completo y sus contratos binarios.
 
-## 3. Por qué el parche de abstracciones mínimo no es una solución de servidor
+## 5. Por qué las abstracciones mínimas no son una solución de servidor
 
 El parche existente excluye el FrameworkReference en algunos proyectos y agrega `KiwaFish.AspNetCore.Abstractions`. El proyecto de abstracciones define subconjuntos propios de tipos dentro de `Microsoft.AspNetCore.Http`.
 
@@ -35,68 +53,71 @@ Eso puede servir para una prueba de compilación muy limitada de bibliotecas sel
 - Kestrel, conexiones, TLS, WebSockets y lifetime del host;
 - el shared framework `Microsoft.AspNetCore.App`.
 
-Por tanto, no se debe ampliar este proyecto copiando tipos de ASP.NET Core ni crear endpoints que simulen las APIs Jellyfin. Hay que retirar su uso como supuesto sustituto del framework completo. Solo se puede conservar para tipos Android realmente aislados si una auditoría de dependencias demuestra que no participa en el pipeline del servidor.
+No se debe ampliar este proyecto copiando tipos de ASP.NET Core ni crear endpoints que simulen las APIs Jellyfin. Hay que retirar su uso como supuesto sustituto del framework completo. Solo se puede conservar para tipos Android realmente aislados si una auditoría de dependencias demuestra que no participa en el pipeline del servidor.
 
-## 4. Límites de .NET 11 para la app Kotlin actual
+## 6. Comparación de las arquitecturas
 
-La documentación oficial de .NET 11 describe CoreCLR como runtime de aplicaciones .NET Android. El runtime se inicializa mediante el modelo de aplicación .NET for Android y el empaquetado de ese workload. No documenta una API soportada para cargar CoreCLR como runtime embebido dentro de un proceso de aplicación Kotlin arbitrario.
+### A. Aplicación .NET Android como host del proceso — preferida para PoC
 
-Por ello no se debe asumir que un AAR .NET puede simplemente añadirse a Gradle y que sus ensamblados C# se ejecutarán bajo CoreCLR. Las bibliotecas Android binding AAR sirven para exponer APIs Java/Kotlin a .NET; no equivalen a exportar un motor .NET con CoreCLR embebido a una app Kotlin.
+- El propio host .NET Android arranca CoreCLR mediante el modelo soportado por .NET for Android.
+- La UI Kotlin se conserva como biblioteca Android/AAR consumida por el host mediante bindings, o se migra por módulos.
+- Para la primera prueba, usar .NET 10 con CoreCLR opt-in para coincidir con Jellyfin 12.4 `net10.0`.
+- Ventaja: es el camino más cercano al modelo de ejecución oficial y permite mantener carga dinámica de assemblies si se ejecuta bajo CoreCLR normal.
+- Costes: inversión de integración (el host pasa a ser .NET), validación de Activity/Services/Compose y dependencias Android; además, el empaquetado de ASP.NET Core sigue siendo un gate no resuelto.
 
-## 5. Opciones a investigar, sin elegir todavía
+### B. Kotlin como host + motor NativeAOT Android — no recomendada
 
-### A. Aplicación .NET Android como host del proceso
-- .NET 11/CoreCLR arranca como aplicación Android soportada.
-- La interfaz Kotlin se conserva como biblioteca Android/AAR consumida por el host .NET mediante binding, o se migra por módulos.
-- Ventaja: es el camino más cercano al modelo soportado de CoreCLR.
-- Riesgos: inversión de la integración actual, compatibilidad de UI/Compose/Activity y dependencias Android, y que ASP.NET Core/Kestrel sigue sin estar validado.
+- NativeAOT Android es experimental.
+- La documentación de NativeAOT declara que no admite carga dinámica de assemblies (por ejemplo `Assembly.LoadFile`) ni generación de código en runtime.
+- Eso entra en conflicto directo con el modelo de plugins de Jellyfin. No se acepta como solución si requiere quitar plugins, sustituir su carga o limitar arbitrariamente reflection requerida.
+- Tampoco resuelve por sí solo ASP.NET Core/Kestrel.
+- Solo podría reabrirse si se demostrara que el sistema real de plugins de Jellyfin puede preservarse íntegramente bajo esas restricciones, algo que hoy no tenemos demostrado.
 
-### B. Kotlin como host + motor NativeAOT Android
-- NativeAOT Android puede producir bibliotecas nativas invocables por JNI.
-- Es experimental en Android.
-- AOT y trimming chocan con el modelo de plugins Jellyfin que carga ensamblados dinámicamente; debe probarse si el requisito de plugins upstream puede mantenerse. No se acepta como solución si requiere eliminar plugins o reflection requerida.
-- Tampoco resuelve por sí solo las dependencias ASP.NET Core/Kestrel.
+### C. Kotlin host + CoreCLR propio embebido
 
-### C. Kotlin host + runtime CoreCLR propio embebido
-- No hay que diseñarlo sobre APIs internas o embedding no soportado.
-- Solo se reconsiderará si Microsoft documenta y soporta una vía de embedding para Android que permita el ciclo de vida, GC, JNI, threading y dependencias completas.
-- No usar CoreCLR Linux/Bionic, procesos Linux encapsulados, proot ni rootfs.
+No diseñar sobre APIs internas o embedding no soportado. Solo reconsiderar si Microsoft documenta y soporta una vía de embedding para Android que permita ciclo de vida, GC, JNI, threading y dependencias completas. No usar CoreCLR Linux/Bionic, procesos Linux encapsulados, proot ni rootfs.
 
-### D. Hosting HTTP alternativo compatible con Android
-- Puede investigarse una implementación de servidor HTTP nativa/Android.
-- Solo es válida si el pipeline auténtico Jellyfin puede ejecutarse sin reescribir o simular sus controladores, autenticación, middleware, serialización y comportamiento.
-- Si no existe una forma de conservar el pipeline, no se declara port del servidor completo.
+## 7. ASP.NET Core y Kestrel: el bloqueo principal pendiente
 
-## 6. Gates de prueba requeridos
+Jellyfin necesita el shared framework ASP.NET Core real. Kestrel es el servidor web de ASP.NET Core y la documentación lo describe como multiplataforma para plataformas soportadas por .NET. Pero eso no prueba que el framework compartido completo esté publicado y empaquetable para Android.
 
-No cambiar el TFM de Jellyfin ni elevar minSdk antes de estos gates:
+La mera existencia de `Microsoft.NETCore.App.Runtime.android-arm64` no demuestra que exista un runtime pack Android equivalente para `Microsoft.AspNetCore.App`. Hay que consultar los package IDs y después intentar el build real del host. La prueba ligera de GitHub Actions añadida en esta rama consulta la disponibilidad de esos paquetes sin instalar toolchains ni compilar Jellyfin. No reemplaza una prueba de build o dispositivo.
 
-1. Crear un proyecto mínimo .NET 11 Android CoreCLR que muestre runtime/ABI/API y arranque desde un APK.
-2. Ejecutarlo en Android 11/API 30 (dispositivo real) y Android 14+ (plataforma oficialmente listada).
-3. Medir si Android 11 funciona como compatibilidad empírica, distinguiéndola de soporte oficial.
-4. Comprobar sockets loopback, bind a LAN, almacenamiento privado, SAF vía ContentResolver, SQLite, seek, cancellation, WebSockets y foreground service.
-5. Probar el paquete y referencias exactas de `Microsoft.AspNetCore.App` y `Microsoft.AspNetCore.Server.Kestrel`; verificar si existe un runtime pack Android compatible, no inferirlo de `Microsoft.NETCore.App.Runtime.android-arm64`.
-6. Ejecutar una aplicación ASP.NET Core real con MVC, DI, middleware, auth, WebSockets y Kestrel en el dispositivo.
-7. Solo después compilar e iniciar `Jellyfin.Server` sin reemplazar su Program/Startup/CoreAppHost.
-8. Ejecutar smoke tests contra endpoints reales de Jellyfin y reproducir un archivo Direct Play desde Jellyfin Web.
+No usar los contratos falsos actuales para saltar este bloqueo. Si no se puede distribuir y ejecutar el framework real, hay que declarar el port bloqueado en lugar de simularlo.
 
-## 7. Estado y política de producto
+## 8. Gates de prueba requeridos
+
+1. Consultar disponibilidad/versiones exactas de runtime packs .NET y ASP.NET Core para Android arm64.
+2. Crear un proyecto mínimo .NET 10 Android con CoreCLR opt-in que muestre runtime/ABI/API y arranque desde APK.
+3. Ejecutarlo en Android 11/API 30 (dispositivo real) y Android 14+ (plataforma oficialmente listada).
+4. Medir si Android 11 funciona como compatibilidad empírica, distinguiéndola de soporte oficial.
+5. Comprobar sockets loopback, bind a LAN, almacenamiento privado, SAF vía ContentResolver, SQLite, seek, cancellation, WebSockets y foreground service.
+6. Probar el paquete y referencias exactas de `Microsoft.AspNetCore.App` y `Microsoft.AspNetCore.Server.Kestrel`; verificar un runtime pack Android compatible.
+7. Ejecutar una aplicación ASP.NET Core real con MVC, DI, middleware, auth, WebSockets y Kestrel en el dispositivo.
+8. Solo después compilar e iniciar `Jellyfin.Server` sin reemplazar su Program/Startup/CoreAppHost.
+9. Ejecutar smoke tests contra endpoints reales de Jellyfin y reproducir un archivo Direct Play desde Jellyfin Web.
+
+Las pruebas de Actions deben ser pequeñas, con un único job, timeout corto, sin builds de producción ni descargas del árbol completo. Solo ampliar el alcance cuando el gate anterior pase.
+
+## 9. Estado y política de producto
 
 - Dispositivo objetivo principal: Moto E32 Android 11/API 30.
 - No elevar minSdk a 34 silenciosamente.
-- No declarar soporte oficial .NET 11 en Android 11: la matriz .NET 11 enumera Android 14–17, aunque el mínimo técnico de SDK sea API 24.
+- No declarar soporte oficial de .NET 10/11 en Android 11: ambas matrices oficiales enumeran Android 14–17.
 - No abandonar Android 11 sin decisión explícita.
 - No eliminar Jellyfin Web, APIs, plugins, usuarios ni transcodificación para hacer pasar una compilación.
-- No ejecutar GitHub Actions ni generar APK de producción hasta tener un gate reproducible local.
+- No generar APK de producción antes de superar los gates de runtime y servidor real.
 
 ## Fuentes oficiales
 
-- https://learn.microsoft.com/dotnet/android/building-apps/build-properties
-- https://learn.microsoft.com/en-us/dotnet/core/compatibility/maui/11/mobile-runtime-replacement
-- https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md
-- https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/kestrel
-- https://github.com/jellyfin/jellyfin/tree/v12.4
+- .NET Android build properties: https://learn.microsoft.com/dotnet/android/building-apps/build-properties
+- .NET 10 supported OS: https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md
+- .NET 11 supported OS: https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md
+- .NET MAUI runtime model: https://learn.microsoft.com/dotnet/maui/deployment/runtimes-compilation
+- NativeAOT limitations: https://learn.microsoft.com/dotnet/core/deploying/native-aot
+- Kestrel: https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel
+- Jellyfin Server v12.4: https://github.com/jellyfin/jellyfin/tree/v12.4
 
 ## Conclusión
 
-.NET 11 es una línea válida para investigar CoreCLR Android, pero todavía no es una actualización directa del motor KiwaFish. El host Kotlin, el runtime CoreCLR y el shared framework ASP.NET Core son tres capas diferentes. La arquitectura solo se elige después de demostrar en dispositivo que el modelo de ejecución puede alojar el servidor Jellyfin real.
+A es la arquitectura que merece el primer experimento, preferentemente con .NET 10 CoreCLR para coincidir con Jellyfin 12.4. B queda descartada como ruta principal por su incompatibilidad documentada con carga dinámica de assemblies. Sin embargo, Android 11 no tiene soporte oficial en las matrices .NET 10/11 y el runtime ASP.NET Core para Android aún debe demostrarse. **La viabilidad de KiwaFish depende de que A supere esos dos bloqueos en un dispositivo real; todavía no se declara que el servidor funcione.**
