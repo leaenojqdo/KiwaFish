@@ -80,6 +80,7 @@ jobs:
           curl --fail --silent --show-error --location "$url" --output /tmp/aspnet-runtime.nupkg
           dll_count="$(unzip -Z1 /tmp/aspnet-runtime.nupkg | awk '/[.]dll$/ { n++ } END { print n+0 }')"
           so_count="$(unzip -Z1 /tmp/aspnet-runtime.nupkg | awk '/[.]so$/ { n++ } END { print n+0 }')"
+          unzip -q /tmp/aspnet-runtime.nupkg -d /tmp/aspnet-pack
           {
             echo
             echo "## Linux ASP.NET runtime-pack contents (inspection only)"
@@ -88,7 +89,13 @@ jobs:
             echo "- DLL entries: $dll_count"
             echo "- Native .so entries: $so_count"
             echo
-            echo "Native library entries:"
-            unzip -Z1 /tmp/aspnet-runtime.nupkg | awk '[.]so$' | head -40 || true
+            echo "First managed assemblies:"
+            find /tmp/aspnet-pack -type f -name '*.dll' | sort | head -20
+            echo
+            echo "Native libraries:"
+            find /tmp/aspnet-pack -type f \\( -name '*.so' -o -name '*.dylib' -o -name '*.a' \\) -print | head -40 || true
+            echo
+            echo "File identification for sample DLLs:"
+            find /tmp/aspnet-pack -type f -name '*.dll' | sort | head -5 | xargs -r file
           } >> "$GITHUB_STEP_SUMMARY"
           printf 'Linux ASP.NET runtime pack: %s DLL entries, %s native .so entries\n' "$dll_count" "$so_count"
