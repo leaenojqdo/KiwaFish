@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UPSTREAM_DIR="${ROOT_DIR}/upstream/jellyfin"
 LOCK_FILE="${ROOT_DIR}/upstream/LOCK.json"
 
-test -d "${UPSTREAM_DIR}/.git"
+test -e "${UPSTREAM_DIR}/.git"
 test -f "${LOCK_FILE}"
 
 expected="$(python3 - "${LOCK_FILE}" <<'PY'
