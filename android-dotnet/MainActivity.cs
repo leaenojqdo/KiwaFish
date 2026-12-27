@@ -39,6 +39,7 @@ public sealed class MainActivity : Activity
             if (Build.VERSION.SdkInt >= BuildVersionCodes.O) StartForegroundService(intent);
             else StartService(intent);
             _status.Text = "Iniciando Jellyfin… la primera ejecución puede tardar.";
+            _handler.PostDelayed(new Java.Lang.Runnable(RefreshStatus), 1000);
         };
         layout.AddView(start);
 
@@ -49,6 +50,7 @@ public sealed class MainActivity : Activity
             intent.SetAction(KiwaFishServerService.ActionStop);
             StartService(intent);
             _status.Text = "Solicitando apagado ordenado…";
+            _handler.PostDelayed(new Java.Lang.Runnable(RefreshStatus), 1000);
         };
         layout.AddView(stop);
 
