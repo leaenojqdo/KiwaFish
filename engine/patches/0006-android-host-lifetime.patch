@@ -1,8 +1,12 @@
 --- a/Jellyfin.Server/Program.cs
 +++ b/Jellyfin.Server/Program.cs
-@@ -217,4 +217,12 @@
+@@ -217,4 +217,16 @@
                  _jellyfinHost = Host.CreateDefaultBuilder()
-                     .UseSetting(HostDefaults.ApplicationKey, typeof(Program).Assembly.GetName().Name!)
+                     .ConfigureHostConfiguration(configuration =>
+                         configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                         {
+                             [HostDefaults.ApplicationKey] = typeof(Program).Assembly.GetName().Name!
+                         }))
                      .UseConsoleLifetime()
 -                    .ConfigureServices(services => appHost.Init(services))
 +                    .ConfigureServices(services =>
@@ -14,7 +18,7 @@
 +                        }
 +                    })
                      .ConfigureWebHostDefaults(webHostBuilder =>
-@@ -467,2 +475,12 @@
+@@ -467,2 +479,12 @@
      }
 +
 +    internal sealed class EmbeddedHostLifetime : IHostLifetime
@@ -29,10 +33,14 @@
  }
 --- a/Jellyfin.Server/ServerSetupApp/SetupServer.cs
 +++ b/Jellyfin.Server/ServerSetupApp/SetupServer.cs
-@@ -102,6 +102,7 @@
+@@ -102,6 +102,9 @@
          _startupServer = Host.CreateDefaultBuilder(["hostBuilder:reloadConfigOnChange=false"])
 -            .UseConsoleLifetime()
-+            .UseSetting(HostDefaults.ApplicationKey, typeof(Program).Assembly.GetName().Name!)
++            .ConfigureHostConfiguration(configuration =>
++                configuration.AddInMemoryCollection(new Dictionary<string, string?>
++                {
++                    [HostDefaults.ApplicationKey] = typeof(Jellyfin.Server.Program).Assembly.GetName().Name!
++                }))
              .UseSerilog()
              .ConfigureServices(serv =>
              {
