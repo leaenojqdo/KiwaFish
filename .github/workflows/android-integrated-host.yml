@@ -17,7 +17,6 @@ permissions:
 
 concurrency:
   group: kiwafish-integrated-android-host-${{ github.ref }}
-  # Keep a requested validation run alive if another main commit arrives.
   cancel-in-progress: false
 
 jobs:
@@ -121,7 +120,14 @@ jobs:
           dotnet build android-dotnet/KiwaFish.AndroidHost.csproj \
             --configuration Release \
             -p:AndroidBuildApplicationPackage=true \
+            -p:EmbedAssembliesIntoApk=true \
+            -p:AndroidEnableFastDeployment=false \
+            -p:AndroidUseAssemblyStore=false \
+            -p:AndroidEnableAssemblyCompression=false \
             -p:JellyfinRuntimeDir="$GITHUB_WORKSPACE/artifacts/jellyfin-runtime"
+          echo "Published Jellyfin runtime DLLs: $(find artifacts/jellyfin-runtime -maxdepth 1 -type f -iname '*.dll' | wc -l)"
+          echo "Android build output DLLs matching Jellyfin:"
+          find android-dotnet/bin/Release/net10.0-android -type f -iname '*jellyfin*.dll' -print | head -50 || true
 
       - name: Inspect APK contents
         shell: bash
@@ -141,6 +147,8 @@ jobs:
             echo "aapt unavailable; verifying APK entries directly."
           fi
           CONTENTS="$(unzip -Z1 "$APK")"
+          echo "APK managed assembly/store entries:"
+          printf '%s\n' "$CONTENTS" | grep -Ei '(^|/)assemblies/|jellyfin' | head -100 || true
           for entry in \
             assets/jellyfin/web/index.html \
             assets/jellyfin/server/ServerSetupApp/index.mstemplate.html \
@@ -154,7 +162,7 @@ jobs:
               exit 1
             fi
           done
-          JELLYFIN_DLL_ENTRY="$(grep -E '(^|/)jellyfin\.dll$' <<<"$CONTENTS" | head -n 1 || true)"
+          JELLYFIN_DLL_ENTRY="$(grep -Ei '(^|/)(jellyfin|jellyfin\.server)\.dll$' <<<"$CONTENTS" | head -n 1 || true)"
           if [ -z "$JELLYFIN_DLL_ENTRY" ]; then
             echo "Jellyfin managed assembly is missing from the APK." >&2
             exit 1
