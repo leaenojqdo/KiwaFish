@@ -112,7 +112,7 @@ jobs:
           test -n "$APK"
           ls -lh "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -12
-          unzip -l "$APK" | grep -E 'assets/jellyfin/(runtime/jellyfin.dll|web/index.html)|lib/arm64-v8a/' | head -50
+          unzip -l "$APK" | grep -E 'assets/jellyfin/web/index.html|assemblies/jellyfin.dll|lib/arm64-v8a/' | head -50
 
       - name: Upload integrated Android APK
         uses: actions/upload-artifact@v4
