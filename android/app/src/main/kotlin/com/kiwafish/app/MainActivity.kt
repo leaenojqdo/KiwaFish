@@ -48,7 +48,7 @@ class MainActivity : Activity(), EngineController.Listener {
         }
 
         column.addView(text(getString(R.string.app_name), 26f, bold = true))
-        column.addView(text("Motor Android, SAF, SQLite y Multimedia (Etapa 4)", 14f, bottomMarginDp = 16))
+        column.addView(text("Ecosistema Jellyfin: Usuarios, Bibliotecas, Plugins y Web (Etapa 5)", 14f, bottomMarginDp = 16))
 
         statusView = text("", 15f, bold = true, bottomMarginDp = 6)
         column.addView(statusView)
@@ -160,6 +160,7 @@ class MainActivity : Activity(), EngineController.Listener {
             "baseline=${EngineBridge.JELLYFIN_BASELINE_TAG} | bind=${snapshot.policy.bindAddress}:${snapshot.policy.httpPort}\n" +
                 "playback=DirectPlay(${!snapshot.policy.allowVideoTranscoding}) | transcodeOptIn=${snapshot.policy.allowVideoTranscoding}\n" +
                 "ffmpeg=${if (media.abiMatches) "OK(${media.ffmpegArch})" else media.ffmpegArch} | cacheLibre=${freeMb}MB\n" +
+                "pluginsDir=${snapshot.dirs.dataDir.absolutePath}/plugins | webDir=${snapshot.dirs.webDir.absolutePath}\n" +
                 "mediaDiag=${media.diagnostic}\n" +
                 "port=$portInfo\n" +
                 "sqlite=${snapshot.sqliteDbPath}\n" +

@@ -1,8 +1,12 @@
 using System.Runtime.InteropServices;
 using KiwaFish.Android.Adapters.Hosting;
+using KiwaFish.Android.Adapters.Libraries;
 using KiwaFish.Android.Adapters.Media;
 using KiwaFish.Android.Adapters.Persistence;
+using KiwaFish.Android.Adapters.Plugins;
 using KiwaFish.Android.Adapters.Storage;
+using KiwaFish.Android.Adapters.Users;
+using KiwaFish.Android.Adapters.Web;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Configuration;
 using MediaBrowser.Model.Entities;
@@ -37,6 +41,10 @@ public sealed class KiwaFishEngineBootstrap
     private KiwaFishFfmpegEnvironment? _ffmpegEnv;
     private KiwaFishTranscodeGuard? _transcodeGuard;
     private KiwaFishSubtitleAdapter? _subtitleAdapter;
+    private KiwaFishUserAuthService? _userService;
+    private KiwaFishLibraryService? _libraryService;
+    private KiwaFishPluginManager? _pluginManager;
+    private KiwaFishWebAssets? _webAssets;
     private string? _lastError;
 
     public KiwaFishEngineBootstrap(KiwaFishEngineConfig initialConfig, ISafDocumentProvider? safProvider = null)
@@ -135,6 +143,13 @@ public sealed class KiwaFishEngineBootstrap
                     allowHostFallback: _config.AllowHostFfmpegFallback);
                 _transcodeGuard = new KiwaFishTranscodeGuard(_config.CacheDir);
                 _subtitleAdapter = new KiwaFishSubtitleAdapter(_fileSystem, _config.CacheDir, _safProvider);
+
+                // Stage 5: authentic users/auth, persistent libraries/metadata, dynamic plugins, Jellyfin Web assets.
+                _userService = new KiwaFishUserAuthService(_sqliteStorage);
+                _libraryService = new KiwaFishLibraryService(_sqliteStorage, _fileSystem, _directoryService);
+                _pluginManager = new KiwaFishPluginManager(paths.PluginsPath, paths.PluginConfigurationsPath);
+                _pluginManager.DiscoverAndLoadAll();
+                _webAssets = new KiwaFishWebAssets(_config.WebDir);
 
                 _state = KiwaFishEngineState.ReadyPendingHttpHost;
                 return BuildSnapshotLocked();
@@ -282,11 +297,17 @@ public sealed class KiwaFishEngineBootstrap
         return guard.BuildHlsPlan(mediaPathOrUri, policy, videoCodec, audioCodec);
     }
 
+    public KiwaFishUserAuthService Users => _userService ?? throw new InvalidOperationException("Engine is not initialized.");
+    public KiwaFishLibraryService Libraries => _libraryService ?? throw new InvalidOperationException("Engine is not initialized.");
+    public KiwaFishPluginManager Plugins => _pluginManager ?? throw new InvalidOperationException("Engine is not initialized.");
+    public KiwaFishWebBundleStatus InspectWebBundle() => (_webAssets ?? new KiwaFishWebAssets(_config.WebDir)).InspectBundle();
+
     public KiwaFishEngineSnapshot Stop()
     {
         lock (_gate)
         {
             _state = KiwaFishEngineState.Stopping;
+            _pluginManager?.Dispose();
             _transcodeGuard?.CancelAllActiveProcesses();
             _transcodeGuard?.CleanupSegments();
             _subtitleAdapter?.CleanupCache();
@@ -387,7 +408,27 @@ public sealed class KiwaFishEngineBootstrap
             RegisteredLibraryCount: _libraries.Count,
             FfmpegAvailable: _ffmpegEnv?.IsAvailable == true,
             FfmpegOrigin: _ffmpegEnv?.Origin.ToString() ?? KiwaFishBinaryOrigin.NotFound.ToString(),
+            UserCount: SafeUserCount(),
+            ActivePluginCount: _pluginManager?.GetLoadedPluginInfos().Count ?? 0,
+            WebBundleReady: (_webAssets ?? new KiwaFishWebAssets(_config.WebDir)).InspectBundle().IsComplete,
             LastError: _lastError);
+    }
+
+    private int SafeUserCount()
+    {
+        if (_userService is null || _state == KiwaFishEngineState.Stopped)
+        {
+            return 0;
+        }
+
+        try
+        {
+            return _userService.ListUsersAsync().GetAwaiter().GetResult().Count;
+        }
+        catch
+        {
+            return 0;
+        }
     }
 
     private sealed class UnboundSafDocumentProvider : ISafDocumentProvider

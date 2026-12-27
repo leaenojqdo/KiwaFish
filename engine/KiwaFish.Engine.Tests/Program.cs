@@ -166,7 +166,10 @@ try
     // 7. Stage 4 real media, FFmpeg/FFprobe, Direct Play, byte-range, SAF pipe:0, subtitles & transcode guard tests
     Stage4MediaTests.RunAll(Check, tempRoot);
 
-    Console.WriteLine($"ALL {passed} STAGE 3+4 TESTS PASSED.");
+    // 8. Stage 5 ecosystem tests: users/PBKDF2/tokens, persistent libraries/NFO/artwork, dynamic IPlugin ALC, Jellyfin Web assets & restart persistence
+    Stage5EcosystemTests.RunAll(Check, tempRoot);
+
+    Console.WriteLine($"ALL {passed} STAGE 3+4+5 TESTS PASSED.");
 }
 finally
 {

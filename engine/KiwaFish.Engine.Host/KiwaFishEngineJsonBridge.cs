@@ -56,8 +56,19 @@ public sealed class KiwaFishEngineJsonBridge
                 "list_subtitles" => HandleListSubtitles(command?.MediaPath),
                 "extract_subtitle" => HandleExtractSubtitle(command?.MediaPath, command?.StreamIndex, command?.OutputFormat),
                 "transcode_plan" => HandleTranscodePlan(command?.MediaPath, command?.VideoCodec, command?.AudioCodec),
+                "create_user" => HandleCreateUser(command),
+                "auth_user" => HandleAuthUser(command),
+                "validate_token" => HandleValidateToken(command?.AccessToken),
+                "list_users" => new KiwaFishBridgeResponse(true, "list_users", _bootstrap.GetSnapshot(), Data: _bootstrap.Users.ListUsersAsync().GetAwaiter().GetResult()),
+                "create_persistent_library" => HandleCreatePersistentLibrary(command),
+                "scan_library" => HandleScanLibrary(command?.LibraryId),
+                "list_items" => HandleListItems(command?.LibraryId),
+                "list_plugins" => new KiwaFishBridgeResponse(true, "list_plugins", _bootstrap.GetSnapshot(), Data: _bootstrap.Plugins.GetLoadedPluginInfos()),
+                "load_plugins" => new KiwaFishBridgeResponse(true, "load_plugins", _bootstrap.GetSnapshot(), Data: _bootstrap.Plugins.DiscoverAndLoadAll()),
+                "toggle_plugin" => HandleTogglePlugin(command?.PluginId, command?.Enabled),
+                "web_status" => new KiwaFishBridgeResponse(true, "web_status", _bootstrap.GetSnapshot(), Data: _bootstrap.InspectWebBundle()),
                 "status" => new KiwaFishBridgeResponse(true, "status", _bootstrap.GetSnapshot()),
-                "stop" => new KiwaFishBridgeResponse(true, "stop", _bootstrap.Stop(), "Engine stopped, media cache cleaned, and SQLite WAL checkpointed."),
+                "stop" => new KiwaFishBridgeResponse(true, "stop", _bootstrap.Stop(), "Engine stopped, plugins unloaded, media cache cleaned, and SQLite WAL checkpointed."),
                 _ => new KiwaFishBridgeResponse(false, action, _bootstrap.GetSnapshot(), $"Unsupported action: {action}"),
             };
 
@@ -220,6 +231,76 @@ public sealed class KiwaFishEngineJsonBridge
 
         var plan = _bootstrap.PlanTranscode(mediaPath, videoCodec ?? "copy", audioCodec ?? "copy");
         return new KiwaFishBridgeResponse(plan.Allowed, "transcode_plan", _bootstrap.GetSnapshot(), plan.Reason, Data: plan);
+    }
+
+    private KiwaFishBridgeResponse HandleCreateUser(KiwaFishBridgeCommand? cmd)
+    {
+        if (cmd is null || string.IsNullOrWhiteSpace(cmd.Username))
+        {
+            return new KiwaFishBridgeResponse(false, "create_user", _bootstrap.GetSnapshot(), "username is required.");
+        }
+
+        var user = _bootstrap.Users.CreateUserAsync(cmd.Username, cmd.Password ?? string.Empty, cmd.IsAdministrator).GetAwaiter().GetResult();
+        return new KiwaFishBridgeResponse(true, "create_user", _bootstrap.GetSnapshot(), Data: user);
+    }
+
+    private KiwaFishBridgeResponse HandleAuthUser(KiwaFishBridgeCommand? cmd)
+    {
+        if (cmd is null || string.IsNullOrWhiteSpace(cmd.Username) || string.IsNullOrWhiteSpace(cmd.DeviceId))
+        {
+            return new KiwaFishBridgeResponse(false, "auth_user", _bootstrap.GetSnapshot(), "username and deviceId are required.");
+        }
+
+        var session = _bootstrap.Users.AuthenticateAsync(cmd.Username, cmd.Password ?? string.Empty, cmd.DeviceId).GetAwaiter().GetResult();
+        return new KiwaFishBridgeResponse(true, "auth_user", _bootstrap.GetSnapshot(), Data: session);
+    }
+
+    private KiwaFishBridgeResponse HandleValidateToken(string? token)
+    {
+        var session = string.IsNullOrWhiteSpace(token)
+            ? null
+            : _bootstrap.Users.ValidateTokenAsync(token).GetAwaiter().GetResult();
+        return new KiwaFishBridgeResponse(session is not null, "validate_token", _bootstrap.GetSnapshot(), Data: session);
+    }
+
+    private KiwaFishBridgeResponse HandleCreatePersistentLibrary(KiwaFishBridgeCommand? cmd)
+    {
+        if (cmd is null || string.IsNullOrWhiteSpace(cmd.LibraryName) || string.IsNullOrWhiteSpace(cmd.MediaPath))
+        {
+            return new KiwaFishBridgeResponse(false, "create_persistent_library", _bootstrap.GetSnapshot(), "libraryName and mediaPath are required.");
+        }
+
+        var lib = _bootstrap.Libraries.CreateLibraryAsync(cmd.LibraryName, cmd.CollectionType ?? "movies", cmd.MediaPath).GetAwaiter().GetResult();
+        return new KiwaFishBridgeResponse(true, "create_persistent_library", _bootstrap.GetSnapshot(), Data: lib);
+    }
+
+    private KiwaFishBridgeResponse HandleScanLibrary(string? libraryId)
+    {
+        if (!Guid.TryParse(libraryId, out var id))
+        {
+            return new KiwaFishBridgeResponse(false, "scan_library", _bootstrap.GetSnapshot(), "Valid GUID libraryId is required.");
+        }
+
+        var report = _bootstrap.Libraries.ScanLibraryAsync(id).GetAwaiter().GetResult();
+        return new KiwaFishBridgeResponse(!report.AccessRevoked, "scan_library", _bootstrap.GetSnapshot(), report.Warning, Data: report);
+    }
+
+    private KiwaFishBridgeResponse HandleListItems(string? libraryId)
+    {
+        Guid? filter = Guid.TryParse(libraryId, out var parsed) ? parsed : null;
+        var items = _bootstrap.Libraries.ListItemsAsync(filter).GetAwaiter().GetResult();
+        return new KiwaFishBridgeResponse(true, "list_items", _bootstrap.GetSnapshot(), Data: items);
+    }
+
+    private KiwaFishBridgeResponse HandleTogglePlugin(string? pluginId, bool? enabled)
+    {
+        if (!Guid.TryParse(pluginId, out var id) || !enabled.HasValue)
+        {
+            return new KiwaFishBridgeResponse(false, "toggle_plugin", _bootstrap.GetSnapshot(), "Valid pluginId and enabled flag are required.");
+        }
+
+        var record = _bootstrap.Plugins.SetEnabled(id, enabled.Value);
+        return new KiwaFishBridgeResponse(true, "toggle_plugin", _bootstrap.GetSnapshot(), Data: record);
     }
 
     private static string Serialize(KiwaFishBridgeResponse response) =>

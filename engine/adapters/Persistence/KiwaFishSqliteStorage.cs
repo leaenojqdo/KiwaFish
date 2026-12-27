@@ -37,6 +37,8 @@ public sealed class KiwaFishSqliteStorage
 
     public string DatabasePath => Path.Combine(_paths.DataPath, "jellyfin.db");
 
+    public IApplicationPaths ApplicationPaths => _paths;
+
     public DbContextOptions<JellyfinDbContext> BuildOptions()
     {
         var builder = new DbContextOptionsBuilder<JellyfinDbContext>();
@@ -47,11 +49,16 @@ public sealed class KiwaFishSqliteStorage
         return builder.Options;
     }
 
-    public async Task<SqliteHealthReport> EnsureInitializedAsync(CancellationToken cancellationToken = default)
+    public JellyfinDbContext CreateDbContext()
     {
         var options = BuildOptions();
         var locking = new NoLockBehavior(NullLogger<NoLockBehavior>.Instance);
-        await using var db = new JellyfinDbContext(options, NullLogger<JellyfinDbContext>.Instance, _provider, locking);
+        return new JellyfinDbContext(options, NullLogger<JellyfinDbContext>.Instance, _provider, locking);
+    }
+
+    public async Task<SqliteHealthReport> EnsureInitializedAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateDbContext();
         await db.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
         await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellationToken).ConfigureAwait(false);
         await db.Database.ExecuteSqlRawAsync("PRAGMA synchronous=NORMAL;", cancellationToken).ConfigureAwait(false);

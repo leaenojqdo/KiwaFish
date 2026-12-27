@@ -64,6 +64,9 @@ public sealed record KiwaFishEngineSnapshot(
     int RegisteredLibraryCount,
     bool FfmpegAvailable,
     string FfmpegOrigin,
+    int UserCount,
+    int ActivePluginCount,
+    bool WebBundleReady,
     string? LastError = null);
 
 public sealed record KiwaFishBridgeCommand(
@@ -75,7 +78,16 @@ public sealed record KiwaFishBridgeCommand(
     int? StreamIndex = null,
     string? OutputFormat = null,
     string? VideoCodec = null,
-    string? AudioCodec = null);
+    string? AudioCodec = null,
+    string? Username = null,
+    string? Password = null,
+    bool IsAdministrator = false,
+    string? DeviceId = null,
+    string? AccessToken = null,
+    string? LibraryName = null,
+    string? CollectionType = null,
+    string? PluginId = null,
+    bool? Enabled = null);
 
 public sealed record KiwaFishBridgeResponse(
     bool Ok,
