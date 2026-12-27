@@ -76,6 +76,11 @@ grep -Fq 'typeof(Program).Assembly.GetName().Version!.ToString(3)' "${UPSTREAM_D
 grep -Fq 'public string ApplicationProductName { get; } = "Jellyfin";' "${UPSTREAM_DIR}/Emby.Server.Implementations/ApplicationHost.cs"
 grep -Fq 'typeof(JellyfinMigrationService).Assembly.GetName().Version!.ToString()' "${UPSTREAM_DIR}/Jellyfin.Server/Migrations/JellyfinMigrationService.cs"
 grep -Fq 'internal sealed class EmbeddedHostLifetime : IHostLifetime' "${UPSTREAM_DIR}/Jellyfin.Server/Program.cs"
+grep -Fq 'await _embeddedStopRegistration.DisposeAsync().ConfigureAwait(false);' "${UPSTREAM_DIR}/Jellyfin.Server/Program.cs"
+if grep -Fq '_embeddedStopRegistration.Dispose();' "${UPSTREAM_DIR}/Jellyfin.Server/Program.cs"; then
+  echo "Embedded cancellation registration still uses blocking Dispose()." >&2
+  exit 1
+fi
 grep -Fq 'JELLYFIN_SERVER_SETUP_TEMPLATE' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
 grep -Fq 'RequestStop()' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
 grep -Fq 'HostDefaults.ApplicationKey' "${UPSTREAM_DIR}/Jellyfin.Server/Program.cs"
