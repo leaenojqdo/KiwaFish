@@ -1,0 +1,34 @@
+--- a/Jellyfin.Server/Program.cs
++++ b/Jellyfin.Server/Program.cs
+@@ -217,4 +217,12 @@
+                 _jellyfinHost = Host.CreateDefaultBuilder()
+                     .UseConsoleLifetime()
+-                    .ConfigureServices(services => appHost.Init(services))
++                    .ConfigureServices(services =>
++                    {
++                        appHost.Init(services);
++                        if (_embeddedCancellationToken.CanBeCanceled)
++                        {
++                            services.AddSingleton<IHostLifetime, EmbeddedHostLifetime>();
++                        }
++                    })
+                     .ConfigureWebHostDefaults(webHostBuilder =>
+@@ -467,2 +475,8 @@
+     }
++
++    internal sealed class EmbeddedHostLifetime : IHostLifetime
++    {
++        public Task WaitForStartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
++        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
++    }
+ }
+--- a/Jellyfin.Server/ServerSetupApp/SetupServer.cs
++++ b/Jellyfin.Server/ServerSetupApp/SetupServer.cs
+@@ -102,6 +102,6 @@
+         _startupServer = Host.CreateDefaultBuilder(["hostBuilder:reloadConfigOnChange=false"])
+-            .UseConsoleLifetime()
+             .UseSerilog()
+             .ConfigureServices(serv =>
+             {
++                serv.AddSingleton<IHostLifetime, Jellyfin.Server.EmbeddedHostLifetime>();
+                 serv.AddSingleton(this);
