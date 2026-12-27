@@ -85,8 +85,10 @@ jobs:
           test -f artifacts/jellyfin-runtime/jellyfin.dll
           test -f artifacts/jellyfin-runtime/jellyfin.deps.json
           test -f artifacts/jellyfin-runtime/ServerSetupApp/index.mstemplate.html
-          mkdir -p android-dotnet/Assets/server/ServerSetupApp
-          cp artifacts/jellyfin-runtime/ServerSetupApp/index.mstemplate.html android-dotnet/Assets/server/ServerSetupApp/
+          test -f artifacts/jellyfin-runtime/wwwroot/api-docs/swagger/custom.css
+          mkdir -p android-dotnet/Assets/server
+          cp -a artifacts/jellyfin-runtime/ServerSetupApp android-dotnet/Assets/server/
+          cp -a artifacts/jellyfin-runtime/wwwroot android-dotnet/Assets/server/
           # Never package Linux-native binaries in the Android application; keep upstream static content.
           find artifacts/jellyfin-runtime -type f \( -name '*.so' -o -name '*.dylib' -o -name '*.a' \) -delete
           find artifacts/jellyfin-runtime -mindepth 1 -type d -empty -delete
@@ -179,6 +181,7 @@ jobs:
           for entry in \
             assets/jellyfin/web/index.html \
             assets/jellyfin/server/ServerSetupApp/index.mstemplate.html \
+            assets/jellyfin/server/wwwroot/api-docs/swagger/custom.css \
             assemblies/jellyfin.dll \
             lib/arm64-v8a/libSkiaSharp.so \
             lib/arm64-v8a/libHarfBuzzSharp.so \
@@ -189,7 +192,7 @@ jobs:
               exit 1
             fi
           done
-          printf '%s\\n' "$CONTENTS" | grep -E 'assets/jellyfin/(web/index.html|server/ServerSetupApp/index.mstemplate.html)|assemblies/jellyfin.dll|lib/arm64-v8a/' | head -50
+          printf '%s\\n' "$CONTENTS" | grep -E 'assets/jellyfin/(web/index.html|server/ServerSetupApp/index.mstemplate.html|server/wwwroot/api-docs/swagger/custom.css)|assemblies/jellyfin.dll|lib/arm64-v8a/' | head -50
 
       - name: Upload integrated Android APK
         uses: actions/upload-artifact@v4
