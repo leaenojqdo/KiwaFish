@@ -93,7 +93,7 @@ jobs:
             find /tmp/aspnet-pack -type f -name '*.dll' | sort | head -20
             echo
             echo "Native libraries:"
-            find /tmp/aspnet-pack -type f \\( -name '*.so' -o -name '*.dylib' -o -name '*.a' \\) -print | head -40 || true
+            find /tmp/aspnet-pack -type f | grep -E '[.](so|dylib|a)$' | head -40 || true
             echo
             echo "File identification for sample DLLs:"
             find /tmp/aspnet-pack -type f -name '*.dll' | sort | head -5 | xargs -r file
