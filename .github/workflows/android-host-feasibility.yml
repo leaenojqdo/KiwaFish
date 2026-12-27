@@ -41,7 +41,7 @@ jobs:
             echo "|---|---:|---:|"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          for item in "${packages[@]}}"; do
+          for item in "${packages[@]}"; do
             package="${item%%:*}"
             version="${item##*:}"
             url="https://api.nuget.org/v3-flatcontainer/${package}/index.json"
