@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - work/dotnet11-jellyfin-integration
+      - work/foreground-service-hosting
     paths:
       - experiments/aspnetcore-android-host/**
       - .github/workflows/android-aspnetcore-host-poc.yml
