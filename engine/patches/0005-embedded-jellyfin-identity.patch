@@ -1,13 +1,13 @@
 --- a/Jellyfin.Server/Program.cs
 +++ b/Jellyfin.Server/Program.cs
-@@ -153,3 +153,3 @@
+@@ -152,3 +152,3 @@
              _logger.LogInformation(
                  "Jellyfin version: {Version}",
 -                Assembly.GetEntryAssembly()!.GetName().Version!.ToString(3));
 +                typeof(Program).Assembly.GetName().Version!.ToString(3));
 --- a/Emby.Server.Implementations/ApplicationHost.cs
 +++ b/Emby.Server.Implementations/ApplicationHost.cs
-@@ -260,10 +260,10 @@
+@@ -262,10 +262,10 @@
          /// Gets the current application name.
          /// </summary>
          /// <value>The application name.</value>
@@ -21,7 +21,7 @@
  
 --- a/Jellyfin.Server/Migrations/JellyfinMigrationService.cs
 +++ b/Jellyfin.Server/Migrations/JellyfinMigrationService.cs
-@@ -366,8 +366,8 @@
+@@ -365,8 +365,8 @@
      }
  
      private static string GetJellyfinVersion()
