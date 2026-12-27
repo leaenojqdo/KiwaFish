@@ -74,18 +74,23 @@ public sealed class KiwaFishServerService : Service
 
     private async Task StopEngineAsync()
     {
+        var failed = false;
         SetState("STOPPING", "Cerrando host y base de datos…");
         try
         {
             _lifetime?.Cancel();
             await JellyfinEmbeddedRuntime.StopAsync().ConfigureAwait(false);
         }
-        catch (Exception ex) { SetState("FAULTED", ex.ToString()); }
+        catch (Exception ex)
+        {
+            failed = true;
+            SetState("FAULTED", ex.ToString());
+        }
         finally
         {
             _lifetime?.Dispose();
             _lifetime = null;
-            SetState("STOPPED", "");
+            if (!failed) SetState("STOPPED", "");
             StopForeground(StopForegroundFlags.Remove);
             StopSelf();
         }
