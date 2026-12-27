@@ -90,7 +90,7 @@ public sealed class MainActivity : Activity
         var detail = prefs?.GetString("detail", "") ?? "";
         _status.Text = state switch
         {
-            "READY" => "Jellyfin o su asistente de configuración están disponibles.",
+            "READY" => "La pantalla de arranque de Jellyfin o el servidor están disponibles.",
             "STARTING" => "Iniciando Jellyfin y sus migraciones…",
             "STOPPING" => "Deteniendo Jellyfin…",
             "FAULTED" => "Error al iniciar: " + detail,
