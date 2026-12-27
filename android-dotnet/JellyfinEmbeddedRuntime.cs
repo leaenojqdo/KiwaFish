@@ -56,6 +56,8 @@ internal static class JellyfinEmbeddedRuntime
         var deadline = DateTime.UtcNow.AddMinutes(10);
         while (DateTime.UtcNow < deadline && !token.IsCancellationRequested)
         {
+            if (Program.EmbeddedStartupException is { } startupFailure)
+                throw new InvalidOperationException("Jellyfin informó un error durante el arranque.", startupFailure);
             if (_serverTask?.IsFaulted == true) await _serverTask.ConfigureAwait(false);
             if (_serverTask?.IsCompleted == true)
                 throw new InvalidOperationException("El proceso upstream de Jellyfin terminó antes de responder.");
