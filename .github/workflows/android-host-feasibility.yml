@@ -103,3 +103,21 @@ jobs:
           find /tmp/aspnet-pack -type f -name '*.dll' | sort | head -5 | xargs -r file
           echo "Any native library files:"
           find /tmp/aspnet-pack -type f | grep -E '[.](so|dylib|a)$' || true
+
+      - name: Inspect preinstalled Android build tools (no installation)
+        shell: bash
+        run: |
+          echo "Installed .NET SDKs:"
+          dotnet --list-sdks || true
+          echo
+          echo "Installed .NET workloads:"
+          dotnet workload list || true
+          echo
+          echo "Android SDK environment:"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}"
+          for root in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$HOME/.android"; do
+            if [[ -n "$root" && -d "$root" ]]; then
+              echo "Found: $root"
+              find "$root" -maxdepth 2 -type d \( -name 'platforms' -o -name 'build-tools' -o -name 'ndk' \) -print
+            fi
+          done
