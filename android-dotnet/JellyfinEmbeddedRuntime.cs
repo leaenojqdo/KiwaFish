@@ -3,7 +3,7 @@ using System.Net.Http;
 using System.Reflection;
 using System.Runtime.Loader;
 using Android.Content;
-using Android.OS;
+using Android.Content.Res;
 
 namespace KiwaFish.AndroidHost;
 
