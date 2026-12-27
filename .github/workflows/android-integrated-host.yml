@@ -144,9 +144,19 @@ jobs:
           )"
           download_nuget SQLitePCLRaw.lib.e_sqlite3.android "$sqlite_bundle_version"
 
-          # PDFtoImage 5.2.1 resolves PDFium 147.0.7690 for net10.0/Linux.
-          # Supply the matching Android ARM64 binary rather than shipping the Linux one.
-          download_nuget bblanchon.PDFium.Android 147.0.7690
+          # PDFtoImage resolves a Linux PDFium package for net10.0; mirror its exact
+          # resolved version with the Android ARM64 package.
+          pdfium_version="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          deps = json.loads(Path("artifacts/jellyfin-runtime/jellyfin.deps.json").read_text())
+          matches = [name.rsplit("/", 1)[1] for name in deps["libraries"] if name.lower().startswith("bblanchon.pdfium.linux/")]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one resolved PDFium Linux package, found: {matches}")
+          print(matches[0])
+          PY
+          )"
+          download_nuget bblanchon.PDFium.Android "$pdfium_version"
 
           echo "Android ARM64 native libraries:"
           find android-dotnet/native/arm64-v8a -maxdepth 1 -type f -printf '%f\\n' | sort
