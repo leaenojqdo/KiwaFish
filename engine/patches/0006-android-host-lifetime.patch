@@ -31,6 +31,7 @@
 +++ b/Jellyfin.Server/ServerSetupApp/SetupServer.cs
 @@ -102,6 +102,7 @@
          _startupServer = Host.CreateDefaultBuilder(["hostBuilder:reloadConfigOnChange=false"])
+-            .UseConsoleLifetime()
 +            .UseSetting(HostDefaults.ApplicationKey, typeof(Program).Assembly.GetName().Name!)
              .UseSerilog()
              .ConfigureServices(serv =>
