@@ -29,5 +29,6 @@
       <Private>true</Private>
     </Reference>
     <AndroidAsset Include="$(MSBuildThisFileDirectory)Assets/web/**/*" Link="jellyfin/web/%(RecursiveDir)%(Filename)%(Extension)" />
+    <AndroidAsset Include="$(MSBuildThisFileDirectory)Assets/server/**/*" Link="jellyfin/server/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
