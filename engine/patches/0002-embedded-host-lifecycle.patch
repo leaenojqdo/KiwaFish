@@ -9,7 +9,7 @@
  
          /// <summary>
          /// The entry point of the application.
-@@ -81,6 +83,32 @@
+@@ -81,5 +83,32 @@
              return Parser.Default.ParseArguments<StartupOptions>(args)
                  .MapResult(StartApp, ErrorParsingArguments);
          }
@@ -42,7 +42,7 @@
 +        }
 +
          private static async Task StartApp(StartupOptions options)
-@@ -232,6 +260,10 @@
+@@ -232,5 +260,9 @@
                      if (options.StartupMode is null or Configuration.StartupMode.MediaServer)
                      {
                          await _jellyfinHost.StartAsync().ConfigureAwait(false);
