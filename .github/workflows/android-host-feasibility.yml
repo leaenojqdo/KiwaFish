@@ -32,15 +32,19 @@ jobs:
             "microsoft.aspnetcore.app.runtime.android-arm64:11.0.1"
             "microsoft.aspnetcore.app.runtime.mono.android-arm64:10.0.16"
             "microsoft.aspnetcore.app.runtime.mono.android-arm64:11.0.1"
+            "microsoft.aspnetcore.app.runtime.linux-arm64:10.0.16"
+            "microsoft.aspnetcore.app.runtime.linux-arm64:11.0.1"
+            "microsoft.aspnetcore.app.ref:10.0.16"
+            "microsoft.aspnetcore.app.ref:11.0.1"
           )
 
           {
-            echo "## Android runtime-pack availability"
+            echo "## NuGet runtime/reference-pack availability"
             echo
-            echo "| Package | Version | NuGet response |"
-            echo "|---|---:|---:|"
+            printf '| Package | Version | Result |\n|---|---:|---|\n'
           } >> "$GITHUB_STEP_SUMMARY"
 
+          missing_android_aspnet=0
           for item in "${packages[@]}"; do
             package="${item%%:*}"
             version="${item##*:}"
@@ -51,8 +55,17 @@ jobs:
             elif [[ "$status" == "200" ]]; then
               result="package exists; version absent"
             else
-              result="HTTP $status (not published at this package ID)"
+              result="HTTP $status"
             fi
-            echo "| `$package` | `$version` | $result |" >> "$GITHUB_STEP_SUMMARY"
+
+            printf '| `%s` | `%s` | %s |\n' "$package" "$version" "$result" >> "$GITHUB_STEP_SUMMARY"
             printf '%-65s %-9s %s\n' "$package" "$version" "$result"
+
+            if [[ "$package" == microsoft.aspnetcore.app.runtime.android-arm64 && "$result" != available ]]; then
+              missing_android_aspnet=1
+            fi
           done
+
+          if [[ "$missing_android_aspnet" == 1 ]]; then
+            echo "::warning::No Microsoft.AspNetCore.App Android ARM64 runtime pack was found in the tested stable versions."
+          fi
