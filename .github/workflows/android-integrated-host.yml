@@ -150,15 +150,19 @@ jobs:
         run: |
           dotnet build android-dotnet/KiwaFish.AndroidHost.csproj \
             --configuration Release \
+            -p:AndroidBuildApplicationPackage=true \
             -p:JellyfinRuntimeDir="$GITHUB_WORKSPACE/artifacts/jellyfin-runtime"
 
       - name: Inspect APK contents
         shell: bash
         run: |
           set -euo pipefail
-          APK="$(find android-dotnet/bin/Release/net10.0-android -type f -name '*.apk' -print -quit)"
+          APK="$(find android-dotnet/bin/Release/net10.0-android -type f -name '*-Signed.apk' -print -quit)"
           test -n "$APK"
           ls -lh "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print 2>/dev/null | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print 2>/dev/null | sort -V | tail -n 1)"
           if [ -n "$AAPT" ]; then
             "$AAPT" dump badging "$APK" > /tmp/kiwafish-apk-badging.txt
@@ -185,6 +189,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kiwafish-jellyfin-12.4-android-arm64
-          path: android-dotnet/bin/Release/net10.0-android/**/*.apk
+          path: android-dotnet/bin/Release/net10.0-android/**/*-Signed.apk
           if-no-files-found: error
           retention-days: 7
