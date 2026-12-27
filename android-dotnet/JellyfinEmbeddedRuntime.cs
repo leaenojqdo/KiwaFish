@@ -71,6 +71,19 @@ internal static class JellyfinEmbeddedRuntime
             }
             catch (HttpRequestException) { }
             catch (TaskCanceledException) when (!token.IsCancellationRequested) { }
+
+            // On a first install, upstream SetupServer intentionally serves its setup
+            // screen with HTTP 503 until the wizard is completed. Treat that HTML page
+            // as a ready-to-use first-run UI instead of waiting for main-host /health.
+            try
+            {
+                using var setupResponse = await client.GetAsync("http://127.0.0.1:8096/", token).ConfigureAwait(false);
+                if (setupResponse.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable &&
+                    string.Equals(setupResponse.Content.Headers.ContentType?.MediaType, "text/html", StringComparison.OrdinalIgnoreCase))
+                    return;
+            }
+            catch (HttpRequestException) { }
+            catch (TaskCanceledException) when (!token.IsCancellationRequested) { }
             await Task.Delay(1000, token).ConfigureAwait(false);
         }
         token.ThrowIfCancellationRequested();
