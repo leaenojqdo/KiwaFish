@@ -72,9 +72,10 @@ internal static class JellyfinEmbeddedRuntime
             catch (HttpRequestException) { }
             catch (TaskCanceledException) when (!token.IsCancellationRequested) { }
 
-            // On a first install, upstream SetupServer intentionally serves its setup
-            // screen with HTTP 503 until the wizard is completed. Treat that HTML page
-            // as a ready-to-use first-run UI instead of waiting for main-host /health.
+            // During startup, upstream SetupServer intentionally serves its status page
+            // with HTTP 503 while the main Jellyfin host is still initializing. Treat that
+            // HTML page as available so the user can watch progress instead of waiting for
+            // main-host /health before the UI can be opened.
             try
             {
                 using var setupResponse = await client.GetAsync("http://127.0.0.1:8096/", token).ConfigureAwait(false);
@@ -88,6 +89,22 @@ internal static class JellyfinEmbeddedRuntime
         }
         token.ThrowIfCancellationRequested();
         throw new TimeoutException("Jellyfin no respondió en http://127.0.0.1:8096/health dentro de diez minutos.");
+    }
+
+    public static async Task MonitorAsync(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            var serverTask = _serverTask;
+            if (serverTask is null)
+                throw new InvalidOperationException("Jellyfin upstream startup task disappeared unexpectedly.");
+            if (serverTask.IsCompleted)
+            {
+                await serverTask.ConfigureAwait(false);
+                throw new InvalidOperationException("Jellyfin upstream server exited unexpectedly.");
+            }
+            await Task.Delay(1000, token).ConfigureAwait(false);
+        }
     }
 
     public static async Task StopAsync()
