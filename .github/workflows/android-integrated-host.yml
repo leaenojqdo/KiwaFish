@@ -55,6 +55,8 @@ jobs:
           git -C upstream/jellyfin apply ../../engine/patches/0004-embedded-startup-diagnostics.patch
           git -C upstream/jellyfin apply --check ../../engine/patches/0005-embedded-jellyfin-identity.patch
           git -C upstream/jellyfin apply ../../engine/patches/0005-embedded-jellyfin-identity.patch
+          git -C upstream/jellyfin apply --check ../../engine/patches/0006-android-host-lifetime.patch
+          git -C upstream/jellyfin apply ../../engine/patches/0006-android-host-lifetime.patch
           python3 scripts/prepare-jellyfin-android.py upstream/jellyfin
           # The pinned upstream .editorconfig promotes CA1860 to error, but this source
           # snapshot contains seven CA1860 violations under SDK 10.0.405. Downgrade
