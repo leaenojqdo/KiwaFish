@@ -81,7 +81,7 @@ grep -Fq 'RequestStop()' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupSe
 grep -Fq 'HostDefaults.ApplicationKey' "${UPSTREAM_DIR}/Jellyfin.Server/Program.cs"
 grep -Fq 'HostDefaults.ApplicationKey' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
 grep -Fq 'services.AddSingleton<IHostLifetime, EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/Program.cs"
-grep -Fq 'serv.AddSingleton<IHostLifetime, Jellyfin.Server.Program.EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
+grep -Fq 'serv.AddSingleton<IHostLifetime, Jellyfin.Server.EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
 if grep -Fq '.UseConsoleLifetime()' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"; then
   echo "SetupServer still registers ConsoleLifetime, which uses unsupported console signals on Android." >&2
   exit 1
