@@ -43,7 +43,8 @@ internal static class JellyfinEmbeddedRuntime
                     "--configdir", config,
                     "--cachedir", cache,
                     "--logdir", logs,
-                    "--webdir", webDirectory
+                    "--webdir", webDirectory,
+                    "--nonetchange"
                 };
 
                 // This is the pinned upstream Program.Main orchestration with a cancellation-aware
