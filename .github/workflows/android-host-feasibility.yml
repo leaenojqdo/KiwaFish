@@ -78,8 +78,8 @@ jobs:
           version="10.0.16"
           url="https://api.nuget.org/v3-flatcontainer/${package}/${version}/${package}.${version}.nupkg"
           curl --fail --silent --show-error --location "$url" --output /tmp/aspnet-runtime.nupkg
-          dll_count="$(unzip -Z1 /tmp/aspnet-runtime.nupkg | grep -E '[.]dll$' | wc -l)"
-          so_count="$(unzip -Z1 /tmp/aspnet-runtime.nupkg | grep -E '[.]so$' | wc -l)"
+          dll_count="$(unzip -Z1 /tmp/aspnet-runtime.nupkg | awk '/[.]dll$/ { n++ } END { print n+0 }')"
+          so_count="$(unzip -Z1 /tmp/aspnet-runtime.nupkg | awk '/[.]so$/ { n++ } END { print n+0 }')"
           {
             echo
             echo "## Linux ASP.NET runtime-pack contents (inspection only)"
@@ -89,6 +89,6 @@ jobs:
             echo "- Native .so entries: $so_count"
             echo
             echo "Native library entries:"
-            unzip -Z1 /tmp/aspnet-runtime.nupkg | grep -E '[.]so$' | head -40 || true
+            unzip -Z1 /tmp/aspnet-runtime.nupkg | awk '[.]so$' | head -40 || true
           } >> "$GITHUB_STEP_SUMMARY"
           printf 'Linux ASP.NET runtime pack: %s DLL entries, %s native .so entries\n' "$dll_count" "$so_count"
