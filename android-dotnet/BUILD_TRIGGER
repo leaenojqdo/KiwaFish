@@ -3,3 +3,5 @@ Second integrated Jellyfin 12.4 Android build: preserve upstream net10.0 Skia/Ha
 Retry after isolating the upstream CA1860 analyzer warning from warnings-as-errors; all other warnings remain errors.
 
 MSBuild property list separators are escaped as %3B in the publish command.
+
+Third integrated Jellyfin 12.4 Android build: remove duplicate CA1860 editorconfig override and qualify the nested EmbeddedHostLifetime type used by SetupServer.
