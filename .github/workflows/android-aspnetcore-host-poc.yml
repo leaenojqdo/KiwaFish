@@ -25,7 +25,7 @@ jobs:
         working-directory: experiments/aspnetcore-android-host
     steps:
       - name: Check out KiwaFish
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Verify pinned SDK and preinstalled Android SDK
         run: |
@@ -53,7 +53,7 @@ jobs:
       - name: Inspect generated APK
         run: |
           set -euo pipefail
-          APK="$(find bin/Release/net10.0-android -maxdepth 1 -name '*.apk' -print -quit)"
+          APK="$(find bin/Release/net10.0-android -type f -name '*.apk' -print -quit)"
           test -n "$APK"
           ls -lh "$APK"
           echo "APK archive entries:"
@@ -65,6 +65,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: aspnetcore-android-host-poc-apk
-          path: experiments/aspnetcore-android-host/bin/Release/net10.0-android/*.apk
+          path: experiments/aspnetcore-android-host/bin/Release/net10.0-android/**/*.apk
           if-no-files-found: error
           retention-days: 5
