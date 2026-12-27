@@ -1,3 +1,5 @@
+> **Estado de implementación:** la rama de trabajo ya tiene un host experimental .NET 10 Android/Mono que invoca el arranque upstream real de Jellyfin 12.4. No usar runtime Linux/Bionic, proot ni endpoints simulados. La integración aún no ha producido un APK funcional; ver [estado actual](INTEGRATED_HOST_BUILD_STATUS.md). La UI C# actual es una carcasa temporal, no reemplaza la UI Kotlin definitiva.
+
 # AI Studio — KiwaFish: corregir arquitectura y planificar el port Android nativo
 
 Estás trabajando en \`leaenojqdo/KiwaFish\`. Lee primero \`README.md\`, \`docs/INITIAL_RESEARCH.md\` y \`docs/ANDROID_FEASIBILITY.md\`.
