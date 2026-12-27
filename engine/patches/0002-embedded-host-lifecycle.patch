@@ -1,6 +1,6 @@
 --- a/Jellyfin.Server/Program.cs
 +++ b/Jellyfin.Server/Program.cs
-@@ -62,6 +62,8 @@
+@@ -63,6 +63,8 @@
          private static IStartupLogger<JellyfinMigrationService>? _migrationLogger;
          private static bool _optimizeDatabaseAfterMigration;
          private static string? _restoreFromBackup;
@@ -9,7 +9,7 @@
  
          /// <summary>
          /// The entry point of the application.
-@@ -81,5 +83,32 @@
+@@ -83,5 +85,32 @@
              return Parser.Default.ParseArguments<StartupOptions>(args)
                  .MapResult(StartApp, ErrorParsingArguments);
          }
@@ -42,7 +42,7 @@
 +        }
 +
          private static async Task StartApp(StartupOptions options)
-@@ -232,5 +261,9 @@
+@@ -262,5 +291,9 @@
                      if (options.StartupMode is null or Configuration.StartupMode.MediaServer)
                      {
                          await _jellyfinHost.StartAsync().ConfigureAwait(false);
