@@ -50,6 +50,18 @@ jobs:
           git -C upstream/jellyfin apply --check ../../engine/patches/0002-embedded-host-lifecycle.patch
           git -C upstream/jellyfin apply ../../engine/patches/0002-embedded-host-lifecycle.patch
           python3 scripts/prepare-jellyfin-android.py upstream/jellyfin
+          # The pinned upstream .editorconfig promotes CA1860 to error, but this source
+          # snapshot contains eight CA1860 violations under SDK 10.0.405. Downgrade
+          # only that analyzer in this disposable checkout; keep every other rule strict.
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("upstream/jellyfin/.editorconfig")
+          content = path.read_text()
+          old = "dotnet_diagnostic.CA1860.severity = error"
+          if content.count(old) != 1:
+              raise SystemExit("Expected exactly one upstream CA1860 severity declaration.")
+          path.write_text(content.replace(old, "dotnet_diagnostic.CA1860.severity = suggestion", 1))
+          PY
 
       - name: Build matching Jellyfin Web distribution
         working-directory: upstream/jellyfin-web
@@ -67,8 +79,7 @@ jobs:
           dotnet publish upstream/jellyfin/Jellyfin.Server/Jellyfin.Server.csproj \
             --configuration Release --framework net10.0 --no-self-contained \
             --output artifacts/jellyfin-runtime \
-            -p:KiwaFishAndroid=true \
-            '-p:WarningsNotAsErrors=NU1902%3BNU1903%3BCA1860'
+            -p:KiwaFishAndroid=true
           test -f artifacts/jellyfin-runtime/jellyfin.dll
           test -f artifacts/jellyfin-runtime/jellyfin.deps.json
           # Never package Linux-native binaries in the Android application; keep upstream static content.
@@ -110,10 +121,30 @@ jobs:
           # Keep Android-TFM packages out of Jellyfin.Server's net10.0 restore.
           download_nuget HarfBuzzSharp.NativeAssets.Android 8.3.1.5
           download_nuget SkiaSharp.NativeAssets.Android 3.119.4
+
+          # Match SQLite's Android native binary to the SQLitePCLRaw bundle actually resolved by Jellyfin.
+          sqlite_bundle_version="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          deps = json.loads(Path("artifacts/jellyfin-runtime/jellyfin.deps.json").read_text())
+          matches = [name.rsplit("/", 1)[1] for name in deps["libraries"] if name.lower().startswith("sqlitepclraw.bundle_e_sqlite3/")]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one resolved SQLitePCLRaw bundle, found: {matches}")
+          print(matches[0])
+          PY
+          )"
+          download_nuget SQLitePCLRaw.lib.e_sqlite3.android "$sqlite_bundle_version"
+
+          # PDFtoImage 5.2.1 resolves PDFium 147.0.7690 for net10.0/Linux.
+          # Supply the matching Android ARM64 binary rather than shipping the Linux one.
+          download_nuget bblanchon.PDFium.Android 147.0.7690
+
           echo "Android ARM64 native libraries:"
           find android-dotnet/native/arm64-v8a -maxdepth 1 -type f -printf '%f\\n' | sort
           test -f android-dotnet/native/arm64-v8a/libSkiaSharp.so
           test -f android-dotnet/native/arm64-v8a/libHarfBuzzSharp.so
+          test -f android-dotnet/native/arm64-v8a/libe_sqlite3.so
+          test -f android-dotnet/native/arm64-v8a/libpdfium.so
 
       - name: Build .NET Android APK
         run: |
@@ -128,8 +159,26 @@ jobs:
           APK="$(find android-dotnet/bin/Release/net10.0-android -type f -name '*.apk' -print -quit)"
           test -n "$APK"
           ls -lh "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -12
-          unzip -l "$APK" | grep -E 'assets/jellyfin/web/index.html|assemblies/jellyfin.dll|lib/arm64-v8a/' | head -50
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print 2>/dev/null | sort -V | tail -n 1)"
+          if [ -n "$AAPT" ]; then
+            "$AAPT" dump badging "$APK" | head -12
+          else
+            echo "aapt unavailable; verifying APK entries directly."
+          fi
+          CONTENTS="$(unzip -Z1 "$APK")"
+          for entry in \
+            assets/jellyfin/web/index.html \
+            assemblies/jellyfin.dll \
+            lib/arm64-v8a/libSkiaSharp.so \
+            lib/arm64-v8a/libHarfBuzzSharp.so \
+            lib/arm64-v8a/libe_sqlite3.so \
+            lib/arm64-v8a/libpdfium.so; do
+            if ! grep -Fxq "$entry" <<<"$CONTENTS"; then
+              echo "Required APK entry is missing: $entry" >&2
+              exit 1
+            fi
+          done
+          printf '%s\\n' "$CONTENTS" | grep -E 'assets/jellyfin/web/index.html|assemblies/jellyfin.dll|lib/arm64-v8a/' | head -50
 
       - name: Upload integrated Android APK
         uses: actions/upload-artifact@v4
