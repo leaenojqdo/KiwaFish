@@ -2,17 +2,20 @@
 
 | Componente | Repositorio | Tag | Commit SHA | Licencia declarada |
 |---|---|---|---|---|
-| Jellyfin Server | `https://github.com/jellyfin/jellyfin` | `v12.0` | `6c073e19ddf604b2369c638716164fdab4c952dc` | `LICENSE` raíz: GNU GPL v2 (June 1991); `.csproj` revisados (`MediaBrowser.Model`, `MediaBrowser.Common`): `GPL-3.0-only` |
-| Jellyfin Web | `https://github.com/jellyfin/jellyfin-web` | `v12.0` | `0e83c6a724b31f3e9b5a499244331a288c060a4a` | `package.json`: `GPL-2.0-or-later` (`version: "12.0.0"`) |
+| Jellyfin Server | `https://github.com/jellyfin/jellyfin` | `v12.4` | `83d0d0e7f76e23e2e085c8ff67d28b772d35967d` | Archivo raíz `LICENSE` del commit fijado; conservar avisos y revisar licencias de dependencias empaquetadas |
+| Jellyfin Web | `https://github.com/jellyfin/jellyfin-web` | `v12.4` | `0a580ce8df89282dfd120b6d5efb8e106da23bd5` | `package.json`: GPL-2.0-or-later |
 
-## Nota sobre versión solicitada
+## Línea base vigente
 
-Los repositorios oficiales de Jellyfin 12 no publican el tag `v12.0.0`; la línea base `12.0.0` se publica bajo el tag **`v12.0`** en ambos repositorios (verificado con `git ls-remote --tags`). No se sustituyó por `v12.4`.
+La versión vigente de esta rama es Jellyfin Server/Web 12.4. Los SHA anteriores coinciden con `upstream/LOCK.json` y los gitlinks de los submódulos. Las referencias históricas a v12.0 en `docs/STAGE3_STATUS.md` a `docs/STAGE6_STATUS.md` describen experimentos anteriores y no son la línea base de la integración actual.
 
 ## Reproducibilidad
 
-Las copias de trabajo `upstream/jellyfin/` y `upstream/jellyfin-web/` están ignoradas en `.gitignore` para evitar duplicar miles de archivos upstream en el repositorio de KiwaFish. Para recuperarlas y verificar sus SHAs:
+Las fuentes upstream se conservan como submódulos fijados por commit. Para recuperarlas y verificar sus SHA:
 
 ```bash
-./scripts/fetch-upstream.sh
+git submodule sync --recursive
+git submodule update --init --recursive
 ```
+
+La CI debe verificar los SHA antes de aplicar cualquier parche. Los parches de Android se aplican únicamente al checkout efímero del submódulo durante el build; no modifican el commit upstream ni sus tags.
