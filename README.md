@@ -44,7 +44,7 @@ APK KiwaFish
        └── otras bibliotecas nativas verificadas
 \`\`\`
 
-La arquitectura exacta del motor todavía debe investigarse. La rama de integración fija Jellyfin Server/Web 12.4 como submódulos en `upstream/jellyfin` y `upstream/jellyfin-web`; clonar con `git clone --recurse-submodules` o ejecutar `git submodule update --init --recursive`. .NET 11 CoreCLR Android está en evaluación, pero la matriz oficial de SO Android empieza en Android 14, mientras que el dispositivo objetivo usa Android 11. No se da por hecho que ASP.NET Core/Kestrel pueda ejecutarse directamente en Android. Ver [evaluación .NET 11](docs/DOTNET11_ANDROID_FEASIBILITY.md).
+La arquitectura exacta del motor todavía debe investigarse. La rama de integración fija Jellyfin Server/Web 12.4 como submódulos en `upstream/jellyfin` y `upstream/jellyfin-web`; clonar con `git clone --recurse-submodules` o ejecutar `git submodule update --init --recursive`. .NET 11 CoreCLR Android está en evaluación, pero la matriz oficial de SO Android empieza en Android 14, mientras que el dispositivo objetivo usa Android 11. No se da por hecho que ASP.NET Core/Kestrel pueda ejecutarse directamente en Android. Ver [evaluación .NET 11](docs/DOTNET11_ANDROID_FEASIBILITY.md) y [decisión de arquitectura del runtime/hosting](docs/ANDROID_RUNTIME_HOSTING_DECISION.md).
 
 ## Política multimedia y transcodificación
 
