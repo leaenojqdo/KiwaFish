@@ -99,3 +99,7 @@ jobs:
             find /tmp/aspnet-pack -type f -name '*.dll' | sort | head -5 | xargs -r file
           } >> "$GITHUB_STEP_SUMMARY"
           printf 'Linux ASP.NET runtime pack: %s DLL entries, %s native .so entries\n' "$dll_count" "$so_count"
+          echo "Sample managed assembly file formats:"
+          find /tmp/aspnet-pack -type f -name '*.dll' | sort | head -5 | xargs -r file
+          echo "Any native library files:"
+          find /tmp/aspnet-pack -type f | grep -E '[.](so|dylib|a)$' || true
