@@ -1,3 +1,5 @@
+> **Nota de vigencia:** documento de investigación histórica. La integración posterior ya fija Jellyfin Server/Web v12.4 y prueba una ruta de hosting real con .NET 10/Mono Android; el APK completo sigue sin compilarse. Ver [estado vigente](INTEGRATED_HOST_BUILD_STATUS.md).
+
 # KiwaFish — Investigación técnica y definición del port Android
 
 **Fecha:** 2026-12-26  
