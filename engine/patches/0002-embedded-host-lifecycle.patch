@@ -42,7 +42,7 @@
 +        }
 +
          private static async Task StartApp(StartupOptions options)
-@@ -232,5 +260,9 @@
+@@ -232,5 +261,9 @@
                      if (options.StartupMode is null or Configuration.StartupMode.MediaServer)
                      {
                          await _jellyfinHost.StartAsync().ConfigureAwait(false);
