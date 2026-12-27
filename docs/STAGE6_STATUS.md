@@ -1,3 +1,5 @@
+> **Nota histórica:** este informe describe la etapa anterior basada en Jellyfin v12.0. No es el estado vigente del port ni la línea base actual. La integración posterior fija Jellyfin v12.4; consultar [INTEGRATED_HOST_BUILD_STATUS.md](INTEGRATED_HOST_BUILD_STATUS.md) y [JELLYFIN_ANDROID_BOOTSTRAP.md](JELLYFIN_ANDROID_BOOTSTRAP.md).
+
 # KiwaFish — Estado de Etapa 6 (Integración final y pruebas)
 
 **Fecha de verificación:** 2026-12-27  
