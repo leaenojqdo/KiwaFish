@@ -12,11 +12,8 @@ local.properties
 *.apk
 *.aab
 
-# Fetched upstream working trees (reproducible via scripts/fetch-upstream.sh + upstream/LOCK.json)
-upstream/jellyfin/
-upstream/jellyfin-web/
-
-# Temp / OS files
+# Local IDE / OS files
+.idea/
 .DS_Store
 *.log
 *.tmp
