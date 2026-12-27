@@ -149,13 +149,8 @@ jobs:
             echo "aapt unavailable; verifying APK entries directly."
           fi
           CONTENTS="$(unzip -Z1 "$APK")"
-          echo "All managed/runtime-related entries in selected APK:"
+          echo "APK managed/runtime-related entries:"
           printf '%s\n' "$CONTENTS" | grep -Ei 'assembl|jellyfin|lib/arm64-v8a/' | sed -n '1,160p' || true
-          echo "Managed/runtime-related entries across every APK output:"
-          while IFS= read -r candidate; do
-            echo "### $candidate"
-            unzip -Z1 "$candidate" | grep -Ei 'assembl|jellyfin|lib/arm64-v8a/' | sed -n '1,160p' || true
-          done < <(find android-dotnet/bin/Release/net10.0-android -type f -name '*.apk' | sort)
           for entry in \
             assets/jellyfin/web/index.html \
             assets/jellyfin/server/ServerSetupApp/index.mstemplate.html \
@@ -163,34 +158,30 @@ jobs:
             lib/arm64-v8a/libSkiaSharp.so \
             lib/arm64-v8a/libHarfBuzzSharp.so \
             lib/arm64-v8a/libe_sqlite3.so \
-            lib/arm64-v8a/libpdfium.so; do
+            lib/arm64-v8a/libpdfium.so \
+            lib/arm64-v8a/lib_jellyfin.dll.so \
+            lib/arm64-v8a/lib_Jellyfin.Server.Implementations.dll.so \
+            lib/arm64-v8a/lib_Jellyfin.Api.dll.so; do
             if ! grep -Fxq "$entry" <<<"$CONTENTS"; then
               echo "Required APK entry is missing: $entry" >&2
               exit 1
             fi
           done
-          JELLYFIN_DLL_ENTRY="$(grep -Ei '(^|/)(jellyfin|jellyfin\.server)\.dll$' <<<"$CONTENTS" || true)"
-          MONO_ASSEMBLY_STORE="lib/arm64-v8a/libassemblies.arm64-v8a.blob.so"
-          if [ -n "$JELLYFIN_DLL_ENTRY" ]; then
-            echo "Jellyfin managed assembly found as an individual APK entry: $JELLYFIN_DLL_ENTRY"
-          elif grep -Fxq "$MONO_ASSEMBLY_STORE" <<<"$CONTENTS"; then
-            unzip -p "$APK" "$MONO_ASSEMBLY_STORE" > /tmp/kiwafish-mono-assemblies.so
-            if ! strings /tmp/kiwafish-mono-assemblies.so | grep -qi 'jellyfin'; then
-              echo "Mono assembly store exists, but its payload does not expose a Jellyfin assembly name." >&2
-              exit 1
-            fi
-            echo "Jellyfin managed assembly found in Mono ARM64 assembly-store payload: $MONO_ASSEMBLY_STORE"
-          elif grep -Fxq "assemblies/assemblies.manifest" <<<"$CONTENTS"; then
-            MANAGED_MANIFEST="$(unzip -p "$APK" assemblies/assemblies.manifest)"
-            if ! grep -qi 'jellyfin' <<<"$MANAGED_MANIFEST"; then
-              echo "Assembly Store exists, but its manifest does not list a Jellyfin assembly." >&2
-              exit 1
-            fi
-            echo "Jellyfin managed assembly found in the Android Assembly Store manifest."
-          else
-            echo "Jellyfin managed assembly is missing: no individual DLL or supported Mono Assembly Store exists." >&2
+          JELLYFIN_ASSEMBLY_SO="lib/arm64-v8a/lib_jellyfin.dll.so"
+          unzip -p "$APK" "$JELLYFIN_ASSEMBLY_SO" > /tmp/kiwafish-jellyfin-assembly.so
+          if ! readelf -h /tmp/kiwafish-jellyfin-assembly.so | grep -Fq "AArch64"; then
+            echo "Jellyfin managed assembly wrapper is not ELF AArch64." >&2
             exit 1
           fi
+          if ! readelf -S /tmp/kiwafish-jellyfin-assembly.so | grep -Fq "payload"; then
+            echo "Jellyfin managed assembly wrapper has no Mono payload section." >&2
+            exit 1
+          fi
+          if ! strings /tmp/kiwafish-jellyfin-assembly.so | grep -Fq "Jellyfin.Server"; then
+            echo "Jellyfin managed assembly payload does not contain Jellyfin.Server metadata." >&2
+            exit 1
+          fi
+          echo "Verified Jellyfin.Server managed payload inside ARM64 ELF: $JELLYFIN_ASSEMBLY_SO"
           printf '%s\n' "$CONTENTS" | grep -E 'assets/jellyfin/(web/index.html|server/ServerSetupApp/index.mstemplate.html|server/wwwroot/api-docs/swagger/custom.css)|(^|/)jellyfin\.dll$|lib/arm64-v8a/' | sed -n '1,50p'
 
       - name: Upload integrated Android APK
