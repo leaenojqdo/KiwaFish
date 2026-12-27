@@ -1,23 +1,18 @@
-using System.Net;
 using System.Net.Http;
-using System.Reflection;
-using System.Runtime.Loader;
 using Android.Content;
 using Android.Content.Res;
+using Jellyfin.Server;
 
 namespace KiwaFish.AndroidHost;
 
 /// <summary>
-/// Loads the genuine upstream Jellyfin Server publish output and matching ASP.NET Core managed runtime
-/// assemblies from APK assets into the .NET for Android Mono runtime.
+/// Starts the real upstream Jellyfin Server entry point from the managed assemblies
+/// linked into the .NET Android APK. Jellyfin owns its normal ASP.NET Core/Kestrel pipeline.
 /// </summary>
 internal static class JellyfinEmbeddedRuntime
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static Task? _serverTask;
-    private static Assembly? _serverAssembly;
-    private static string? _runtimeDirectory;
-    private static int _stopRequested;
 
     public static async Task StartAsync(Context context, CancellationToken token)
     {
@@ -25,14 +20,11 @@ internal static class JellyfinEmbeddedRuntime
         try
         {
             if (_serverTask is { IsCompleted: false }) return;
-            Volatile.Write(ref _stopRequested, 0);
-            _runtimeDirectory = Path.Combine(context.FilesDir!.AbsolutePath, "jellyfin", "runtime");
-            var root = Path.Combine(context.FilesDir.AbsolutePath, "jellyfin");
+
+            var root = Path.Combine(context.FilesDir!.AbsolutePath, "jellyfin");
             var webDirectory = Path.Combine(root, "web");
-            Directory.CreateDirectory(_runtimeDirectory);
             Directory.CreateDirectory(webDirectory);
-            await StageAssetsAsync(context, "jellyfin/runtime", _runtimeDirectory, token).ConfigureAwait(false);
-            await StageAssetsAsync(context, "jellyfin/web", webDirectory, token).ConfigureAwait(false);
+            await StageWebAssetsAsync(context, webDirectory, token).ConfigureAwait(false);
             if (!File.Exists(Path.Combine(webDirectory, "index.html")))
                 throw new FileNotFoundException("No se encontró la distribución real de Jellyfin Web dentro del APK.");
 
@@ -43,18 +35,18 @@ internal static class JellyfinEmbeddedRuntime
             foreach (var path in new[] { data, config, cache, logs }) Directory.CreateDirectory(path);
 
             EnsureLoopbackNetworkConfig(config);
-            InstallAssemblyResolver(_runtimeDirectory);
-            var serverPath = Path.Combine(_runtimeDirectory, "jellyfin.dll");
-            if (!File.Exists(serverPath)) throw new FileNotFoundException("Falta jellyfin.dll del servidor upstream.", serverPath);
-            _serverAssembly = AssemblyLoadContext.Default.Assemblies.FirstOrDefault(a =>
-                string.Equals(a.GetName().Name, "jellyfin", StringComparison.OrdinalIgnoreCase))
-                ?? AssemblyLoadContext.Default.LoadFromAssemblyPath(serverPath);
-            var program = _serverAssembly.GetType("Jellyfin.Server.Program", throwOnError: true)!;
-            var run = program.GetMethod("RunEmbeddedAsync", BindingFlags.Public | BindingFlags.Static)
-                ?? throw new MissingMethodException("El parche Android RunEmbeddedAsync no está presente en Jellyfin.Server.");
-            var args = new[] { "--datadir", data, "--configdir", config, "--cachedir", cache, "--logdir", logs, "--webdir", webDirectory };
-            _serverTask = (Task?)run.Invoke(null, new object[] { args, token })
-                ?? throw new InvalidOperationException("Jellyfin no devolvió una tarea de arranque.");
+            var args = new[]
+            {
+                "--datadir", data,
+                "--configdir", config,
+                "--cachedir", cache,
+                "--logdir", logs,
+                "--webdir", webDirectory
+            };
+
+            // This is the pinned upstream Program.Main orchestration with a cancellation-aware
+            // lifecycle wrapper applied by engine/patches/0002-embedded-host-lifecycle.patch.
+            _serverTask = Program.RunEmbeddedAsync(args, token);
         }
         finally { Gate.Release(); }
 
@@ -80,46 +72,25 @@ internal static class JellyfinEmbeddedRuntime
 
     public static async Task StopAsync()
     {
-        Volatile.Write(ref _stopRequested, 1);
-        try
+        Program.StopEmbedded();
+        if (_serverTask is not null)
         {
-            var stop = _serverAssembly?.GetType("Jellyfin.Server.Program")?
-                .GetMethod("StopEmbedded", BindingFlags.Public | BindingFlags.Static);
-            stop?.Invoke(null, null);
-        }
-        finally
-        {
-            if (_serverTask is not null)
-            {
-                var completed = await Task.WhenAny(_serverTask, Task.Delay(TimeSpan.FromSeconds(30))).ConfigureAwait(false);
-                if (completed != _serverTask)
-                    throw new TimeoutException("Jellyfin no completó el apagado ordenado en 30 segundos.");
-                await _serverTask.ConfigureAwait(false);
-            }
+            var completed = await Task.WhenAny(_serverTask, Task.Delay(TimeSpan.FromSeconds(30))).ConfigureAwait(false);
+            if (completed != _serverTask)
+                throw new TimeoutException("Jellyfin no completó el apagado ordenado en 30 segundos.");
+            await _serverTask.ConfigureAwait(false);
             _serverTask = null;
-            _serverAssembly = null;
         }
     }
 
-    private static void InstallAssemblyResolver(string directory)
+    private static async Task StageWebAssetsAsync(Context context, string destination, CancellationToken token)
     {
-        AssemblyLoadContext.Default.Resolving -= ResolveAssembly;
-        AssemblyLoadContext.Default.Resolving += ResolveAssembly;
-        Assembly? ResolveAssembly(AssemblyLoadContext _, AssemblyName name)
-        {
-            var candidate = Path.Combine(directory, name.Name + ".dll");
-            return File.Exists(candidate) ? AssemblyLoadContext.Default.LoadFromAssemblyPath(candidate) : null;
-        }
-    }
-
-    private static async Task StageAssetsAsync(Context context, string assetRoot, string destination, CancellationToken token)
-    {
-        var marker = Path.Combine(destination, ".kiwafish-staged");
+        var marker = Path.Combine(destination, ".kiwafish-web-staged");
         if (File.Exists(marker)) return;
         if (Directory.Exists(destination))
             foreach (var file in Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories))
                 File.Delete(file);
-        await CopyAssetTreeAsync(context.Assets!, assetRoot, destination, token).ConfigureAwait(false);
+        await CopyAssetTreeAsync(context.Assets!, "jellyfin/web", destination, token).ConfigureAwait(false);
         Directory.CreateDirectory(destination);
         await File.WriteAllTextAsync(marker, "12.4", token).ConfigureAwait(false);
     }
