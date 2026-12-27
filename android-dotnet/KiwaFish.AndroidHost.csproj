@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseMonoRuntime>true</UseMonoRuntime>
+    <ApplicationId>com.aistudio.kiwafish.kfwsh</ApplicationId>
+    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2.0-android-host</ApplicationDisplayVersion>
+    <SupportedOSPlatformVersion>30</SupportedOSPlatformVersion>
+    <TargetSdkVersion>35</TargetSdkVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidUseAapt2>true</AndroidUseAapt2>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AndroidEnableAssemblyCompression>true</AndroidEnableAssemblyCompression>
+    <JellyfinRuntimeDir Condition="'$(JellyfinRuntimeDir)' == ''">$(MSBuildThisFileDirectory)..\artifacts\jellyfin-runtime</JellyfinRuntimeDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AndroidAsset Include="$(JellyfinRuntimeDir)\**\*" Link="jellyfin/runtime/%(RecursiveDir)%(Filename)%(Extension)" />
+    <AndroidAsset Include="$(MSBuildThisFileDirectory)Assets\web\**\*" Link="jellyfin/web/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
