@@ -33,7 +33,7 @@
  }
 --- a/Jellyfin.Server/ServerSetupApp/SetupServer.cs
 +++ b/Jellyfin.Server/ServerSetupApp/SetupServer.cs
-@@ -102,6 +102,9 @@
+@@ -102,6 +102,11 @@
          _startupServer = Host.CreateDefaultBuilder(["hostBuilder:reloadConfigOnChange=false"])
 -            .UseConsoleLifetime()
 +            .ConfigureHostConfiguration(configuration =>
