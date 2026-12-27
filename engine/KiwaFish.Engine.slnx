@@ -1,0 +1,15 @@
+<Solution>
+  <Project Path="../upstream/jellyfin/Emby.Naming/Emby.Naming.csproj" />
+  <Project Path="../upstream/jellyfin/Jellyfin.Data/Jellyfin.Data.csproj" />
+  <Project Path="../upstream/jellyfin/MediaBrowser.Common/MediaBrowser.Common.csproj" />
+  <Project Path="../upstream/jellyfin/MediaBrowser.Controller/MediaBrowser.Controller.csproj" />
+  <Project Path="../upstream/jellyfin/MediaBrowser.Model/MediaBrowser.Model.csproj" />
+  <Project Path="../upstream/jellyfin/src/Jellyfin.CodeAnalysis/Jellyfin.CodeAnalysis.csproj" />
+  <Project Path="../upstream/jellyfin/src/Jellyfin.Database/Jellyfin.Database.Implementations/Jellyfin.Database.Implementations.csproj" />
+  <Project Path="../upstream/jellyfin/src/Jellyfin.Database/Jellyfin.Database.Providers.Sqlite/Jellyfin.Database.Providers.Sqlite.csproj" />
+  <Project Path="../upstream/jellyfin/src/Jellyfin.Extensions/Jellyfin.Extensions.csproj" />
+  <Project Path="../upstream/jellyfin/src/Jellyfin.MediaEncoding.Keyframes/Jellyfin.MediaEncoding.Keyframes.csproj" />
+  <Project Path="KiwaFish.AspNetCore.Abstractions/KiwaFish.AspNetCore.Abstractions.csproj" />
+  <Project Path="KiwaFish.Engine.Host/KiwaFish.Engine.Host.csproj" />
+  <Project Path="KiwaFish.Engine.Tests/KiwaFish.Engine.Tests.csproj" />
+</Solution>

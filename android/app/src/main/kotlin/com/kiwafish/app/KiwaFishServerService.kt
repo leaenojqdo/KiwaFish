@@ -16,7 +16,7 @@ import android.os.IBinder
  */
 class KiwaFishServerService : Service() {
 
-    enum class EngineState { STOPPED, ENGINE_NOT_YET_LINKED, TIMED_OUT }
+    enum class EngineState { STOPPED, READY_PENDING_HTTP_HOST, TIMED_OUT }
 
     override fun onCreate() {
         super.onCreate()
@@ -31,13 +31,15 @@ class KiwaFishServerService : Service() {
             shutdown(EngineState.STOPPED)
             return START_NOT_STICKY
         }
+        val dirs = EngineBridge.resolveDirectories(filesDir, cacheDir)
+        dirs.ensureCreated()
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
-        currentState = EngineState.ENGINE_NOT_YET_LINKED
+        currentState = EngineState.READY_PENDING_HTTP_HOST
         return START_NOT_STICKY
     }
 

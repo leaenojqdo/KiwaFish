@@ -119,7 +119,7 @@ class MainActivity : Activity() {
     private fun refreshUi() {
         statusView.text = when (KiwaFishServerService.currentState) {
             KiwaFishServerService.EngineState.STOPPED -> getString(R.string.status_stopped)
-            KiwaFishServerService.EngineState.ENGINE_NOT_YET_LINKED -> getString(R.string.status_service_active)
+            KiwaFishServerService.EngineState.READY_PENDING_HTTP_HOST -> getString(R.string.status_service_active)
             KiwaFishServerService.EngineState.TIMED_OUT -> "Servicio detenido por límite FGS"
         }
 
@@ -134,15 +134,19 @@ class MainActivity : Activity() {
             }
         }
 
+        val dirs = EngineBridge.resolveDirectories(filesDir, cacheDir)
         val args = policy.toCanonicalJellyfinArgs(
-            File(filesDir, "jellyfin/data"),
-            File(cacheDir, "jellyfin/cache"),
-            File(filesDir, "jellyfin/config"),
-            File(filesDir, "jellyfin/logs"),
-            File(filesDir, "jellyfin/web"),
+            dirs.dataDir,
+            dirs.cacheDir,
+            dirs.configDir,
+            dirs.logDir,
+            dirs.webDir,
             File(applicationInfo.nativeLibraryDir, "libffmpeg.so"),
         )
-        policyView.text = "bind=${policy.bindAddress}:${policy.httpPort} | transcoding=${policy.allowVideoTranscoding}\n${args.joinToString(" ")}"
+        policyView.text =
+            "baseline=${EngineBridge.JELLYFIN_BASELINE_TAG} | bind=${policy.bindAddress}:${policy.httpPort} | transcoding=${policy.allowVideoTranscoding}\n" +
+                "${args.joinToString(" ")}\n" +
+                "blocker=${EngineBridge.HOSTING_BLOCKER}"
     }
 
     private fun text(content: String, sizeSp: Float, bold: Boolean = false, topMarginDp: Int = 0, bottomMarginDp: Int = 0) =

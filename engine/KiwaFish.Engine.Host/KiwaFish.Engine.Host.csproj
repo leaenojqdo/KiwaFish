@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>KiwaFish.Engine.Host</RootNamespace>
+    <AssemblyName>KiwaFish.Engine.Host</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\upstream\jellyfin\Jellyfin.Data\Jellyfin.Data.csproj" />
+    <ProjectReference Include="..\..\upstream\jellyfin\src\Jellyfin.Extensions\Jellyfin.Extensions.csproj" />
+    <ProjectReference Include="..\..\upstream\jellyfin\MediaBrowser.Model\MediaBrowser.Model.csproj" />
+    <ProjectReference Include="..\..\upstream\jellyfin\MediaBrowser.Common\MediaBrowser.Common.csproj" />
+    <ProjectReference Include="..\..\upstream\jellyfin\MediaBrowser.Controller\MediaBrowser.Controller.csproj" />
+    <ProjectReference Include="..\..\upstream\jellyfin\Emby.Naming\Emby.Naming.csproj" />
+    <ProjectReference Include="..\..\upstream\jellyfin\src\Jellyfin.Database\Jellyfin.Database.Implementations\Jellyfin.Database.Implementations.csproj" />
+    <ProjectReference Include="..\..\upstream\jellyfin\src\Jellyfin.Database\Jellyfin.Database.Providers.Sqlite\Jellyfin.Database.Providers.Sqlite.csproj" />
+    <ProjectReference Include="..\..\upstream\jellyfin\src\Jellyfin.MediaEncoding.Keyframes\Jellyfin.MediaEncoding.Keyframes.csproj" />
+  </ItemGroup>
+</Project>
