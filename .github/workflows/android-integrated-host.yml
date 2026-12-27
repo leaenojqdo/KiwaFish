@@ -2,6 +2,11 @@ name: Build integrated KiwaFish Android host
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - work/dotnet11-jellyfin-integration
+    paths:
+      - android-dotnet/BUILD_TRIGGER
 
 permissions:
   contents: read
