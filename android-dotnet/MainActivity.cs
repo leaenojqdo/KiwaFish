@@ -75,7 +75,12 @@ public sealed class MainActivity : Activity
     {
         base.OnResume();
         RefreshStatus();
-        _handler.PostDelayed(new Java.Lang.Runnable(RefreshStatus), 1000);
+    }
+
+    protected override void OnDestroy()
+    {
+        _handler?.RemoveCallbacksAndMessages(null);
+        base.OnDestroy();
     }
 
     private void RefreshStatus()
