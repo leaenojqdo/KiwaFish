@@ -1,4 +1,6 @@
 using System.Text.Json.Serialization;
+using KiwaFish.Android.Adapters.Hosting;
+using KiwaFish.Android.Adapters.Persistence;
 
 namespace KiwaFish.Engine.Host;
 
@@ -21,6 +23,7 @@ public sealed record KiwaFishEngineConfig(
     string? FfmpegPath = null,
     bool BindLan = false,
     int HttpPort = 8096,
+    string BaseUrl = "",
     bool AllowVideoTranscoding = false,
     bool AllowAudioTranscoding = false,
     bool AllowRemuxing = true,
@@ -28,6 +31,14 @@ public sealed record KiwaFishEngineConfig(
 {
     public string BindAddress => BindLan ? "0.0.0.0" : "127.0.0.1";
 }
+
+public sealed record KiwaFishLibraryRoot(
+    string Id,
+    string DisplayName,
+    string PathOrUri,
+    bool IsSafUri,
+    bool HasPersistentPermission,
+    bool IsVirtualProvider = false);
 
 public sealed record KiwaFishRuntimeProbe(
     string FrameworkDescription,
@@ -41,18 +52,25 @@ public sealed record KiwaFishEngineSnapshot(
     KiwaFishEngineState State,
     string BindAddress,
     int HttpPort,
+    string WebClientPath,
     bool DirectPlayDefault,
     bool TranscodingEnabled,
     IReadOnlyList<string> CanonicalArgs,
     KiwaFishRuntimeProbe Probe,
+    SqliteHealthReport? SqliteHealth,
+    PortProbeResult? PortStatus,
+    int RegisteredLibraryCount,
     string? LastError = null);
 
 public sealed record KiwaFishBridgeCommand(
     string Action,
-    KiwaFishEngineConfig? Config = null);
+    KiwaFishEngineConfig? Config = null,
+    KiwaFishLibraryRoot? Library = null,
+    string? LibraryId = null);
 
 public sealed record KiwaFishBridgeResponse(
     bool Ok,
     string Action,
     KiwaFishEngineSnapshot Snapshot,
-    string? Message = null);
+    string? Message = null,
+    object? Data = null);

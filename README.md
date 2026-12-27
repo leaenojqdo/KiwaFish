@@ -6,7 +6,7 @@ KiwaFish no pretende ejecutar un Linux dentro de Android ni envolver un servidor
 
 Cada versión distribuida de KiwaFish deberá generar e incorporar su correspondiente versión del motor Jellyfin adaptado para Android. La app y el motor forman un único producto: no se dependerá de un servidor externo ni de que el usuario instale manualmente un entorno Linux.
 
-> **Estado: Etapa 2 completada (sin hosting HTTP/MVC Android ni APK de producción todavía).** Línea base `jellyfin v12.0` (`upstream/LOCK.json`); **13 proyectos upstream probados en esta pasada + shim compilan para `android-arm64` con 0 errores**, `Jellyfin.Server` (`net10.0`) compila sin regresiones, **`16/16` pruebas Etapa 2** y **`26/26` Etapa 1** en verde, y `:app:compileDebugKotlin` compilado. Ver [Estado de Etapa 2](docs/STAGE2_STATUS.md). La propuesta `linux-bionic-arm64` queda descartada. No se han lanzado Actions.
+> **Estado: Etapa 3 completada (sin hosting HTTP/MVC Android ni APK de producción todavía).** Línea base `jellyfin v12.0` (`upstream/LOCK.json`); **`KiwaFish.Android.Adapters` y `KiwaFish.Engine.Host` compilan para `android-arm64` con 0 errores**, **`25/25` pruebas Etapa 3** (SQLite real upstream `SqliteDatabaseProvider` + `JellyfinDbContext`, `DirectoryService`, SAF, TCP probe) y **`26/26` Etapa 1** en verde, y `:app:compileDebugKotlin` compilado. Ver [Estado de Etapa 3](docs/STAGE3_STATUS.md) y [Estado de Etapa 2](docs/STAGE2_STATUS.md). La propuesta `linux-bionic-arm64` queda descartada. No se han lanzado Actions.
 
 ## Principios no negociables
 

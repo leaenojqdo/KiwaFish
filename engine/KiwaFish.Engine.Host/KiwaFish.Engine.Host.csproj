@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\adapters\KiwaFish.Android.Adapters.csproj" />
     <ProjectReference Include="..\..\upstream\jellyfin\Jellyfin.Data\Jellyfin.Data.csproj" />
     <ProjectReference Include="..\..\upstream\jellyfin\src\Jellyfin.Extensions\Jellyfin.Extensions.csproj" />
     <ProjectReference Include="..\..\upstream\jellyfin\MediaBrowser.Model\MediaBrowser.Model.csproj" />

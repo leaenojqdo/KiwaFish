@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/adapters/">
+    <Project Path="adapters/KiwaFish.Android.Adapters.csproj" />
+  </Folder>
   <Project Path="../upstream/jellyfin/Emby.Naming/Emby.Naming.csproj" />
   <Project Path="../upstream/jellyfin/Jellyfin.Data/Jellyfin.Data.csproj" />
   <Project Path="../upstream/jellyfin/MediaBrowser.Common/MediaBrowser.Common.csproj" />

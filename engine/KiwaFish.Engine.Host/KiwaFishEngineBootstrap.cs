@@ -1,33 +1,51 @@
-using System.Globalization;
 using System.Runtime.InteropServices;
+using KiwaFish.Android.Adapters.Hosting;
+using KiwaFish.Android.Adapters.Persistence;
+using KiwaFish.Android.Adapters.Storage;
+using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Configuration;
 using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.IO;
 using MediaBrowser.Model.Users;
-using Microsoft.Data.Sqlite;
 
 namespace KiwaFish.Engine.Host;
 
 /// <summary>
-/// Stage 2 real engine bootstrap controller over upstream Jellyfin v12.0 assemblies.
-/// Prepares directories, validates storage, checks SQLite WAL, applies Direct Play
-/// defaults onto upstream EncodingOptions/UserPolicy, builds canonical Program.Main args,
-/// and honestly reports HTTP hosting runtime availability (never fakes Jellyfin APIs).
+/// Stage 3 engine bootstrap controller unifying:
+/// - Real upstream Jellyfin SqliteDatabaseProvider + JellyfinDbContext (WAL, integrity check, backup/restore)
+/// - Real upstream DirectoryService over KiwaFishFileSystemAdapter (POSIX + SAF ContentResolver)
+/// - HTTP host configuration + live TCP port conflict detection + BaseUrl/CORS web readiness
+/// - Honest reporting of the android-arm64 ASP.NET Core / Kestrel blocker (NETSDK1082)
 /// </summary>
 public sealed class KiwaFishEngineBootstrap
 {
     public const string BaselineTag = "v12.0";
 
     private readonly Lock _gate = new();
+    private readonly List<KiwaFishLibraryRoot> _libraries = [];
+    private readonly ISafDocumentProvider _safProvider;
+    private readonly KiwaFishFileSystemAdapter _fileSystem;
+    private readonly DirectoryService _directoryService;
+
     private KiwaFishEngineState _state = KiwaFishEngineState.Stopped;
     private KiwaFishEngineConfig _config;
     private KiwaFishRuntimeProbe _lastProbe;
+    private SqliteHealthReport? _sqliteHealth;
+    private PortProbeResult? _portStatus;
+    private KiwaFishSqliteStorage? _sqliteStorage;
     private string? _lastError;
 
-    public KiwaFishEngineBootstrap(KiwaFishEngineConfig initialConfig)
+    public KiwaFishEngineBootstrap(KiwaFishEngineConfig initialConfig, ISafDocumentProvider? safProvider = null)
     {
         _config = initialConfig ?? throw new ArgumentNullException(nameof(initialConfig));
-        _lastProbe = ProbeRuntimeInternal(initialConfig);
+        _safProvider = safProvider ?? new UnboundSafDocumentProvider();
+        _fileSystem = new KiwaFishFileSystemAdapter(_safProvider);
+        _directoryService = new DirectoryService(_fileSystem);
+        _lastProbe = ProbeRuntimeInternal();
     }
+
+    public DirectoryService DirectoryService => _directoryService;
+    public KiwaFishFileSystemAdapter FileSystem => _fileSystem;
 
     public KiwaFishEngineSnapshot GetSnapshot()
     {
@@ -41,8 +59,19 @@ public sealed class KiwaFishEngineBootstrap
     {
         lock (_gate)
         {
-            _lastProbe = ProbeRuntimeInternal(_config);
+            _lastProbe = ProbeRuntimeInternal(_sqliteHealth?.JournalMode.Equals("wal", StringComparison.OrdinalIgnoreCase) == true);
             return _lastProbe;
+        }
+    }
+
+    public PortProbeResult CheckPort(KiwaFishEngineConfig? overrideConfig = null)
+    {
+        lock (_gate)
+        {
+            var cfg = overrideConfig ?? _config;
+            var host = new KiwaFishHttpHostConfig(cfg.BindLan, cfg.HttpPort, cfg.BaseUrl);
+            _portStatus = KiwaFishPortValidator.Probe(host.BindAddress, host.HttpPort);
+            return _portStatus;
         }
     }
 
@@ -60,9 +89,18 @@ public sealed class KiwaFishEngineBootstrap
 
             try
             {
-                EnsureDirectories(_config);
+                var hostConfig = new KiwaFishHttpHostConfig(_config.BindLan, _config.HttpPort, _config.BaseUrl);
+                hostConfig.Validate();
 
-                // Validate real upstream policy defaults (Direct Play first, transcoding opt-in).
+                var paths = new KiwaFishApplicationPaths(
+                    _config.DataDir,
+                    _config.CacheDir,
+                    _config.ConfigDir,
+                    _config.LogDir,
+                    _config.WebDir);
+                paths.MakeSanityCheckOrThrow();
+
+                // Enforce real upstream policy invariants (Direct Play default, transcoding opt-in).
                 var policy = CreateUserPolicy(_config);
                 var encoding = CreateEncodingOptions(_config);
                 if (policy.EnableVideoPlaybackTranscoding != _config.AllowVideoTranscoding ||
@@ -71,15 +109,21 @@ public sealed class KiwaFishEngineBootstrap
                     throw new InvalidOperationException("Failed to enforce KiwaFish encoding policy invariants.");
                 }
 
-                // Probe runtime & verify real SQLite WAL engine on target data directory.
-                _lastProbe = ProbeRuntimeInternal(_config, verifySqliteOnDisk: true);
-                if (!_lastProbe.SqliteWalVerified)
+                // Real TCP port availability probe.
+                _portStatus = KiwaFishPortValidator.Probe(hostConfig.BindAddress, hostConfig.HttpPort);
+
+                // Real upstream SqliteDatabaseProvider + JellyfinDbContext initialization in persistent DataPath.
+                _sqliteStorage = new KiwaFishSqliteStorage(paths);
+                _sqliteHealth = _sqliteStorage.EnsureInitializedAsync().GetAwaiter().GetResult();
+                var walOk = string.Equals(_sqliteHealth.JournalMode, "wal", StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(_sqliteHealth.IntegrityCheck, "ok", StringComparison.OrdinalIgnoreCase);
+
+                _lastProbe = ProbeRuntimeInternal(walOk);
+                if (!walOk)
                 {
-                    throw new InvalidOperationException("SQLite WAL self-check failed in target DataDir.");
+                    throw new InvalidOperationException($"SQLite health check failed: mode={_sqliteHealth.JournalMode}, integrity={_sqliteHealth.IntegrityCheck}");
                 }
 
-                // Real Jellyfin.Server Kestrel/MVC hosting cannot start on android-arm64 yet
-                // because Microsoft.AspNetCore.App.Runtime.android-arm64 returns HTTP 404 (NETSDK1082).
                 _state = KiwaFishEngineState.ReadyPendingHttpHost;
                 return BuildSnapshotLocked();
             }
@@ -92,11 +136,59 @@ public sealed class KiwaFishEngineBootstrap
         }
     }
 
+    public KiwaFishLibraryRoot RegisterLibrary(KiwaFishLibraryRoot root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        lock (_gate)
+        {
+            _libraries.RemoveAll(l => string.Equals(l.Id, root.Id, StringComparison.Ordinal));
+            _libraries.Add(root);
+            return root;
+        }
+    }
+
+    public IReadOnlyList<KiwaFishLibraryRoot> ListLibraries()
+    {
+        lock (_gate)
+        {
+            return _libraries.ToArray();
+        }
+    }
+
+    public IReadOnlyList<FileSystemMetadata> EnumerateLibrary(string libraryId)
+    {
+        KiwaFishLibraryRoot root;
+        lock (_gate)
+        {
+            root = _libraries.FirstOrDefault(l => string.Equals(l.Id, libraryId, StringComparison.Ordinal))
+                ?? throw new KeyNotFoundException($"Library not registered: {libraryId}");
+        }
+
+        // Uses real upstream MediaBrowser.Controller.Providers.DirectoryService!
+        return _directoryService.GetFileSystemEntries(root.PathOrUri);
+    }
+
+    public string BackupDatabase()
+    {
+        KiwaFishSqliteStorage storage;
+        lock (_gate)
+        {
+            storage = _sqliteStorage ?? throw new InvalidOperationException("SQLite storage is not initialized yet.");
+        }
+
+        return storage.BackupAsync().GetAwaiter().GetResult();
+    }
+
     public KiwaFishEngineSnapshot Stop()
     {
         lock (_gate)
         {
             _state = KiwaFishEngineState.Stopping;
+            if (_sqliteStorage is not null)
+            {
+                _sqliteStorage.CheckpointAndShutdownAsync().GetAwaiter().GetResult();
+            }
+
             _state = KiwaFishEngineState.Stopped;
             _lastError = null;
             return BuildSnapshotLocked();
@@ -106,7 +198,6 @@ public sealed class KiwaFishEngineBootstrap
     public static IReadOnlyList<string> BuildCanonicalJellyfinArgs(KiwaFishEngineConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
-
         var args = new List<string>
         {
             "--datadir", config.DataDir,
@@ -115,73 +206,50 @@ public sealed class KiwaFishEngineBootstrap
             "--logdir", config.LogDir,
             "--webdir", config.WebDir,
         };
-
         if (!string.IsNullOrWhiteSpace(config.FfmpegPath))
         {
             args.Add("--ffmpeg");
             args.Add(config.FfmpegPath);
         }
 
-        // Matches upstream Jellyfin.Server StartupOptions / Program.cs semantics.
         args.Add("--nowebclient");
         args.Add("false");
         return args;
     }
 
-    public static UserPolicy CreateUserPolicy(KiwaFishEngineConfig config)
+    public static UserPolicy CreateUserPolicy(KiwaFishEngineConfig config) => new()
     {
-        ArgumentNullException.ThrowIfNull(config);
-        return new UserPolicy
-        {
-            EnableVideoPlaybackTranscoding = config.AllowVideoTranscoding,
-            EnableAudioPlaybackTranscoding = config.AllowAudioTranscoding,
-            EnablePlaybackRemuxing = config.AllowRemuxing,
-        };
-    }
+        EnableVideoPlaybackTranscoding = config.AllowVideoTranscoding,
+        EnableAudioPlaybackTranscoding = config.AllowAudioTranscoding,
+        EnablePlaybackRemuxing = config.AllowRemuxing,
+    };
 
-    public static EncodingOptions CreateEncodingOptions(KiwaFishEngineConfig config)
+    public static EncodingOptions CreateEncodingOptions(KiwaFishEngineConfig config) => new()
     {
-        ArgumentNullException.ThrowIfNull(config);
-        return new EncodingOptions
-        {
-            TranscodingTempPath = Path.Combine(config.CacheDir, "transcodes"),
-            EncoderAppPath = config.FfmpegPath ?? string.Empty,
-            EncoderAppPathDisplay = config.FfmpegPath ?? string.Empty,
-            HardwareAccelerationType = HardwareAccelerationType.none,
-            EnableHardwareEncoding = false,
-            EnableTonemapping = false,
-            EnableVppTonemapping = false,
-            EnableVideoToolboxTonemapping = false,
-            EnableEnhancedNvdecDecoder = false,
-            EnableIntelLowPowerH264HwEncoder = false,
-            EnableIntelLowPowerHevcHwEncoder = false,
-            VaapiDevice = string.Empty,
-            QsvDevice = string.Empty,
-            EncodingThreadCount = Math.Clamp(config.MaxEncodingThreads, 1, 4),
-            EnableThrottling = true,
-            EnableSegmentDeletion = true,
-            EnableSubtitleExtraction = false,
-        };
-    }
+        TranscodingTempPath = Path.Combine(config.CacheDir, "transcodes"),
+        EncoderAppPath = config.FfmpegPath ?? string.Empty,
+        EncoderAppPathDisplay = config.FfmpegPath ?? string.Empty,
+        HardwareAccelerationType = HardwareAccelerationType.none,
+        EnableHardwareEncoding = false,
+        EnableTonemapping = false,
+        EnableVppTonemapping = false,
+        EnableVideoToolboxTonemapping = false,
+        EnableEnhancedNvdecDecoder = false,
+        EnableIntelLowPowerH264HwEncoder = false,
+        EnableIntelLowPowerHevcHwEncoder = false,
+        VaapiDevice = string.Empty,
+        QsvDevice = string.Empty,
+        EncodingThreadCount = Math.Clamp(config.MaxEncodingThreads, 1, 4),
+        EnableThrottling = true,
+        EnableSegmentDeletion = true,
+        EnableSubtitleExtraction = false,
+    };
 
-    private static void EnsureDirectories(KiwaFishEngineConfig config)
+    private static KiwaFishRuntimeProbe ProbeRuntimeInternal(bool sqliteVerified = false)
     {
-        foreach (var dir in new[] { config.DataDir, config.CacheDir, config.ConfigDir, config.LogDir })
-        {
-            Directory.CreateDirectory(dir);
-        }
-    }
-
-    private static KiwaFishRuntimeProbe ProbeRuntimeInternal(KiwaFishEngineConfig config, bool verifySqliteOnDisk = false)
-    {
-        var aspNetAvailable = Type.GetType("Microsoft.AspNetCore.Builder.WebApplication, Microsoft.AspNetCore.App", throwOnError: false) is not null
-            || Type.GetType("Microsoft.AspNetCore.Hosting.WebHostBuilder, Microsoft.AspNetCore.Hosting", throwOnError: false) is not null;
-
-        var sqliteOk = false;
-        if (verifySqliteOnDisk)
-        {
-            sqliteOk = VerifySqliteWal(config.DataDir);
-        }
+        var aspNetAvailable =
+            Type.GetType("Microsoft.AspNetCore.Builder.WebApplication, Microsoft.AspNetCore.App", throwOnError: false) is not null ||
+            Type.GetType("Microsoft.AspNetCore.Hosting.WebHostBuilder, Microsoft.AspNetCore.Hosting", throwOnError: false) is not null;
 
         var blocker = aspNetAvailable
             ? null
@@ -192,44 +260,35 @@ public sealed class KiwaFishEngineBootstrap
             RuntimeIdentifier: RuntimeInformation.RuntimeIdentifier,
             JellyfinBaselineTag: BaselineTag,
             AspNetCoreHostingAvailable: aspNetAvailable,
-            SqliteWalVerified: sqliteOk,
+            SqliteWalVerified: sqliteVerified,
             HostingBlocker: blocker);
     }
 
-    private static bool VerifySqliteWal(string dataDir)
+    private KiwaFishEngineSnapshot BuildSnapshotLocked()
     {
-        Directory.CreateDirectory(dataDir);
-        var dbPath = Path.Combine(dataDir, "kiwafish_bootstrap_probe.db");
-        try
-        {
-            var cs = new SqliteConnectionStringBuilder { DataSource = dbPath }.ToString();
-            using var conn = new SqliteConnection(cs);
-            conn.Open();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = "PRAGMA journal_mode=WAL;";
-            var mode = Convert.ToString(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
-            return string.Equals(mode, "wal", StringComparison.OrdinalIgnoreCase);
-        }
-        finally
-        {
-            foreach (var ext in new[] { "", "-wal", "-shm" })
-            {
-                var p = dbPath + ext;
-                if (File.Exists(p))
-                {
-                    File.Delete(p);
-                }
-            }
-        }
+        var host = new KiwaFishHttpHostConfig(_config.BindLan, _config.HttpPort, _config.BaseUrl);
+        return new KiwaFishEngineSnapshot(
+            State: _state,
+            BindAddress: host.BindAddress,
+            HttpPort: host.HttpPort,
+            WebClientPath: host.WebClientPath,
+            DirectPlayDefault: !_config.AllowVideoTranscoding && !_config.AllowAudioTranscoding,
+            TranscodingEnabled: _config.AllowVideoTranscoding || _config.AllowAudioTranscoding,
+            CanonicalArgs: BuildCanonicalJellyfinArgs(_config),
+            Probe: _lastProbe,
+            SqliteHealth: _sqliteHealth,
+            PortStatus: _portStatus,
+            RegisteredLibraryCount: _libraries.Count,
+            LastError: _lastError);
     }
 
-    private KiwaFishEngineSnapshot BuildSnapshotLocked() => new(
-        State: _state,
-        BindAddress: _config.BindAddress,
-        HttpPort: _config.HttpPort,
-        DirectPlayDefault: !_config.AllowVideoTranscoding && !_config.AllowAudioTranscoding,
-        TranscodingEnabled: _config.AllowVideoTranscoding || _config.AllowAudioTranscoding,
-        CanonicalArgs: BuildCanonicalJellyfinArgs(_config),
-        Probe: _lastProbe,
-        LastError: _lastError);
+    private sealed class UnboundSafDocumentProvider : ISafDocumentProvider
+    {
+        public bool HasPersistentPermission(string uriOrTree) => false;
+        public IReadOnlyList<FileSystemMetadata> EnumerateChildren(string treeUri) => [];
+        public FileSystemMetadata? GetMetadata(string pathOrUri) => null;
+        public bool Exists(string pathOrUri) => false;
+        public Stream OpenReadStream(string documentUri) =>
+            throw new UnauthorizedAccessException($"No Android ContentResolver SAF provider bound for {documentUri}");
+    }
 }
