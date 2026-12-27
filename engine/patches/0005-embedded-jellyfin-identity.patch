@@ -1,6 +1,6 @@
 --- a/Jellyfin.Server/Program.cs
 +++ b/Jellyfin.Server/Program.cs
-@@ -154,3 +154,3 @@
+@@ -151,3 +151,3 @@
              _logger.LogInformation(
                  "Jellyfin version: {Version}",
 -                Assembly.GetEntryAssembly()!.GetName().Version!.ToString(3));
