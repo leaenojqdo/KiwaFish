@@ -25,7 +25,9 @@
 
   <ItemGroup>
     <AndroidNativeLibrary Include="$(MSBuildThisFileDirectory)native/arm64-v8a/*.so" />
-    <AndroidAsset Include="$(JellyfinRuntimeDir)/**/*" Link="jellyfin/runtime/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Reference Include="$(JellyfinRuntimeDir)/*.dll">
+      <Private>true</Private>
+    </Reference>
     <AndroidAsset Include="$(MSBuildThisFileDirectory)Assets/web/**/*" Link="jellyfin/web/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
