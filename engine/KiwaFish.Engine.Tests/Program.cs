@@ -163,7 +163,10 @@ try
     Check(movie?.Year == 2010, "Upstream Emby.Naming regression check passed");
     Check(KiwaFishEngineBootstrap.CreateEncodingOptions(config).HardwareAccelerationType == HardwareAccelerationType.none, "Desktop GPU backends disabled");
 
-    Console.WriteLine($"ALL {passed} STAGE 3 TESTS PASSED.");
+    // 7. Stage 4 real media, FFmpeg/FFprobe, Direct Play, byte-range, SAF pipe:0, subtitles & transcode guard tests
+    Stage4MediaTests.RunAll(Check, tempRoot);
+
+    Console.WriteLine($"ALL {passed} STAGE 3+4 TESTS PASSED.");
 }
 finally
 {

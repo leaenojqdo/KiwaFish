@@ -27,6 +27,7 @@ data class EngineControllerSnapshot(
     val lastCommandJson: String?,
     val lastError: String?,
     val safSummaries: List<SafTreeSummary>,
+    val mediaReport: MediaBinaryReport,
 )
 
 /**
@@ -117,6 +118,7 @@ class EngineController private constructor(private val appContext: Context) {
     fun markStopped(targetState: KiwaFishLifecycleState = KiwaFishLifecycleState.STOPPED) {
         state = KiwaFishLifecycleState.STOPPING
         safBridge.closeAllTrackedFds()
+        MediaBinaryLocator.cleanupTempCaches(appContext)
         lastCommandJson = EngineBridge.buildCommandJson(
             action = "stop",
             policy = policy,
@@ -169,6 +171,7 @@ class EngineController private constructor(private val appContext: Context) {
             lastCommandJson = lastCommandJson,
             lastError = lastError,
             safSummaries = summaries,
+            mediaReport = MediaBinaryLocator.inspect(appContext),
         )
     }
 

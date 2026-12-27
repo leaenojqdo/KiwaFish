@@ -27,7 +27,9 @@ public sealed record KiwaFishEngineConfig(
     bool AllowVideoTranscoding = false,
     bool AllowAudioTranscoding = false,
     bool AllowRemuxing = true,
-    int MaxEncodingThreads = 2)
+    int MaxEncodingThreads = 2,
+    string? AndroidNativeLibDir = null,
+    bool AllowHostFfmpegFallback = false)
 {
     public string BindAddress => BindLan ? "0.0.0.0" : "127.0.0.1";
 }
@@ -60,13 +62,20 @@ public sealed record KiwaFishEngineSnapshot(
     SqliteHealthReport? SqliteHealth,
     PortProbeResult? PortStatus,
     int RegisteredLibraryCount,
+    bool FfmpegAvailable,
+    string FfmpegOrigin,
     string? LastError = null);
 
 public sealed record KiwaFishBridgeCommand(
     string Action,
     KiwaFishEngineConfig? Config = null,
     KiwaFishLibraryRoot? Library = null,
-    string? LibraryId = null);
+    string? LibraryId = null,
+    string? MediaPath = null,
+    int? StreamIndex = null,
+    string? OutputFormat = null,
+    string? VideoCodec = null,
+    string? AudioCodec = null);
 
 public sealed record KiwaFishBridgeResponse(
     bool Ok,

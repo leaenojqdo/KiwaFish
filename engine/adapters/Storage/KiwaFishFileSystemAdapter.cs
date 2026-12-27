@@ -30,8 +30,10 @@ public sealed class KiwaFishFileSystemAdapter : IFileSystem
         _safProvider = safProvider ?? throw new ArgumentNullException(nameof(safProvider));
     }
 
-    public bool IsUriPath(string path) =>
+    public static bool IsContentUri(string path) =>
         path.StartsWith("content://", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsUriPath(string path) => IsContentUri(path);
 
     public Stream OpenReadStream(string pathOrUri)
     {

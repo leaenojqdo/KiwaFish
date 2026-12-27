@@ -30,8 +30,10 @@
     },
     {
       "name": "FFmpeg / FFprobe",
-      "upstreamVersion": "jellyfin-ffmpeg (match v12.0)",
-      "androidTarget": "arm64-v8a NDK build + AVIOContext SAF",
+      "upstreamVersion": "jellyfin-ffmpeg v8.1.3-2 (7250de83) / FFmpeg n8.1.3 (1041abdc)",
+      "androidTarget": "arm64-v8a NDK PIE build (libffmpeg.so / libffprobe.so, 16KB page aligned) + pipe:0 SAF",
+      "lockFile": "native/ffmpeg/LOCK.json",
+      "buildScript": "native/ffmpeg/build-android.sh",
       "status": "blocked-no-ndk-in-env"
     }
   ]

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using KiwaFish.Android.Adapters.Hosting;
+using KiwaFish.Android.Adapters.Media;
 using KiwaFish.Android.Adapters.Persistence;
 using KiwaFish.Android.Adapters.Storage;
 using MediaBrowser.Controller.Providers;
@@ -33,6 +34,9 @@ public sealed class KiwaFishEngineBootstrap
     private SqliteHealthReport? _sqliteHealth;
     private PortProbeResult? _portStatus;
     private KiwaFishSqliteStorage? _sqliteStorage;
+    private KiwaFishFfmpegEnvironment? _ffmpegEnv;
+    private KiwaFishTranscodeGuard? _transcodeGuard;
+    private KiwaFishSubtitleAdapter? _subtitleAdapter;
     private string? _lastError;
 
     public KiwaFishEngineBootstrap(KiwaFishEngineConfig initialConfig, ISafDocumentProvider? safProvider = null)
@@ -124,6 +128,14 @@ public sealed class KiwaFishEngineBootstrap
                     throw new InvalidOperationException($"SQLite health check failed: mode={_sqliteHealth.JournalMode}, integrity={_sqliteHealth.IntegrityCheck}");
                 }
 
+                // Stage 4: locate/validate FFmpeg & FFprobe (strictly ABI/origin aware; no desktop fallback on Android).
+                _ffmpegEnv = KiwaFishFfmpegLocator.LocateAndValidate(
+                    androidNativeLibDir: _config.AndroidNativeLibDir,
+                    explicitFfmpegPath: _config.FfmpegPath,
+                    allowHostFallback: _config.AllowHostFfmpegFallback);
+                _transcodeGuard = new KiwaFishTranscodeGuard(_config.CacheDir);
+                _subtitleAdapter = new KiwaFishSubtitleAdapter(_fileSystem, _config.CacheDir, _safProvider);
+
                 _state = KiwaFishEngineState.ReadyPendingHttpHost;
                 return BuildSnapshotLocked();
             }
@@ -179,11 +191,105 @@ public sealed class KiwaFishEngineBootstrap
         return storage.BackupAsync().GetAwaiter().GetResult();
     }
 
+    public KiwaFishFfmpegEnvironment InspectMediaEnvironment()
+    {
+        lock (_gate)
+        {
+            _ffmpegEnv ??= KiwaFishFfmpegLocator.LocateAndValidate(
+                androidNativeLibDir: _config.AndroidNativeLibDir,
+                explicitFfmpegPath: _config.FfmpegPath,
+                allowHostFallback: _config.AllowHostFfmpegFallback);
+            return _ffmpegEnv;
+        }
+    }
+
+    public KiwaFishMediaProbeReport ProbeMedia(string pathOrUri)
+    {
+        var env = InspectMediaEnvironment();
+        if (!env.IsAvailable || env.FfprobePath is null)
+        {
+            throw new InvalidOperationException(env.Diagnostic ?? "ffprobe is not available.");
+        }
+
+        var analyzer = new KiwaFishMediaAnalyzer(env.FfprobePath, _safProvider, threads: _config.MaxEncodingThreads);
+        return analyzer.ProbeAsync(pathOrUri).GetAwaiter().GetResult();
+    }
+
+    public KiwaFishPlaybackPlan PlanPlayback(string pathOrUri)
+    {
+        var env = InspectMediaEnvironment();
+        var probe = ProbeMedia(pathOrUri);
+        KiwaFishEngineConfig cfg;
+        lock (_gate)
+        {
+            cfg = _config;
+        }
+
+        var planner = new KiwaFishDirectPlayEngine(
+            env.Encoders,
+            allowVideoTranscoding: cfg.AllowVideoTranscoding,
+            allowAudioTranscoding: cfg.AllowAudioTranscoding,
+            allowRemuxing: cfg.AllowRemuxing);
+        return planner.PlanVideoPlayback(probe);
+    }
+
+    public IReadOnlyList<KiwaFishExternalSubtitle> ListExternalSubtitles(string mediaPathOrUri)
+    {
+        KiwaFishSubtitleAdapter adapter;
+        lock (_gate)
+        {
+            adapter = _subtitleAdapter ?? new KiwaFishSubtitleAdapter(_fileSystem, _config.CacheDir, _safProvider);
+            _subtitleAdapter = adapter;
+        }
+
+        return adapter.DiscoverExternalSubtitles(mediaPathOrUri);
+    }
+
+    public string ExtractSubtitle(string mediaPathOrUri, int streamIndex, string outputFormat)
+    {
+        var env = InspectMediaEnvironment();
+        if (!env.IsAvailable || env.FfmpegPath is null)
+        {
+            throw new InvalidOperationException(env.Diagnostic ?? "ffmpeg is not available.");
+        }
+
+        KiwaFishSubtitleAdapter adapter;
+        lock (_gate)
+        {
+            adapter = _subtitleAdapter ?? new KiwaFishSubtitleAdapter(_fileSystem, _config.CacheDir, _safProvider);
+            _subtitleAdapter = adapter;
+        }
+
+        return adapter.ExtractEmbeddedSubtitleAsync(env.FfmpegPath, mediaPathOrUri, streamIndex, outputFormat).GetAwaiter().GetResult();
+    }
+
+    public KiwaFishTranscodePlan PlanTranscode(string mediaPathOrUri, string videoCodec = "copy", string audioCodec = "copy")
+    {
+        KiwaFishEngineConfig cfg;
+        KiwaFishTranscodeGuard guard;
+        lock (_gate)
+        {
+            cfg = _config;
+            guard = _transcodeGuard ?? new KiwaFishTranscodeGuard(cfg.CacheDir);
+            _transcodeGuard = guard;
+        }
+
+        var policy = new KiwaFishTranscodePolicy(
+            AllowVideoTranscoding: cfg.AllowVideoTranscoding,
+            AllowAudioTranscoding: cfg.AllowAudioTranscoding,
+            AllowRemuxing: cfg.AllowRemuxing,
+            MaxThreads: cfg.MaxEncodingThreads);
+        return guard.BuildHlsPlan(mediaPathOrUri, policy, videoCodec, audioCodec);
+    }
+
     public KiwaFishEngineSnapshot Stop()
     {
         lock (_gate)
         {
             _state = KiwaFishEngineState.Stopping;
+            _transcodeGuard?.CancelAllActiveProcesses();
+            _transcodeGuard?.CleanupSegments();
+            _subtitleAdapter?.CleanupCache();
             if (_sqliteStorage is not null)
             {
                 _sqliteStorage.CheckpointAndShutdownAsync().GetAwaiter().GetResult();
@@ -279,6 +385,8 @@ public sealed class KiwaFishEngineBootstrap
             SqliteHealth: _sqliteHealth,
             PortStatus: _portStatus,
             RegisteredLibraryCount: _libraries.Count,
+            FfmpegAvailable: _ffmpegEnv?.IsAvailable == true,
+            FfmpegOrigin: _ffmpegEnv?.Origin.ToString() ?? KiwaFishBinaryOrigin.NotFound.ToString(),
             LastError: _lastError);
     }
 
