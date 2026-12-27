@@ -7,3 +7,5 @@ MSBuild property list separators are escaped as %3B in the publish command.
 Third integrated Jellyfin 12.4 Android build: remove duplicate CA1860 editorconfig override and qualify the nested EmbeddedHostLifetime type used by SetupServer.
 
 Fourth integrated Jellyfin 12.4 Android build: correct malformed unified-diff hunk counts in startup diagnostics, Jellyfin identity, and setup shutdown patches.
+
+Fifth integrated Jellyfin 12.4 Android build: rebase all lifecycle/identity patches against exact pinned source, add sequential upstream patch preflight before Android workload installation, verify both submodule SHAs and web package version, disable Mono assembly store for DLL-level APK inspection, enforce loopback-only network configuration, and audit SQLite/ELF native dependencies.
