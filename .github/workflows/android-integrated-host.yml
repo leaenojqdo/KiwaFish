@@ -122,6 +122,16 @@ jobs:
           print(matches[0])
           PY
           )"
+          python3 - "$sqlite_bundle_version" <<'PY'
+          import sys
+          version = tuple(int(part) for part in sys.argv[1].split("."))
+          if version < (2, 1, 12):
+              raise SystemExit(
+                  f"Refusing vulnerable SQLitePCLRaw {sys.argv[1]}; "
+                  "2.1.12 or newer is required (CVE-2025-6965)."
+              )
+          print(f"SQLitePCLRaw native package version accepted: {sys.argv[1]}")
+          PY
           download_nuget SQLitePCLRaw.lib.e_sqlite3.android "$sqlite_bundle_version"
 
           # PDFtoImage resolves a Linux PDFium package for net10.0; mirror its exact
