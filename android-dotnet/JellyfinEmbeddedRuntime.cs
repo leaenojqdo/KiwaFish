@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Xml.Linq;
 using Android.Content;
 using Android.Content.Res;
 using Jellyfin.Server;
@@ -145,18 +146,27 @@ internal static class JellyfinEmbeddedRuntime
     private static void EnsureLoopbackNetworkConfig(string configDirectory)
     {
         var path = Path.Combine(configDirectory, "network.xml");
-        if (File.Exists(path)) return;
-        File.WriteAllText(path, """
-            <?xml version="1.0" encoding="utf-8"?>
-            <NetworkConfiguration>
-              <EnableIPv4>true</EnableIPv4>
-              <EnableIPv6>false</EnableIPv6>
-              <EnableRemoteAccess>false</EnableRemoteAccess>
-              <AutoDiscovery>false</AutoDiscovery>
-              <LocalNetworkAddresses>
-                <string>127.0.0.1</string>
-              </LocalNetworkAddresses>
-            </NetworkConfiguration>
-            """);
+        var document = File.Exists(path)
+            ? XDocument.Load(path)
+            : new XDocument(new XElement("NetworkConfiguration"));
+        var root = document.Root ?? new XElement("NetworkConfiguration");
+        if (document.Root is null)
+            document.Add(root);
+
+        // This first integrated build is intentionally loopback-only. Reapply these
+        // values on every start so an earlier wizard/configuration cannot expose Kestrel
+        // or Jellyfin discovery on the LAN before the LAN feature is implemented.
+        root.SetElementValue("EnableIPv4", true);
+        root.SetElementValue("EnableIPv6", false);
+        root.SetElementValue("EnableRemoteAccess", false);
+        root.SetElementValue("AutoDiscovery", false);
+        var addresses = root.Element("LocalNetworkAddresses");
+        if (addresses is null)
+        {
+            addresses = new XElement("LocalNetworkAddresses");
+            root.Add(addresses);
+        }
+        addresses.ReplaceNodes(new XElement("string", "127.0.0.1"));
+        document.Save(path);
     }
 }
