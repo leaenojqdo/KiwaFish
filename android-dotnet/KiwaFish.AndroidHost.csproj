@@ -14,7 +14,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <AndroidEnableAssemblyCompression>true</AndroidEnableAssemblyCompression>
+    <!-- Keep DLLs as individual APK entries so CI can verify Jellyfin's exact managed payload. -->
+    <AndroidUseAssemblyStore>false</AndroidUseAssemblyStore>
+    <AndroidEnableAssemblyCompression>false</AndroidEnableAssemblyCompression>
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
     <PublishTrimmed>false</PublishTrimmed>
     <RunAOTCompilation>false</RunAOTCompilation>
