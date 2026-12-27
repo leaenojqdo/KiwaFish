@@ -19,36 +19,37 @@ internal static class JellyfinEmbeddedRuntime
         await Gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
-            if (_serverTask is { IsCompleted: false }) return;
-
-            var root = Path.Combine(context.FilesDir!.AbsolutePath, "jellyfin");
-            await StageServerSetupTemplateAsync(context, root, token).ConfigureAwait(false);
-
-            var webDirectory = Path.Combine(root, "web");
-            Directory.CreateDirectory(webDirectory);
-            await StageWebAssetsAsync(context, webDirectory, token).ConfigureAwait(false);
-            if (!File.Exists(Path.Combine(webDirectory, "index.html")))
-                throw new FileNotFoundException("No se encontró la distribución real de Jellyfin Web dentro del APK.");
-
-            var data = Path.Combine(root, "data");
-            var config = Path.Combine(root, "config");
-            var cache = Path.Combine(root, "cache");
-            var logs = Path.Combine(root, "logs");
-            foreach (var path in new[] { data, config, cache, logs }) Directory.CreateDirectory(path);
-
-            EnsureLoopbackNetworkConfig(config);
-            var args = new[]
+            if (_serverTask is not { IsCompleted: false })
             {
-                "--datadir", data,
-                "--configdir", config,
-                "--cachedir", cache,
-                "--logdir", logs,
-                "--webdir", webDirectory
-            };
+                var root = Path.Combine(context.FilesDir!.AbsolutePath, "jellyfin");
+                await StageServerSetupTemplateAsync(context, root, token).ConfigureAwait(false);
 
-            // This is the pinned upstream Program.Main orchestration with a cancellation-aware
-            // lifecycle wrapper applied by engine/patches/0002-embedded-host-lifecycle.patch.
-            _serverTask = Program.RunEmbeddedAsync(args, token);
+                var webDirectory = Path.Combine(root, "web");
+                Directory.CreateDirectory(webDirectory);
+                await StageWebAssetsAsync(context, webDirectory, token).ConfigureAwait(false);
+                if (!File.Exists(Path.Combine(webDirectory, "index.html")))
+                    throw new FileNotFoundException("No se encontró la distribución real de Jellyfin Web dentro del APK.");
+
+                var data = Path.Combine(root, "data");
+                var config = Path.Combine(root, "config");
+                var cache = Path.Combine(root, "cache");
+                var logs = Path.Combine(root, "logs");
+                foreach (var directory in new[] { data, config, cache, logs }) Directory.CreateDirectory(directory);
+
+                EnsureLoopbackNetworkConfig(config);
+                var args = new[]
+                {
+                    "--datadir", data,
+                    "--configdir", config,
+                    "--cachedir", cache,
+                    "--logdir", logs,
+                    "--webdir", webDirectory
+                };
+
+                // This is the pinned upstream Program.Main orchestration with a cancellation-aware
+                // lifecycle wrapper applied by engine/patches/0002-embedded-host-lifecycle.patch.
+                _serverTask = Program.RunEmbeddedAsync(args, token);
+            }
         }
         finally { Gate.Release(); }
 
@@ -113,7 +114,9 @@ internal static class JellyfinEmbeddedRuntime
     private static async Task StageWebAssetsAsync(Context context, string destination, CancellationToken token)
     {
         var marker = Path.Combine(destination, ".kiwafish-web-staged");
-        if (File.Exists(marker)) return;
+        if (File.Exists(marker) &&
+            string.Equals(await File.ReadAllTextAsync(marker, token).ConfigureAwait(false), "12.4", StringComparison.Ordinal))
+            return;
         if (Directory.Exists(destination))
             foreach (var file in Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories))
                 File.Delete(file);
