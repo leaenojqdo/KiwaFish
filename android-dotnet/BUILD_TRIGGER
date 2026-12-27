@@ -1,1 +1,1 @@
-One-shot trigger for the first integrated Jellyfin 12.4 Android build. Change this file only when intentionally requesting another full build.
+Second integrated Jellyfin 12.4 Android build: preserve upstream net10.0 Skia/HarfBuzz restore and package Android ARM64 native libraries separately.
