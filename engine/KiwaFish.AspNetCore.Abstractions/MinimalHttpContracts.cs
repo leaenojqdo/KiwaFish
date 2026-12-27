@@ -137,7 +137,9 @@ public abstract class HttpRequest
 
     public abstract string QueryString { get; set; }
 
-    public abstract IReadOnlyDictionary<string, string[]> Headers { get; }
+    public abstract IHeaderDictionary Headers { get; }
+
+    public abstract IQueryCollection Query { get; set; }
 
     public abstract Stream Body { get; set; }
 
@@ -155,7 +157,7 @@ public abstract class HttpResponse
 
     public abstract int StatusCode { get; set; }
 
-    public abstract IDictionary<string, string[]> Headers { get; }
+    public abstract IHeaderDictionary Headers { get; }
 
     public abstract Stream Body { get; set; }
 

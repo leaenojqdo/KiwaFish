@@ -75,7 +75,6 @@ public sealed class KiwaFishLibraryService
 
     private readonly KiwaFishSqliteStorage _storage;
     private readonly KiwaFishFileSystemAdapter _fileSystem;
-    private readonly DirectoryService _directoryService;
     private readonly NamingOptions _namingOptions = new();
     private readonly string _metadataRoot;
 
@@ -86,7 +85,7 @@ public sealed class KiwaFishLibraryService
     {
         _storage = storage ?? throw new ArgumentNullException(nameof(storage));
         _fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
-        _directoryService = directoryService ?? throw new ArgumentNullException(nameof(directoryService));
+        _ = directoryService ?? throw new ArgumentNullException(nameof(directoryService));
         _metadataRoot = Path.Combine(_storage.ApplicationPaths.DataPath, "metadata", "library");
         Directory.CreateDirectory(_metadataRoot);
     }

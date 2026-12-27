@@ -169,7 +169,10 @@ try
     // 8. Stage 5 ecosystem tests: users/PBKDF2/tokens, persistent libraries/NFO/artwork, dynamic IPlugin ALC, Jellyfin Web assets & restart persistence
     Stage5EcosystemTests.RunAll(Check, tempRoot);
 
-    Console.WriteLine($"ALL {passed} STAGE 3+4+5 TESTS PASSED.");
+    // 9. Stage 6 end-to-end integration tests: Kotlin JSON contract, strict Android FFmpeg guard, full IPC flow & restart persistence
+    Stage6IntegrationTests.RunAll(Check, tempRoot);
+
+    Console.WriteLine($"ALL {passed} STAGE 3+4+5+6 TESTS PASSED.");
 }
 finally
 {

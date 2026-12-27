@@ -1,40 +1,63 @@
 --- a/MediaBrowser.Model/MediaBrowser.Model.csproj
 +++ b/MediaBrowser.Model/MediaBrowser.Model.csproj
-@@ -35,3 +35,6 @@
+@@ -32,9 +32,12 @@
+     <AllowedOutputExtensionsInPackageBuildOutputFolder>$(AllowedOutputExtensionsInPackageBuildOutputFolder);.pdb</AllowedOutputExtensionsInPackageBuildOutputFolder>
+   </PropertyGroup>
+ 
 -  <ItemGroup>
-+  <ItemGroup Condition="!$(RuntimeIdentifier.StartsWith('android-'))">
++  <ItemGroup Condition="'$(KiwaFishAndroid)' != 'true' And !$(RuntimeIdentifier.StartsWith('android-'))">
      <FrameworkReference Include="Microsoft.AspNetCore.App" />
    </ItemGroup>
-+  <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('android-'))">
++  <ItemGroup Condition="'$(KiwaFishAndroid)' == 'true' Or $(RuntimeIdentifier.StartsWith('android-'))">
 +    <ProjectReference Include="..\..\..\engine\KiwaFish.AspNetCore.Abstractions\KiwaFish.AspNetCore.Abstractions.csproj" />
 +  </ItemGroup>
+ 
+   <ItemGroup>
+     <PackageReference Include="MimeTypes">
 --- a/MediaBrowser.Common/MediaBrowser.Common.csproj
 +++ b/MediaBrowser.Common/MediaBrowser.Common.csproj
-@@ -16,4 +16,5 @@
+@@ -1,4 +1,4 @@
+-﻿<Project Sdk="Microsoft.NET.Sdk">
++<Project Sdk="Microsoft.NET.Sdk">
+ 
+   <!-- ProjectGuid is only included as a requirement for SonarQube analysis -->
+   <PropertyGroup>
+@@ -14,7 +14,8 @@
+   </PropertyGroup>
+ 
    <ItemGroup>
 -    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-+    <FrameworkReference Include="Microsoft.AspNetCore.App" Condition="!$(RuntimeIdentifier.StartsWith('android-'))" />
-+    <ProjectReference Include="..\..\..\engine\KiwaFish.AspNetCore.Abstractions\KiwaFish.AspNetCore.Abstractions.csproj" Condition="$(RuntimeIdentifier.StartsWith('android-'))" />
++    <FrameworkReference Include="Microsoft.AspNetCore.App" Condition="'$(KiwaFishAndroid)' != 'true' And !$(RuntimeIdentifier.StartsWith('android-'))" />
++    <ProjectReference Include="..\..\..\engine\KiwaFish.AspNetCore.Abstractions\KiwaFish.AspNetCore.Abstractions.csproj" Condition="'$(KiwaFishAndroid)' == 'true' Or $(RuntimeIdentifier.StartsWith('android-'))" />
      <ProjectReference Include="..\MediaBrowser.Model\MediaBrowser.Model.csproj" />
    </ItemGroup>
+ 
 --- a/MediaBrowser.Controller/ISystemManager.cs
 +++ b/MediaBrowser.Controller/ISystemManager.cs
-@@ -1,4 +1,3 @@
+@@ -1,6 +1,5 @@
  using MediaBrowser.Model.System;
  using Microsoft.AspNetCore.Http;
 -using Microsoft.AspNetCore.Mvc;
  
+ namespace MediaBrowser.Controller;
+ 
 --- a/MediaBrowser.Controller/MediaBrowser.Controller.csproj
 +++ b/MediaBrowser.Controller/MediaBrowser.Controller.csproj
-@@ -20,3 +20,4 @@
+@@ -19,6 +19,7 @@
+ 
    <ItemGroup>
      <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
-+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Condition="$(RuntimeIdentifier.StartsWith('android-'))" />
++    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Condition="'$(KiwaFishAndroid)' == 'true' Or $(RuntimeIdentifier.StartsWith('android-'))" />
    </ItemGroup>
+ 
+   <ItemGroup>
 --- a/src/Jellyfin.LiveTv/Jellyfin.LiveTv.csproj
 +++ b/src/Jellyfin.LiveTv/Jellyfin.LiveTv.csproj
-@@ -14,2 +14,3 @@
+@@ -13,6 +13,7 @@
+   <ItemGroup>
      <PackageReference Include="AsyncKeyedLock" />
      <PackageReference Include="Jellyfin.XmlTv" />
-+    <PackageReference Include="Microsoft.Extensions.Http" Condition="$(RuntimeIdentifier.StartsWith('android-'))" />
++    <PackageReference Include="Microsoft.Extensions.Http" Condition="'$(KiwaFishAndroid)' == 'true' Or $(RuntimeIdentifier.StartsWith('android-'))" />
    </ItemGroup>
+ 
+   <ItemGroup>
