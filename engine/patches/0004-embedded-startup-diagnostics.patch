@@ -1,6 +1,6 @@
 --- a/Jellyfin.Server/Program.cs
 +++ b/Jellyfin.Server/Program.cs
-@@ -64,6 +64,8 @@
+@@ -66,5 +66,7 @@
          private static int _embeddedStopRequested;
          private static CancellationTokenRegistration _embeddedStopRegistration;
 +        private static CancellationToken _embeddedCancellationToken;
@@ -8,7 +8,7 @@
  
          /// <summary>
          /// The entry point of the application.
-@@ -90,6 +92,8 @@
+@@ -89,6 +91,8 @@
          public static async Task RunEmbeddedAsync(string[] args, CancellationToken cancellationToken)
          {
              Volatile.Write(ref _embeddedStopRequested, 0);
@@ -17,7 +17,7 @@
              _embeddedStopRegistration = cancellationToken.Register(StopEmbedded);
              try
              {
-@@ -99,8 +103,14 @@
+@@ -97,8 +101,14 @@
              finally
              {
                  _embeddedStopRegistration.Dispose();
@@ -32,7 +32,7 @@
 +
          /// <summary>
          /// Requests an orderly shutdown of the real upstream ASP.NET Core host.
-@@ -270,12 +280,19 @@
+@@ -303,14 +313,24 @@
              catch (Exception ex)
              {
                  _restartOnShutdown = false;
