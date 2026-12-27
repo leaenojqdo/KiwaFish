@@ -4,16 +4,20 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - work/dotnet11-jellyfin-integration
+      - main
     paths:
+      - .github/workflows/android-integrated-host.yml
       - android-dotnet/BUILD_TRIGGER
+      - android-dotnet/KiwaFish.AndroidHost.csproj
+      - scripts/collect-android-native-libs.py
 
 permissions:
   contents: read
 
 concurrency:
   group: kiwafish-integrated-android-host-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep a requested validation run alive if another main commit arrives.
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -49,7 +53,9 @@ jobs:
 
       - name: Build matching Jellyfin Web distribution
         working-directory: upstream/jellyfin-web
+        shell: bash
         run: |
+          set -euo pipefail
           npm ci
           npm run build:production
           test -f dist/index.html
@@ -93,79 +99,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p android-dotnet/native/arm64-v8a /tmp/kiwafish-android-native
-          download_nuget() {
-            local id="$1" version="$2" folder="/tmp/kiwafish-android-native/$1"
-            local lower
-            lower="$(printf '%s' "$id" | tr '[:upper:]' '[:lower:]')"
-            mkdir -p "$folder"
-            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 \
-              "https://api.nuget.org/v3-flatcontainer/$lower/$version/$lower.$version.nupkg" \
-              --output "$folder/package.nupkg"
-            unzip -q "$folder/package.nupkg" -d "$folder/unpacked"
-            find "$folder/unpacked/runtimes/android-arm64/native" -maxdepth 1 -type f -name '*.so' \
-              -exec cp -f {} android-dotnet/native/arm64-v8a/ \;
-          }
-          # Keep Android-TFM packages out of Jellyfin.Server's net10.0 restore.
-          download_nuget HarfBuzzSharp.NativeAssets.Android 8.3.1.5
-          download_nuget SkiaSharp.NativeAssets.Android 3.119.4
-
-          # Match SQLite's Android native binary to the SQLitePCLRaw bundle actually resolved by Jellyfin.
-          sqlite_bundle_version="$(python3 - <<'PY'
-          import json
-          from pathlib import Path
-          deps = json.loads(Path("artifacts/jellyfin-runtime/jellyfin.deps.json").read_text())
-          matches = [name.rsplit("/", 1)[1] for name in deps["libraries"] if name.lower().startswith("sqlitepclraw.bundle_e_sqlite3/")]
-          if len(matches) != 1:
-              raise SystemExit(f"Expected one resolved SQLitePCLRaw bundle, found: {matches}")
-          print(matches[0])
-          PY
-          )"
-          python3 - "$sqlite_bundle_version" <<'PY'
-          import sys
-          version = tuple(int(part) for part in sys.argv[1].split("."))
-          if version < (2, 1, 12):
-              raise SystemExit(
-                  f"Refusing vulnerable SQLitePCLRaw {sys.argv[1]}; "
-                  "2.1.12 or newer is required (CVE-2025-6965)."
-              )
-          print(f"SQLitePCLRaw native package version accepted: {sys.argv[1]}")
-          PY
-          download_nuget SQLitePCLRaw.lib.e_sqlite3.android "$sqlite_bundle_version"
-
-          # PDFtoImage resolves a Linux PDFium package for net10.0; mirror its exact
-          # resolved version with the Android ARM64 package.
-          pdfium_version="$(python3 - <<'PY'
-          import json
-          from pathlib import Path
-          deps = json.loads(Path("artifacts/jellyfin-runtime/jellyfin.deps.json").read_text())
-          matches = [name.rsplit("/", 1)[1] for name in deps["libraries"] if name.lower().startswith("bblanchon.pdfium.linux/")]
-          if len(matches) != 1:
-              raise SystemExit(f"Expected one resolved PDFium Linux package, found: {matches}")
-          print(matches[0])
-          PY
-          )"
-          download_nuget bblanchon.PDFium.Android "$pdfium_version"
-
-          # Inspect ELF dependencies and add the NDK C++ shared runtime only when required.
-          needed_libraries="$(for library in android-dotnet/native/arm64-v8a/*.so; do
-            readelf -d "$library" 2>/dev/null
-          done | sed -n 's/.*Shared library: \[\(.*\)\].*/\1/p' | sort -u)"
-          echo "Native shared-library dependencies:"
-          printf '%s\n' "$needed_libraries"
-          if grep -Fxq "libc++_shared.so" <<<"$needed_libraries" &&
-             [ ! -f android-dotnet/native/arm64-v8a/libc++_shared.so ]; then
-            NDK_CXX="$(find "$ANDROID_HOME/ndk" -path '*/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so' -print -quit)"
-            test -n "$NDK_CXX"
-            cp "$NDK_CXX" android-dotnet/native/arm64-v8a/libc++_shared.so
-          fi
-
-          echo "Android ARM64 native libraries:"
-          find android-dotnet/native/arm64-v8a -maxdepth 1 -type f -printf '%f\n' | sort
-          test -s android-dotnet/native/arm64-v8a/libSkiaSharp.so
-          test -s android-dotnet/native/arm64-v8a/libHarfBuzzSharp.so
-          test -s android-dotnet/native/arm64-v8a/libe_sqlite3.so
-          test -s android-dotnet/native/arm64-v8a/libpdfium.so
+          python3 scripts/collect-android-native-libs.py \
+            --deps-json artifacts/jellyfin-runtime/jellyfin.deps.json \
+            --out-dir android-dotnet/native/arm64-v8a \
+            --work-dir /tmp/kiwafish-android-native \
+            --harfbuzz-version 8.3.1.5 \
+            --skiasharp-version 3.119.4 \
+            --max-api-level 30
           for library in android-dotnet/native/arm64-v8a/*.so; do
             if ! readelf -h "$library" | grep -Fq "AArch64"; then
               echo "Native library is not ELF AArch64: $library" >&2
@@ -174,7 +114,9 @@ jobs:
           done
 
       - name: Build .NET Android APK
+        shell: bash
         run: |
+          set -euo pipefail
           dotnet build android-dotnet/KiwaFish.AndroidHost.csproj \
             --configuration Release \
             -p:AndroidBuildApplicationPackage=true \
