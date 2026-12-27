@@ -1,0 +1,58 @@
+name: Android host feasibility (lightweight)
+
+on:
+  push:
+    branches:
+      - work/dotnet11-jellyfin-integration
+    paths:
+      - .github/workflows/android-host-feasibility.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-host-feasibility-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inspect-runtime-packs:
+    name: Inspect NuGet runtime-pack availability
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check official runtime-pack package indexes
+        shell: bash
+        run: |
+          set -euo pipefail
+          packages=(
+            "microsoft.netcore.app.runtime.android-arm64:10.0.16"
+            "microsoft.netcore.app.runtime.android-arm64:11.0.1"
+            "microsoft.aspnetcore.app.runtime.android-arm64:10.0.16"
+            "microsoft.aspnetcore.app.runtime.android-arm64:11.0.1"
+            "microsoft.aspnetcore.app.runtime.mono.android-arm64:10.0.16"
+            "microsoft.aspnetcore.app.runtime.mono.android-arm64:11.0.1"
+          )
+
+          {
+            echo "## Android runtime-pack availability"
+            echo
+            echo "| Package | Version | NuGet response |"
+            echo "|---|---:|---:|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for item in "${packages[@]}}"; do
+            package="${item%%:*}"
+            version="${item##*:}"
+            url="https://api.nuget.org/v3-flatcontainer/${package}/index.json"
+            status="$(curl --silent --show-error --output /tmp/nuget-index.json --write-out '%{http_code}' "$url")"
+            if [[ "$status" == "200" ]] && jq -e --arg v "$version" '.versions | index($v)' /tmp/nuget-index.json >/dev/null; then
+              result="available"
+            elif [[ "$status" == "200" ]]; then
+              result="package exists; version absent"
+            else
+              result="HTTP $status (not published at this package ID)"
+            fi
+            echo "| `$package` | `$version` | $result |" >> "$GITHUB_STEP_SUMMARY"
+            printf '%-65s %-9s %s\n' "$package" "$version" "$result"
+          done
