@@ -20,21 +20,21 @@ This is the integration point. KiwaFish must preserve the upstream dependency gr
 
 ## Android-specific work required
 
-1. **Managed runtime in the APK.** The existing Android application is a Kotlin/Gradle app. It does not currently package or initialize the .NET Android runtime, and no Kotlin-to-managed engine bridge is wired. The isolated .NET Android/Kestrel experiment proves the runtime and ASP.NET Core assemblies can run on the target Android 11 ARM64 device, but it is not yet an embedding solution for this Kotlin APK.
-2. **Reusable server lifecycle.** Upstream `Program.Main` is a process entry point and uses console lifetime and a blocking wait-for-shutdown flow. The Android service needs an explicit start/stop API with cancellation and orderly host disposal. The adaptation should extract/reuse the upstream startup orchestration with minimal, auditable changes; it must not start a second independent server or use `Environment.Exit` to stop the Android process.
-3. **Paths and Android storage.** Supply app-private persistent data/config/log/cache paths and a real Android-aware filesystem implementation. SAF library roots need to be integrated through Jellyfin's actual filesystem abstractions; merely storing tree URIs in preferences does not make Jellyfin able to scan them.
-4. **HTTP host.** Preserve Jellyfin's ASP.NET Core middleware, controllers, authentication, Range responses, WebSockets and static web hosting. Bind loopback by default; LAN binding must be an explicit user setting. The device PoC already verified Kestrel HTTP, Range and WebSocket behavior on Android 11, but not the full Jellyfin pipeline.
-5. **Web client.** Build the pinned `jellyfin-web` revision and package its actual distribution into the APK. Stage it into the configured Jellyfin web path before server startup, then verify the first-run setup page through the actual server URL.
-6. **Native dependencies.** Audit the full upstream dependency closure (including SkiaSharp, SQLite provider, FFmpeg/FFprobe and platform-specific libraries) for Android ARM64. Do not assume that the existing placeholder adapters or a Linux runtime pack make those dependencies Android-compatible.
+1. **Managed runtime in the APK.** A separate `android-dotnet/` .NET Android host project now packages the Mono Android runtime and loads the upstream Server assemblies from app-private storage. The old Kotlin/Gradle application is not the APK entry point for this experiment; its UI/storage prototype remains separate. The runtime-loading bridge has not yet been compiled or device-tested with Jellyfin itself.
+2. **Reusable server lifecycle.** A minimal CI-applied patch now exposes `RunEmbeddedAsync` and `StopEmbedded` around the upstream `Program.Main` and `IHostApplicationLifetime`. It preserves upstream startup and adds cancellation-aware shutdown. This still needs a real build and device verification.
+3. **Paths and Android storage.** The new host supplies app-private persistent data/config/log/cache/runtime/web paths. SAF library roots still need to be integrated through Jellyfin's actual filesystem abstractions; merely storing tree URIs in preferences does not make Jellyfin able to scan them.
+4. **HTTP host.** The new host invokes the real upstream server pipeline, which owns Kestrel, middleware, controllers, authentication, Range responses, WebSockets and static web hosting. Its first-run network configuration binds to loopback only. The device PoC verified Kestrel HTTP, Range and WebSocket behavior on Android 11, but not the full Jellyfin pipeline.
+5. **Web client.** The CI workflow now builds the pinned `jellyfin-web` revision and includes its production distribution as APK assets. Runtime staging and the actual first-run setup page still require build/device verification.
+6. **Native dependencies.** The build preparation selects Android SkiaSharp/HarfBuzz native assets and collects Android ARM64 NuGet libraries. SQLite/native dependency completeness still needs to be checked in the build and on-device. FFmpeg/FFprobe Android binaries are a later milestone.
 
 ## Current honest status
 
 - Pinned upstream Server/Web source: yes.
 - Kestrel on Android 11 ARM64: verified separately, including HTTP Range and WebSocket echo.
-- Foreground service shell: present, but it currently provisions state and does **not** host Jellyfin.
-- Kotlin-to-.NET runtime bridge: not implemented.
-- Real Jellyfin server startup on Android: not implemented or device-tested.
-- Jellyfin Web distribution inside the app: not yet built/packaged.
+- .NET Android host project, foreground service, asset loader and loopback URL UI: implemented in source; build and runtime remain unverified.
+- Kotlin-to-.NET bridge: intentionally not used for this first APK; a small .NET Android UI owns the server.
+- Real Jellyfin server startup on Android: not yet built or device-tested.
+- Jellyfin Web packaging: CI build step added, not yet validated.
 - First-run setup page from Jellyfin: not yet demonstrated.
 
 ## Acceptance criteria for the first integrated APK
