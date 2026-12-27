@@ -58,7 +58,7 @@ jobs:
               result="HTTP $status"
             fi
 
-            printf '| `%s` | `%s` | %s |\n' "$package" "$version" "$result" >> "$GITHUB_STEP_SUMMARY"
+            printf '| %s | %s | %s |\n' "$package" "$version" "$result" >> "$GITHUB_STEP_SUMMARY"
             printf '%-65s %-9s %s\n' "$package" "$version" "$result"
 
             if [[ "$package" == microsoft.aspnetcore.app.runtime.android-arm64 && "$result" != available ]]; then
@@ -69,3 +69,26 @@ jobs:
           if [[ "$missing_android_aspnet" == 1 ]]; then
             echo "::warning::No Microsoft.AspNetCore.App Android ARM64 runtime pack was found in the tested stable versions."
           fi
+
+      - name: Inspect managed and native assets in the Linux ASP.NET runtime pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="microsoft.aspnetcore.app.runtime.linux-arm64"
+          version="10.0.16"
+          url="https://api.nuget.org/v3-flatcontainer/${package}/${version}/${package}.${version}.nupkg"
+          curl --fail --silent --show-error --location "$url" --output /tmp/aspnet-runtime.nupkg
+          dll_count="$(unzip -Z1 /tmp/aspnet-runtime.nupkg | grep -E '\\.dll$' | wc -l)"
+          so_count="$(unzip -Z1 /tmp/aspnet-runtime.nupkg | grep -E '\\.so$' | wc -l)"
+          {
+            echo
+            echo "## Linux ASP.NET runtime-pack contents (inspection only)"
+            echo
+            echo "- Downloaded package size: $(du -h /tmp/aspnet-runtime.nupkg | cut -f1)"
+            echo "- DLL entries: $dll_count"
+            echo "- Native .so entries: $so_count"
+            echo
+            echo "Native library entries:"
+            unzip -Z1 /tmp/aspnet-runtime.nupkg | grep -E '\\.so$' | head -40 || true
+          } >> "$GITHUB_STEP_SUMMARY"
+          printf 'Linux ASP.NET runtime pack: %s DLL entries, %s native .so entries\n' "$dll_count" "$so_count"
