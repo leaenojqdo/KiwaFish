@@ -24,9 +24,10 @@ Aún no se ha demostrado que ASP.NET Core/Kestrel pueda ejecutarse como shared f
 
 Jellyfin Server v12.4 apunta a `net10.0`. Por tanto:
 
-- **.NET 10 + CoreCLR Android opt-in:** es la primera combinación que debe probarse. Mantiene el mismo major de .NET que el servidor upstream. En .NET 10, CoreCLR Android es experimental; las apps Android usan Mono por defecto salvo que se active explícitamente CoreCLR.
-- **.NET 11 + CoreCLR:** CoreCLR ya es el runtime predeterminado para aplicaciones Android. Sin embargo, Jellyfin 12.4 sigue apuntando a .NET 10. No debemos asumir que alojar assemblies net10 en un host net11 y resolver el shared framework ASP.NET Core 10→11 funcionará sin cambios o sin regresiones.
-- No cambiar automáticamente Jellyfin a net11 ni actualizar todo su grafo de dependencias para adaptarlo al host. Primero probar la opción net10, que evita introducir un salto de major innecesario.
+- **.NET 10 + Mono (predeterminado):** primera variante que conviene probar en dispositivo. Coincide con el TFM net10.0 de Jellyfin y usa el runtime Android tradicional de .NET 10, sin activar una característica experimental. La API AssemblyLoadContext existe en .NET 10, pero su carga dinámica real de plugins debe verificarse en Android.
+- **.NET 10 + CoreCLR opt-in:** segunda variante comparativa. Coincide con el major de Jellyfin y el runtime se parece más al que usa Jellyfin habitualmente en desktop/server, pero CoreCLR Android en .NET 10 es experimental y no está pensado para producción.
+- **.NET 11 + CoreCLR:** CoreCLR es el runtime predeterminado y estable para aplicaciones Android en .NET 11. Sin embargo, Jellyfin 12.4 sigue apuntando a .NET 10. No debemos asumir que alojar assemblies net10 en un host net11 y resolver el shared framework ASP.NET Core 10→11 funcionará sin cambios o regresiones.
+- No cambiar automáticamente Jellyfin a net11 ni actualizar todo su grafo de dependencias. Mantener net10 y comparar Mono/CoreCLR dentro de la aplicación host reduce variables.
 
 La documentación oficial indica que el mínimo técnico es API 21 en .NET 10 y API 24 en .NET 11. Pero las matrices oficiales de sistemas operativos de ambas versiones enumeran Android 14–17. **Android 11/API 30 queda fuera del soporte oficial en ambas matrices**, aunque supere el mínimo técnico. Esto no demuestra que sea imposible ejecutarlo allí; significa que cualquier funcionamiento en Android 11 sería compatibilidad empírica no respaldada oficialmente.
 
@@ -59,10 +60,11 @@ No se debe ampliar este proyecto copiando tipos de ASP.NET Core ni crear endpoin
 
 ### A. Aplicación .NET Android como host del proceso — preferida para PoC
 
-- El propio host .NET Android arranca CoreCLR mediante el modelo soportado por .NET for Android.
+- El propio host .NET Android arranca el runtime dentro del modelo soportado por .NET for Android.
 - La UI Kotlin se conserva como biblioteca Android/AAR consumida por el host mediante bindings, o se migra por módulos.
-- Para la primera prueba, usar .NET 10 con CoreCLR opt-in para coincidir con Jellyfin 12.4 `net10.0`.
-- Ventaja: es el camino más cercano al modelo de ejecución oficial y permite mantener carga dinámica de assemblies si se ejecuta bajo CoreCLR normal.
+- Probar primero .NET 10 + Mono (predeterminado); después repetir el mismo test con .NET 10 + CoreCLR opt-in. No cambiar Jellyfin de net10.0 en estas pruebas.
+- La API AssemblyLoadContext está presente en .NET 10, pero el sistema real de plugins de Jellyfin debe demostrar carga, resolución de dependencias y descarga/aislamiento en Android.
+- Ventaja: mantiene la carga dinámica en un runtime .NET normal; no tiene la limitación de NativeAOT.
 - Costes: inversión de integración (el host pasa a ser .NET), validación de Activity/Services/Compose y dependencias Android; además, el empaquetado de ASP.NET Core sigue siendo un gate no resuelto.
 
 ### B. Kotlin como host + motor NativeAOT Android — no recomendada
@@ -85,7 +87,25 @@ La mera existencia de `Microsoft.NETCore.App.Runtime.android-arm64` no demuestra
 
 No usar los contratos falsos actuales para saltar este bloqueo. Si no se puede distribuir y ejecutar el framework real, hay que declarar el port bloqueado en lugar de simularlo.
 
-## 8. Gates de prueba requeridos
+## 8. Resultados de la prueba documental y de GitHub Actions
+
+El workflow ligero `.github/workflows/android-host-feasibility.yml` consultó los índices NuGet en GitHub Actions, sin instalar workloads ni compilar Jellyfin. La ejecución de inspección de paquetes terminó correctamente (run 3):
+
+| Paquete | Resultado |
+|---|---|
+| `Microsoft.NETCore.App.Runtime.android-arm64` 10.0.16 y 11.0.1 | Publicados |
+| `Microsoft.AspNetCore.App.Runtime.android-arm64` 10.0.16 y 11.0.1 | HTTP 404 |
+| `Microsoft.AspNetCore.App.Runtime.Mono.android-arm64` 10.0.16 y 11.0.1 | HTTP 404 |
+| `Microsoft.AspNetCore.App.Runtime.linux-arm64` 10.0.16 y 11.0.1 | Publicados |
+| `Microsoft.AspNetCore.App.Ref` 10.0.16 y 11.0.1 | Publicado |
+
+Esto confirma que el runtime base Android y el targeting pack ASP.NET Core existen por separado, pero no encontramos un runtime pack ASP.NET Core para Android en los identificadores oficiales consultados. No equivale a demostrar que sea imposible compilar/empaquetar manualmente las DLL administradas; sí descarta el camino directo de un runtime pack Android oficial.
+
+Además, la issue [dotnet/sdk #29567](https://github.com/dotnet/sdk/issues/29567), que pregunta por usar `Microsoft.AspNetCore.App` como servidor Blazor accesible desde otros dispositivos Android, sigue abierta y fue marcada stale en diciembre de 2026. En 2022 un miembro del equipo indicó que esa capacidad no estaba en la hoja de ruta. Es una señal adicional de que no debemos suponer soporte oficial de hosting ASP.NET Core en Android.
+
+La siguiente inspección de Actions descarga solo el paquete ASP.NET Core Linux ARM64 para contar DLL administradas y bibliotecas nativas. Es una investigación de si se podría construir un paquete app-local propio; no se pretende reutilizar bibliotecas Linux nativas en Android.
+
+## 9. Gates de prueba requeridos
 
 1. Consultar disponibilidad/versiones exactas de runtime packs .NET y ASP.NET Core para Android arm64.
 2. Crear un proyecto mínimo .NET 10 Android con CoreCLR opt-in que muestre runtime/ABI/API y arranque desde APK.
@@ -99,7 +119,7 @@ No usar los contratos falsos actuales para saltar este bloqueo. Si no se puede d
 
 Las pruebas de Actions deben ser pequeñas, con un único job, timeout corto, sin builds de producción ni descargas del árbol completo. Solo ampliar el alcance cuando el gate anterior pase.
 
-## 9. Estado y política de producto
+## 10. Estado y política de producto
 
 - Dispositivo objetivo principal: Moto E32 Android 11/API 30.
 - No elevar minSdk a 34 silenciosamente.
@@ -114,6 +134,7 @@ Las pruebas de Actions deben ser pequeñas, con un único job, timeout corto, si
 - .NET 10 supported OS: https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md
 - .NET 11 supported OS: https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md
 - .NET MAUI runtime model: https://learn.microsoft.com/dotnet/maui/deployment/runtimes-compilation
+- .NET SDK issue: https://github.com/dotnet/sdk/issues/29567
 - NativeAOT limitations: https://learn.microsoft.com/dotnet/core/deploying/native-aot
 - Kestrel: https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel
 - Jellyfin Server v12.4: https://github.com/jellyfin/jellyfin/tree/v12.4
