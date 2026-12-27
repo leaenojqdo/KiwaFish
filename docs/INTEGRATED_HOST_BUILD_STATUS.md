@@ -31,7 +31,7 @@ No se debe confundir la corrección de estos fallos de preparación con una comp
 - Rebasados los parches 0005 y 0007 sobre el código de Jellyfin 12.4, con contexto estable y la documentación XML de StopAsync preservada.
 - Los 19 hunks de los seis parches se simularon en secuencia contra los cuatro archivos upstream exactos: todos tienen recuentos válidos y una coincidencia única. Esto es una comprobación estática; la próxima run aún debe confirmar `git apply --check` en el checkout real.
 - Añadido scripts/apply-jellyfin-android-patches.sh: comprueba el SHA Server contra el lockfile, aplica 0002–0007 de uno en uno, y verifica los símbolos críticos tras la aplicación.
-- El workflow ejecuta ahora el preflight antes de instalar el workload Android. Los fallos de parche deben detenerse en una fase rápida.
+- El workflow ejecuta el preflight antes de instalar el workload Android. Run #14 confirmó el preflight real y ya está en el build de Jellyfin Web.
 - README, procedencia y documentos históricos actualizados para dejar de describir el estado anterior de v12.0 como si fuera el baseline actual.
 - Se añadió un control para rechazar SQLitePCLRaw anterior a 2.1.12 por la vulnerabilidad CVE-2025-6965.
 
