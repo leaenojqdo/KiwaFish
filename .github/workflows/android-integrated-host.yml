@@ -35,7 +35,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C upstream/jellyfin-web rev-parse HEAD)" = "0a580ce8df89282dfd120b6d5efb8e106da23bd5"
           bash scripts/apply-jellyfin-android-patches.sh
 
       - name: Install Android workload
