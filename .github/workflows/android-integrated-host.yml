@@ -65,8 +65,8 @@ jobs:
             --output artifacts/jellyfin-runtime -p:KiwaFishAndroid=true
           test -f artifacts/jellyfin-runtime/jellyfin.dll
           test -f artifacts/jellyfin-runtime/jellyfin.deps.json
-          # Never package Linux-native binaries in the Android application.
-          find artifacts/jellyfin-runtime -type f ! \( -name '*.dll' -o -name '*.json' -o -name '*.xml' -o -name '*.config' \) -delete
+          # Never package Linux-native binaries in the Android application; keep upstream static content.
+          find artifacts/jellyfin-runtime -type f \( -name '*.so' -o -name '*.dylib' -o -name '*.a' \) -delete
           find artifacts/jellyfin-runtime -mindepth 1 -type d -empty -delete
 
       - name: Add app-local ASP.NET Core managed assemblies
