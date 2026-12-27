@@ -1,6 +1,6 @@
 --- a/Jellyfin.Server/ServerSetupApp/SetupServer.cs
 +++ b/Jellyfin.Server/ServerSetupApp/SetupServer.cs
-@@ -229,2 +229,10 @@
+@@ -234,2 +234,10 @@
      /// <returns>A task. Duh.</returns>
 +    internal void RequestStop()
 +    {
