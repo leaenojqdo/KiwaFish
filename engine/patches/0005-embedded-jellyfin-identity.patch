@@ -1,6 +1,6 @@
 --- a/Jellyfin.Server/Program.cs
 +++ b/Jellyfin.Server/Program.cs
-@@ -153,5 +153,5 @@
+@@ -153,9 +153,9 @@
              StartupLogger.Logger = new StartupLogger(_logger);
  
              // Use the logging framework for uncaught exceptions instead of std error
@@ -13,7 +13,7 @@
  
 --- a/Emby.Server.Implementations/ApplicationHost.cs
 +++ b/Emby.Server.Implementations/ApplicationHost.cs
-@@ -260,9 +260,9 @@
+@@ -260,10 +260,10 @@
          /// Gets the current application name.
          /// </summary>
          /// <value>The application name.</value>
@@ -27,7 +27,7 @@
  
 --- a/Jellyfin.Server/Migrations/JellyfinMigrationService.cs
 +++ b/Jellyfin.Server/Migrations/JellyfinMigrationService.cs
-@@ -366,7 +366,7 @@
+@@ -366,8 +366,8 @@
      }
  
      private static string GetJellyfinVersion()
