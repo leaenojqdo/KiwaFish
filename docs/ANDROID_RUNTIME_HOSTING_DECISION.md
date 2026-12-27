@@ -144,3 +144,16 @@ Las pruebas de Actions deben ser pequeñas, con un único job, timeout corto, si
 ## Conclusión
 
 A es la arquitectura que merece el primer experimento, preferentemente con .NET 10 CoreCLR para coincidir con Jellyfin 12.4. B queda descartada como ruta principal por su incompatibilidad documentada con carga dinámica de assemblies. Sin embargo, Android 11 no tiene soporte oficial en las matrices .NET 10/11 y el runtime ASP.NET Core para Android aún debe demostrarse. **La viabilidad de KiwaFish depende de que A supere esos dos bloqueos en un dispositivo real; todavía no se declara que el servidor funcione.**
+
+
+## Contingency if Kestrel fails specifically on Android 11
+
+Do not immediately replace ASP.NET Core or downgrade Jellyfin. First classify the failure:
+
+1. **Android API gap:** identify the exact missing Android/BCL API and check whether the call can be replaced with an API available on API 30 while preserving .NET 10 semantics.
+2. **Runtime-pack/resolution issue:** keep the ASP.NET Core managed assemblies app-local and fix dependency resolution, linker/trimmer configuration, or native interop packaging. Do not copy Linux native libraries into the APK.
+3. **Kestrel transport issue:** keep the ASP.NET Core application pipeline (HttpContext, routing, MVC, DI, middleware, authentication, authorization, WebSockets) intact. Only if evidence proves Kestrel's transport cannot operate on Android 11, evaluate a narrowly scoped custom `IServer`/connection transport backed by Android-compatible sockets. This is a substantial compatibility port, not a replacement HTTP implementation; it must pass the same protocol and security tests.
+4. **Framework-level incompatibility:** evaluate a source-level backport of the smallest affected ASP.NET Core component while retaining the Jellyfin-targeted API surface. Do not downgrade the complete Jellyfin server or fabricate framework contracts.
+5. **No acceptable compatibility path:** report Android 11 as unsupported rather than silently changing minSdk or shipping a server that only partially works.
+
+Any transport adaptation must pass HTTP/1.1, range requests, streaming, cancellation, TLS, WebSockets, keep-alive, concurrent clients, authentication middleware, reverse-proxy headers where used, graceful shutdown, and LAN binding tests. API 30 is not assumed to be the cause until a failing test identifies an OS-specific dependency.
