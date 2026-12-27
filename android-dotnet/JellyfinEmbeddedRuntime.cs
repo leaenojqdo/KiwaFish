@@ -95,6 +95,9 @@ internal static class JellyfinEmbeddedRuntime
     {
         while (!token.IsCancellationRequested)
         {
+            if (Program.EmbeddedStartupException is { } startupException)
+                throw new InvalidOperationException("Jellyfin reported a startup failure.", startupException);
+
             var serverTask = _serverTask;
             if (serverTask is null)
                 throw new InvalidOperationException("Jellyfin upstream startup task disappeared unexpectedly.");
