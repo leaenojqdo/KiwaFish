@@ -87,12 +87,22 @@ internal static class JellyfinEmbeddedRuntime
 
     private static async Task StageServerSetupTemplateAsync(Context context, string root, CancellationToken token)
     {
-        const string assetPath = "jellyfin/server/ServerSetupApp/index.mstemplate.html";
-        var templatePath = Path.Combine(root, "server", "ServerSetupApp", "index.mstemplate.html");
+        const string templateAsset = "jellyfin/server/ServerSetupApp/index.mstemplate.html";
+        var serverDirectory = Path.Combine(root, "server");
+        var templatePath = Path.Combine(serverDirectory, "ServerSetupApp", "index.mstemplate.html");
         Directory.CreateDirectory(Path.GetDirectoryName(templatePath)!);
-        await using var input = context.Assets!.Open(assetPath);
-        await using var output = File.Create(templatePath);
-        await input.CopyToAsync(output, token).ConfigureAwait(false);
+        await using (var input = context.Assets!.Open(templateAsset))
+        await using (var output = File.Create(templatePath))
+            await input.CopyToAsync(output, token).ConfigureAwait(false);
+
+        // Preserve Jellyfin's server-side static resources (Swagger/Redoc) and make
+        // them the ASP.NET Core content root for UseStaticFiles().
+        await CopyAssetTreeAsync(
+            context.Assets!,
+            "jellyfin/server/wwwroot",
+            Path.Combine(serverDirectory, "wwwroot"),
+            token).ConfigureAwait(false);
+        Environment.CurrentDirectory = serverDirectory;
 
         // Upstream SetupServer reads this template before it starts the main Kestrel host.
         Environment.SetEnvironmentVariable("JELLYFIN_SERVER_SETUP_TEMPLATE", templatePath);
