@@ -152,7 +152,7 @@ jobs:
           if [ -n "$ASSEMBLY_ENTRIES" ]; then
             printf '%s\n' "$ASSEMBLY_ENTRIES"
           else
-            echo "(no assemblies/ directory entries)"
+            echo "(no legacy assemblies/ directory; checking Mono ABI store)"
           fi
           for entry in \
             assets/jellyfin/web/index.html \
@@ -168,8 +168,16 @@ jobs:
             fi
           done
           JELLYFIN_DLL_ENTRY="$(grep -Ei '(^|/)(jellyfin|jellyfin\.server)\.dll$' <<<"$CONTENTS" || true)"
+          MONO_ASSEMBLY_STORE="lib/arm64-v8a/libassemblies.arm64-v8a.blob.so"
           if [ -n "$JELLYFIN_DLL_ENTRY" ]; then
             echo "Jellyfin managed assembly found as an individual APK entry: $JELLYFIN_DLL_ENTRY"
+          elif grep -Fxq "$MONO_ASSEMBLY_STORE" <<<"$CONTENTS"; then
+            unzip -p "$APK" "$MONO_ASSEMBLY_STORE" > /tmp/kiwafish-mono-assemblies.so
+            if ! strings /tmp/kiwafish-mono-assemblies.so | grep -qi 'jellyfin'; then
+              echo "Mono assembly store exists, but its payload does not expose a Jellyfin assembly name." >&2
+              exit 1
+            fi
+            echo "Jellyfin managed assembly found in Mono ARM64 assembly-store payload: $MONO_ASSEMBLY_STORE"
           elif grep -Fxq "assemblies/assemblies.manifest" <<<"$CONTENTS"; then
             MANAGED_MANIFEST="$(unzip -p "$APK" assemblies/assemblies.manifest)"
             if ! grep -qi 'jellyfin' <<<"$MANAGED_MANIFEST"; then
@@ -178,7 +186,7 @@ jobs:
             fi
             echo "Jellyfin managed assembly found in the Android Assembly Store manifest."
           else
-            echo "Jellyfin managed assembly is missing: no individual DLL or Assembly Store manifest exists." >&2
+            echo "Jellyfin managed assembly is missing: no individual DLL or supported Mono Assembly Store exists." >&2
             exit 1
           fi
           printf '%s\n' "$CONTENTS" | grep -E 'assets/jellyfin/(web/index.html|server/ServerSetupApp/index.mstemplate.html|server/wwwroot/api-docs/swagger/custom.css)|(^|/)jellyfin\.dll$|lib/arm64-v8a/' | sed -n '1,50p'
