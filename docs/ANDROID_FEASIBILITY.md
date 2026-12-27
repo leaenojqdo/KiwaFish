@@ -1,3 +1,5 @@
+> **Actualización 2026-12-27:** la PoC separada .NET 10/Mono + Kestrel pasó HTTP loopback, Range 206 y WebSocket echo en Android 11/API 30. El workflow integrado con Jellyfin 12.4 aún no ha generado APK; ver [estado actual](INTEGRATED_HOST_BUILD_STATUS.md). El resto de esta matriz conserva notas históricas y pendientes de validación.
+
 # KiwaFish — Matriz de viabilidad del port nativo a Android
 
 **Fecha:** 2026-12-26  
