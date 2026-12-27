@@ -46,7 +46,9 @@ internal static class JellyfinEmbeddedRuntime
             InstallAssemblyResolver(_runtimeDirectory);
             var serverPath = Path.Combine(_runtimeDirectory, "jellyfin.dll");
             if (!File.Exists(serverPath)) throw new FileNotFoundException("Falta jellyfin.dll del servidor upstream.", serverPath);
-            _serverAssembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(serverPath);
+            _serverAssembly = AssemblyLoadContext.Default.Assemblies.FirstOrDefault(a =>
+                string.Equals(a.GetName().Name, "jellyfin", StringComparison.OrdinalIgnoreCase))
+                ?? AssemblyLoadContext.Default.LoadFromAssemblyPath(serverPath);
             var program = _serverAssembly.GetType("Jellyfin.Server.Program", throwOnError: true)!;
             var run = program.GetMethod("RunEmbeddedAsync", BindingFlags.Public | BindingFlags.Static)
                 ?? throw new MissingMethodException("El parche Android RunEmbeddedAsync no está presente en Jellyfin.Server.");
