@@ -105,6 +105,8 @@ Además, la issue [dotnet/sdk #29567](https://github.com/dotnet/sdk/issues/29567
 
 La siguiente inspección de Actions descargó únicamente el paquete ASP.NET Core Linux ARM64 10.0.16. El paquete contiene 141 entradas DLL y cero entradas `.so`, `.dylib` o `.a`. La herramienta `file` identificó las DLL de muestra como ensamblados PE .NET/Mono administrados (no como bibliotecas nativas Linux). Esto abre una posibilidad realista para estudiar un empaquetado app-local de assemblies administrados con el runtime Android, sin reutilizar binarios Linux nativos. Aun así, no demuestra que sean automáticamente portables ni que el pipeline arranque: hay que verificar dependencias transitivas, APIs de plataforma, resolución de assemblies, TLS y Kestrel en Android.
 
+El runner de Actions ya trae .NET SDK 10.0.405 y 11.0.101, además del Android SDK/NDK; no trae instalado el workload .NET Android. Se añadió una PoC aislada en `experiments/aspnetcore-android-host/` que referencia las DLL administradas del paquete Linux y arranca un endpoint Kestrel loopback. Su workflow instala únicamente el workload Android y compila esa APK de prueba; no compila Jellyfin ni modifica la app principal. El objetivo inicial es validar el empaquetado y la compilación, no declarar todavía que Kestrel funcione en un dispositivo.
+
 ## 9. Gates de prueba requeridos
 
 1. Terminar de inspeccionar el contenido del runtime pack Linux: formato de las DLL, dependencias nativas y referencias de plataforma.
