@@ -6,7 +6,7 @@ KiwaFish no pretende ejecutar un Linux dentro de Android ni envolver un servidor
 
 Cada versión distribuida de KiwaFish deberá generar e incorporar su correspondiente versión del motor Jellyfin adaptado para Android. La app y el motor forman un único producto: no se dependerá de un servidor externo ni de que el usuario instale manualmente un entorno Linux.
 
-> **Estado: integración experimental; todavía no existe un APK Jellyfin funcional validado.** Jellyfin Server/Web `v12.4` están fijados por SHA. Una PoC separada verificó Kestrel, HTTP Range y WebSocket en Android 11/API 30, pero el servidor Jellyfin completo aún no ha superado la compilación integrada. La ejecución #14 ya superó el preflight real: los seis parches se aplicaron contra los submódulos fijados. La construcción de Jellyfin Web está en curso; todavía no hay APK. La UI Kotlin, SAF real, FFmpeg Android, plugins y arranque del servidor completo siguen pendientes.
+> **Estado: integración experimental; todavía no existe un APK Jellyfin funcional validado.** Jellyfin Server/Web `v12.4` están fijados por SHA. Una PoC separada verificó Kestrel, HTTP Range y WebSocket en Android 11/API 30, pero el servidor Jellyfin completo aún no ha superado la compilación integrada. La ejecución #14 ya superó el preflight real: los seis parches se aplicaron contra los submódulos fijados. La construcción de Jellyfin Web 12.4 terminó correctamente y el publish de Jellyfin Server está en curso; todavía no hay APK. La UI Kotlin, SAF real, FFmpeg Android, plugins y arranque del servidor completo siguen pendientes.
 
 ## Principios no negociables
 
