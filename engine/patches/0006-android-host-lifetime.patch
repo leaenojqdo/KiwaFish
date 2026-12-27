@@ -44,5 +44,5 @@
              .UseSerilog()
              .ConfigureServices(serv =>
              {
-+                serv.AddSingleton<IHostLifetime, Jellyfin.Server.EmbeddedHostLifetime>();
++                serv.AddSingleton<IHostLifetime, Jellyfin.Server.Program.EmbeddedHostLifetime>();
                  serv.AddSingleton(this);
