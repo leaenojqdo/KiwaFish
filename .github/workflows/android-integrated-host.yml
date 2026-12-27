@@ -106,7 +106,7 @@ jobs:
           set -euo pipefail
           version=10.0.16
           package=microsoft.aspnetcore.app.runtime.linux-arm64
-          curl --fail --silent --show-error --location \
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 \
             "https://api.nuget.org/v3-flatcontainer/${package}/${version}/${package}.${version}.nupkg" \
             --output /tmp/aspnet-runtime.nupkg
           mkdir -p /tmp/aspnet-runtime
@@ -125,7 +125,7 @@ jobs:
             local lower
             lower="$(printf '%s' "$id" | tr '[:upper:]' '[:lower:]')"
             mkdir -p "$folder"
-            curl --fail --silent --show-error --location \
+            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 \
               "https://api.nuget.org/v3-flatcontainer/$lower/$version/$lower.$version.nupkg" \
               --output "$folder/package.nupkg"
             unzip -q "$folder/package.nupkg" -d "$folder/unpacked"
