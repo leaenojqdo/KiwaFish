@@ -92,16 +92,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p android-dotnet/native/arm64-v8a
-          while IFS= read -r file; do
-            cp -n "$file" android-dotnet/native/arm64-v8a/
-          done < <(find "$HOME/.nuget/packages" -path '*/runtimes/android-arm64/native/*.so' -type f | sort)
+          mkdir -p android-dotnet/native/arm64-v8a /tmp/kiwafish-android-native
+          download_nuget() {
+            local id="$1" version="$2" folder="/tmp/kiwafish-android-native/$1"
+            local lower
+            lower="$(printf '%s' "$id" | tr '[:upper:]' '[:lower:]')"
+            mkdir -p "$folder"
+            curl --fail --silent --show-error --location \
+              "https://api.nuget.org/v3-flatcontainer/$lower/$version/$lower.$version.nupkg" \
+              --output "$folder/package.nupkg"
+            unzip -q "$folder/package.nupkg" -d "$folder/unpacked"
+            find "$folder/unpacked/runtimes/android-arm64/native" -maxdepth 1 -type f -name '*.so' \
+              -exec cp -f {} android-dotnet/native/arm64-v8a/ \;
+          }
+          # Keep Android-TFM packages out of Jellyfin.Server's net10.0 restore.
+          download_nuget HarfBuzzSharp.NativeAssets.Android 8.3.1.5
+          download_nuget SkiaSharp.NativeAssets.Android 3.119.4
           echo "Android ARM64 native libraries:"
-          find android-dotnet/native/arm64-v8a -maxdepth 1 -type f -printf '%f\n' | sort
-          if ! find android-dotnet/native/arm64-v8a -maxdepth 1 -type f -name '*.so' | grep -q .; then
-            echo "::error::No Android ARM64 native dependencies were collected."
-            exit 1
-          fi
+          find android-dotnet/native/arm64-v8a -maxdepth 1 -type f -printf '%f\\n' | sort
+          test -f android-dotnet/native/arm64-v8a/libSkiaSharp.so
+          test -f android-dotnet/native/arm64-v8a/libHarfBuzzSharp.so
 
       - name: Build .NET Android APK
         run: |
