@@ -1,7 +1,6 @@
 --- a/Jellyfin.Server/ServerSetupApp/SetupServer.cs
 +++ b/Jellyfin.Server/ServerSetupApp/SetupServer.cs
-@@ -234,4 +234,12 @@
-     /// <returns>A task. Duh.</returns>
+@@ -231,6 +231,14 @@
 +    internal void RequestStop()
 +    {
 +        if (IsAlive)
@@ -10,9 +9,11 @@
 +        }
 +    }
 +
+     /// <summary>
+     /// Stops the Setup server.
+     /// </summary>
+     /// <returns>A task. Duh.</returns>
      public async Task StopAsync()
-     {
-         ThrowIfDisposed();
 --- a/Jellyfin.Server/Program.cs
 +++ b/Jellyfin.Server/Program.cs
 @@ -117,4 +117,5 @@
