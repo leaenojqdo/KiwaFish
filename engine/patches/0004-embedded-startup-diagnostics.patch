@@ -8,7 +8,7 @@
  
          /// <summary>
          /// The entry point of the application.
-@@ -89,6 +91,8 @@
+@@ -93,6 +95,8 @@
          public static async Task RunEmbeddedAsync(string[] args, CancellationToken cancellationToken)
          {
              Volatile.Write(ref _embeddedStopRequested, 0);
@@ -17,7 +17,7 @@
              _embeddedStopRegistration = cancellationToken.Register(StopEmbedded);
              try
              {
-@@ -97,8 +101,14 @@
+@@ -103,8 +107,14 @@
              finally
              {
                  _embeddedStopRegistration.Dispose();
@@ -32,7 +32,7 @@
 +
          /// <summary>
          /// Requests an orderly shutdown of the real upstream ASP.NET Core host.
-@@ -303,13 +313,23 @@
+@@ -313,13 +323,23 @@
              catch (Exception ex)
              {
                  _restartOnShutdown = false;
