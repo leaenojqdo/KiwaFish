@@ -8,14 +8,13 @@
     <ApplicationDisplayVersion>0.2.0-android-host</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>30</SupportedOSPlatformVersion>
     <TargetSdkVersion>33</TargetSdkVersion>
-    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
     <AndroidManifest>AndroidManifest.xml</AndroidManifest>
     <AndroidUseAapt2>true</AndroidUseAapt2>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <AndroidEnableAssemblyCompression>true</AndroidEnableAssemblyCompression>
-    <AndroidSupportedAbis>arm64-v8a</AndroidSupportedAbis>
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
     <PublishTrimmed>false</PublishTrimmed>
     <RunAOTCompilation>false</RunAOTCompilation>
