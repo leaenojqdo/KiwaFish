@@ -7,7 +7,7 @@
     <ApplicationVersion>2</ApplicationVersion>
     <ApplicationDisplayVersion>0.2.0-android-host</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>30</SupportedOSPlatformVersion>
-    <TargetSdkVersion>35</TargetSdkVersion>
+    <TargetSdkVersion>33</TargetSdkVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <AndroidManifest>AndroidManifest.xml</AndroidManifest>
     <AndroidUseAapt2>true</AndroidUseAapt2>
