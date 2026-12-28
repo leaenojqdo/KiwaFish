@@ -208,6 +208,9 @@ jobs:
 
       - name: Inspect APK contents
         shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
           echo "All APK outputs:"
@@ -261,28 +264,31 @@ jobs:
             lib/arm64-v8a/libHarfBuzzSharp.so \
             lib/arm64-v8a/libe_sqlite3.so \
             lib/arm64-v8a/libpdfium.so \
-            lib/arm64-v8a/lib_jellyfin.dll.so \
-            lib/arm64-v8a/lib_Jellyfin.Server.Implementations.dll.so \
-            lib/arm64-v8a/lib_Jellyfin.Api.dll.so; do
+            assemblies/Jellyfin.Server.dll \
+            assemblies/Jellyfin.Server.Implementations.dll \
+            assemblies/Jellyfin.Api.dll; do
             if ! grep -Fxq "$entry" <<<"$CONTENTS"; then
               echo "Required APK entry is missing: $entry" >&2
               exit 1
             fi
           done
-          JELLYFIN_ASSEMBLY_SO="lib/arm64-v8a/lib_jellyfin.dll.so"
-          unzip -p "$APK" "$JELLYFIN_ASSEMBLY_SO" > /tmp/kiwafish-jellyfin-assembly.so
-          if ! readelf -h /tmp/kiwafish-jellyfin-assembly.so | grep -Fq "AArch64"; then
-            echo "Jellyfin managed assembly wrapper is not ELF AArch64." >&2
-            exit 1
-          fi
-          if ! readelf -S /tmp/kiwafish-jellyfin-assembly.so | grep -Fq "payload"; then
-            echo "Jellyfin managed assembly wrapper has no Mono payload section." >&2
-            exit 1
-          fi
-          if ! strings /tmp/kiwafish-jellyfin-assembly.so | grep -Fq "Jellyfin.Server"; then
-            echo "Jellyfin managed assembly payload does not contain Jellyfin.Server metadata." >&2
-            exit 1
-          fi
+          # Mono + AndroidUseAssemblyStore=false packages managed assemblies as
+          # individual PE DLLs under assemblies/, not ELF payload wrappers under lib/.
+          for assembly in Jellyfin.Server Jellyfin.Server.Implementations Jellyfin.Api; do
+            assembly_path="assemblies/${assembly}.dll"
+            extracted="/tmp/kiwafish-${assembly}.dll"
+            unzip -p "$APK" "$assembly_path" > "$extracted"
+            if ! file "$extracted" | grep -Eq 'PE32|Mono/.Net assembly'; then
+              echo "Managed assembly is not a PE/.NET DLL: $assembly_path" >&2
+              file "$extracted" >&2 || true
+              exit 1
+            fi
+            if ! strings -a "$extracted" | grep -Fq "$assembly"; then
+              echo "Managed assembly metadata does not identify $assembly: $assembly_path" >&2
+              exit 1
+            fi
+            echo "Verified individual Mono managed assembly: $assembly_path"
+          done
           for binary in lib/arm64-v8a/libffmpeg.so lib/arm64-v8a/libffprobe.so; do
             unzip -p "$APK" "$binary" > "/tmp/$(basename "$binary")"
             readelf -h "/tmp/$(basename "$binary")" | grep -Fq 'AArch64'
