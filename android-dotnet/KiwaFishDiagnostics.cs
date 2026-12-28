@@ -20,7 +20,7 @@ internal static class KiwaFishDiagnostics
         {
             var path = GetLogPath(context);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.AppendAllText(path, $"[{DateTimeOffset.Now:O}] {message}{Environment.NewLine}{Environment.NewLine}");
+            File.AppendAllText(path, $"[{DateTimeOffset.Now:O}] {message}{System.Environment.NewLine}{System.Environment.NewLine}");
         }
         catch
         {
@@ -44,10 +44,10 @@ internal static class KiwaFishDiagnostics
             : Array.Empty<string>();
         var log = logFiles.Length == 0
             ? "(Todavía no hay archivos de diagnóstico.)"
-            : string.Join(Environment.NewLine + Environment.NewLine, logFiles.Select(file =>
+            : string.Join(System.Environment.NewLine + System.Environment.NewLine, logFiles.Select(file =>
             {
                 var content = File.ReadAllText(file);
-                return $"===== {Path.GetFileName(file)} ====={Environment.NewLine}{(content.Length > 25000 ? content[^25000..] : content)}";
+                return $"===== {Path.GetFileName(file)} ====={System.Environment.NewLine}{(content.Length > 25000 ? content[^25000..] : content)}";
             }));
         const int maxLogChars = 60000;
         if (log.Length > maxLogChars)
@@ -55,7 +55,7 @@ internal static class KiwaFishDiagnostics
 
         var appInfo = context.PackageManager?.GetPackageInfo(
             context.PackageName!,
-            Android.Content.PM.PackageInfoFlags.Of(0));
+            Android.Content.PM.PackageInfoFlags.None);
         var nativeDir = context.ApplicationInfo?.NativeLibraryDir ?? "(unavailable)";
         var ffmpeg = Path.Combine(nativeDir, "libffmpeg.so");
         var ffprobe = Path.Combine(nativeDir, "libffprobe.so");
