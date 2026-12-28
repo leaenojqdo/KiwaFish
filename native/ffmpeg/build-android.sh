@@ -76,7 +76,7 @@ FFMPEG_TAG="n8.1.3"
 FFMPEG_SHA="1041abdc962f4cc4f394aa8de9dc5236c0c3b9e7"
 SRC_DIR="${REPO_ROOT}/upstream/ffmpeg"
 BUILD_DIR="${REPO_ROOT}/build/ffmpeg-android/${ABI}"
-OUT_DIR="${REPO_ROOT}/android/app/src/main/jniLibs/${ABI}"
+OUT_DIR="${KIWAFISH_FFMPEG_OUT_DIR:-${REPO_ROOT}/android-dotnet/native/${ABI}}"
 
 if [[ ! -d "${SRC_DIR}/.git" ]]; then
   echo "Fetching official FFmpeg source (${FFMPEG_TAG} @ ${FFMPEG_SHA})..."
@@ -125,7 +125,7 @@ cd "${BUILD_DIR}"
   --enable-jni \
   --enable-neon \
   --enable-network \
-  --enable-protocol=file,pipe,http,https,hls,crypto,data \
+  --enable-protocol=file,pipe,http,hls,crypto,data \
   --disable-indevs \
   --disable-outdevs \
   --extra-cflags="${EXTRA_CFLAGS}" \
@@ -141,6 +141,6 @@ cp -f "${BUILD_DIR}/install/bin/ffprobe" "${OUT_DIR}/libffprobe.so"
 "${STRIP}" --strip-unneeded "${OUT_DIR}/libffmpeg.so" "${OUT_DIR}/libffprobe.so"
 chmod 0755 "${OUT_DIR}/libffmpeg.so" "${OUT_DIR}/libffprobe.so"
 
-echo "Built Android ${ABI} binaries (API ${API_LEVEL}, 16KB page aligned):"
+echo "Built Android ${ABI} FFmpeg/FFprobe (API ${API_LEVEL}, 16KB page aligned) into ${OUT_DIR}:"
 ls -lh "${OUT_DIR}/libffmpeg.so" "${OUT_DIR}/libffprobe.so"
 "${TOOLCHAIN}/bin/llvm-readelf" -h "${OUT_DIR}/libffmpeg.so" | grep -E "Class:|Machine:|Type:"

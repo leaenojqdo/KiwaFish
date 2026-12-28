@@ -8,6 +8,9 @@ on:
     paths:
       - .github/workflows/android-integrated-host.yml
       - android-dotnet/BUILD_TRIGGER
+      - android-dotnet/AndroidManifest.xml
+      - android-dotnet/JellyfinEmbeddedRuntime.cs
+      - native/ffmpeg/**
       - android-dotnet/KiwaFish.AndroidHost.csproj
       - 'android-dotnet/**/*.cs'
       - scripts/collect-android-native-libs.py
@@ -30,6 +33,11 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Install Android SDK and pinned NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ndk;27.2.12479018
+
       - name: Install .NET SDK
         uses: actions/setup-dotnet@v5
         with:
@@ -43,6 +51,20 @@ jobs:
 
       - name: Install Android workload
         run: dotnet workload install android --skip-manifest-update
+
+      - name: Build pinned Android ARM64 FFmpeg and FFprobe
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt"
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" bash native/ffmpeg/build-android.sh arm64-v8a --api 30
+          for binary in android-dotnet/native/arm64-v8a/libffmpeg.so android-dotnet/native/arm64-v8a/libffprobe.so; do
+            test -s "$binary"
+            readelf -h "$binary" | grep -Fq 'AArch64'
+            readelf -h "$binary" | grep -Fq 'DYN'
+            readelf -l "$binary" | grep -Fq '/system/bin/linker64'
+            echo "Verified Android ARM64 executable: $binary"
+          done
 
       - name: Install Node.js for Jellyfin Web
         uses: actions/setup-node@v5
@@ -181,6 +203,12 @@ jobs:
             echo "Jellyfin managed assembly payload does not contain Jellyfin.Server metadata." >&2
             exit 1
           fi
+          for binary in lib/arm64-v8a/libffmpeg.so lib/arm64-v8a/libffprobe.so; do
+            unzip -p "$APK" "$binary" > "/tmp/$(basename "$binary")"
+            readelf -h "/tmp/$(basename "$binary")" | grep -Fq 'AArch64'
+            readelf -l "/tmp/$(basename "$binary")" | grep -Fq '/system/bin/linker64'
+            echo "Verified packaged Android executable: $binary"
+          done
           echo "Verified Jellyfin.Server managed payload inside ARM64 ELF: $JELLYFIN_ASSEMBLY_SO"
           printf '%s\n' "$CONTENTS" | grep -E 'assets/jellyfin/(web/index.html|server/ServerSetupApp/index.mstemplate.html|server/wwwroot/api-docs/swagger/custom.css)|(^|/)jellyfin\.dll$|lib/arm64-v8a/' | sed -n '1,50p'
 

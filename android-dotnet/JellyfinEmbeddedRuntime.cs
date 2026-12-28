@@ -38,8 +38,17 @@ internal static class JellyfinEmbeddedRuntime
                 foreach (var directory in new[] { data, config, cache, logs }) Directory.CreateDirectory(directory);
 
                 EnsureLoopbackNetworkConfig(config);
+                var nativeLibraryDirectory = context.ApplicationInfo?.NativeLibraryDir;
+                if (string.IsNullOrWhiteSpace(nativeLibraryDirectory))
+                    throw new InvalidOperationException("Android no informó ApplicationInfo.NativeLibraryDir; no se puede localizar FFmpeg.");
+                var ffmpegPath = Path.Combine(nativeLibraryDirectory, "libffmpeg.so");
+                var ffprobePath = Path.Combine(nativeLibraryDirectory, "libffprobe.so");
+                if (!File.Exists(ffmpegPath) || !File.Exists(ffprobePath))
+                    throw new FileNotFoundException($"Faltan los ejecutables Android de Jellyfin. FFmpeg: {ffmpegPath} ({File.Exists(ffmpegPath)}); FFprobe: {ffprobePath} ({File.Exists(ffprobePath)}). Comprueba el empaquetado de libffmpeg.so y libffprobe.so.");
+
                 var args = new[]
                 {
+                    "--ffmpeg", ffmpegPath,
                     "--datadir", data,
                     "--configdir", config,
                     "--cachedir", cache,
