@@ -1,15 +1,15 @@
-# engine/ — Adaptaciones Android del motor Jellyfin
+# engine/ — parches upstream activos y prototipos históricos
 
-Este directorio separa las adaptaciones específicas de Android del código upstream (`upstream/jellyfin/`) y de la aplicación Kotlin (`android/`).
+## Activo
 
-## Estructura
+- `patches/`: parches mínimos y reproducibles aplicados al submódulo Jellyfin 12.4 por `scripts/apply-jellyfin-android-patches.sh`. Estos forman parte del host Android real.
 
-- `adapters/` — Adaptadores administrados Android (SAF/`IFileSystem`, política Direct Play / transcodificación opt-in, red loopback por defecto, compatibilidad de plugins y contrato opcional Shizuku). En integración gradual; no sustituye los servicios upstream.
-- `patches/` — Parches mínimos y reproducibles contra `upstream/jellyfin/` (para mantener upstream auditable y actualizable).
+## Histórico / no conectado al APK
 
-## Restricciones vigentes
+Los proyectos `KiwaFish.Engine.Host`, `KiwaFish.Engine.Tests`, `KiwaFish.AspNetCore.Abstractions` y `adapters/`, junto con la antigua aplicación Gradle/Kotlin de `android/`, pertenecen a una arquitectura experimental anterior. No se compilan en el APK actual ni se inyectan en el contenedor DI del Jellyfin upstream que arranca en el teléfono.
 
-- Sin CoreCLR `linux-bionic-arm64` como runtime externo Linux.
-- Sin `proot`, `rootfs`, contenedores ni Fishbowl.
-- Conservar APIs, controladores, bibliotecas y sistema de plugins upstream.
-- El host Android principal de esta fase está en `android-dotnet/`; su compilación se realiza en GitHub Actions con .NET 10 y Android workload. El proyecto `android/` sigue siendo el prototipo Kotlin anterior.
+No añadir nuevas funciones allí como si estuvieran activas. Si una idea o algoritmo sigue siendo útil, portarlo a `android-dotnet/` o a un parche upstream pequeño y verificable, con pruebas en el proyecto que realmente genera el APK.
+
+## Regla de arquitectura
+
+KiwaFish tiene un único host Android: `android-dotnet/KiwaFish.AndroidHost.csproj`. Jellyfin upstream sigue siendo el servidor, sus servicios y endpoints. Las adaptaciones Android no deben crear un segundo motor ni reemplazar las rutas y funciones originales de Jellyfin.

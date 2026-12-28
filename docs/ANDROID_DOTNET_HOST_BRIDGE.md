@@ -1,56 +1,41 @@
-# KiwaFish .NET Android host bridge
+# Host Android único de KiwaFish
 
-## Why the APK host changes
+## Decisión
 
-The existing `android/` Gradle application cannot load Jellyfin's managed assemblies by copying DLLs into its APK. It has no .NET runtime. The tested Android Kestrel experiment was a .NET Android application, so the integration now uses that proven runtime model for the actual host.
+El único host activo es `android-dotnet/KiwaFish.AndroidHost.csproj`. Es una aplicación .NET 10 Android con Mono que empaqueta las assemblies reales de Jellyfin Server 12.4, la distribución Web coincidente y las dependencias Android ARM64.
 
-The first integrated APK is built from `android-dotnet/KiwaFish.AndroidHost.csproj`:
-- .NET 10 Android with Mono runtime, ARM64 only, minimum Android API 30.
-- A small native Android Activity and foreground Service.
-- Genuine Jellyfin Server 12.4 publish output linked as managed assemblies into the .NET Android APK.
-- App-local ASP.NET Core managed assemblies from the tested .NET 10.0.16 runtime pack, referenced alongside Jellyfin.
-- The matching Jellyfin Web 12.4 production distribution built from the pinned web submodule.
-- Android ARM64 native libraries selected from NuGet assets, including the Android Skia/HarfBuzz variants.
+La antigua aplicación `android/` (Gradle/Kotlin) y las clases de `engine/KiwaFish.Engine.Host` / `engine/adapters` fueron prototipos previos. No se compilan en el APK integrado, no controlan el servidor que se ejecuta en el teléfono y no deben tratarse como implementaciones funcionales paralelas. Se conservan temporalmente como material histórico de investigación; cualquier función que se recupere debe portarse directamente al host activo o eliminarse tras verificar que ya no aporta valor.
 
-The old `android/` Gradle project and Kotlin classes remain in the repository as the earlier UI/storage prototype. They are not yet the entry point of this .NET-hosted APK. Reusing the Kotlin UI as an AAR can be evaluated after the real server host is proven; the immediate goal is not to block Jellyfin startup on a UI migration.
+## Flujo de ejecución activo
 
-## Real upstream lifecycle
+1. `android-dotnet/MainActivity.cs` ofrece los controles básicos del servidor.
+2. `KiwaFishServerService.cs` mantiene el servicio Android en primer plano y controla el ciclo de vida.
+3. `JellyfinEmbeddedRuntime.cs` prepara los recursos, comprueba FFmpeg/FFprobe y ejecuta `Jellyfin.Server.Program.RunEmbeddedAsync`.
+4. Los parches mínimos de `engine/patches/` adaptan el ciclo de vida y el hosting de Jellyfin upstream.
+5. Jellyfin conserva su pipeline normal de configuración, migraciones, DI, Kestrel, controladores, autenticación, bibliotecas y Web.
 
-A minimal, reproducible patch is applied to the pinned Jellyfin submodule during CI:
-- `RunEmbeddedAsync(args, cancellationToken)` invokes the upstream `Program.Main` path.
-- `StopEmbedded()` requests `IHostApplicationLifetime.StopApplication()`.
-- A cancellation requested before Kestrel starts is remembered and applied immediately after the real host starts.
+No se crea un servidor alternativo ni se reimplementan endpoints Jellyfin.
 
-All original argument parsing, path initialization, logging, migrations, dependency injection, CoreAppHost initialization, controllers, middleware, authentication, WebSockets, health checks and startup tasks remain upstream. The patch does not recreate Jellyfin endpoints.
+## Comprobado en dispositivo
 
-The Android service reports READY only after it can successfully GET the actual Jellyfin `/health` endpoint. It does not report ready merely because the process or foreground service started.
+En el Motorola Moto E32 / Android 11:
+- El host Jellyfin inicia.
+- `127.0.0.1:8096` atiende el asistente Web y endpoints de API.
+- FFmpeg y FFprobe Android ARM64 ejecutan `-version`.
+- El apagado observado en logs terminó de forma ordenada cuando el servicio fue detenido.
 
-## Storage and address
+Pendiente de una matriz de aceptación: alta de usuario, creación y persistencia de bibliotecas, escaneo, proveedores de metadatos, plugins, reproducción, subtítulos, Direct Play, transcodificación, LAN y reinicio tras cierre del proceso.
 
-Persistent server state is under app-private storage:
-- `files/jellyfin/data`
-- `files/jellyfin/config`
-- `files/jellyfin/cache`
-- `files/jellyfin/logs`
-- `files/jellyfin/runtime`
-- `files/jellyfin/web`
+## Red
 
-The first device build creates a Jellyfin network configuration bound to `127.0.0.1`, with remote access disabled. The browser URL on the same phone is `http://127.0.0.1:8096`. LAN exposure is intentionally not enabled in this first integration.
+El runtime actual fuerza deliberadamente loopback en `EnsureLoopbackNetworkConfig`: desactiva acceso remoto y descubrimiento y fija `127.0.0.1`. La opción LAN del prototipo Kotlin no controla este host y no debe presentarse como funcional. La futura configuración LAN debe modificar el runtime real sin duplicar la lógica de red de Jellyfin.
 
-## Build
+## Almacenamiento
 
-Workflow: `.github/workflows/android-integrated-host.yml` (manual dispatch or a deliberate change to `android-dotnet/BUILD_TRIGGER`; no source-code push triggers a build by itself).
+El SAF del prototipo Kotlin no está conectado al servidor upstream que ejecuta el APK. No se debe afirmar que las bibliotecas SAF están soportadas.
 
-It verifies the exact pinned Server/Web submodule SHAs, applies the upstream lifecycle patch and exact-match Android native-asset preparation script in the CI checkout only, builds the matching Web distribution, publishes the real Server assemblies, adds app-local ASP.NET Core assemblies and Android native assets, then creates an ARM64 APK.
+Además, el contrato upstream `MediaBrowser.Model.IO.IFileSystem` cubre metadatos, enumeración y operaciones de filesystem, pero no es por sí solo un proveedor de streams de contenido. La reproducción requiere que todas las rutas de apertura/lectura y los procesos FFmpeg/FFprobe puedan acceder al archivo y realizar lecturas aleatorias. Véase [SAF Android library selection](SAF_ANDROID_LIBRARY_SELECTION.md).
 
-## Explicitly unverified / not included in this first milestone
+## Workflow
 
-- The complete Jellyfin dependency graph has not yet been proven to load under .NET Android Mono.
-- Android 11 device startup of the real Jellyfin server has not yet been tested.
-- The first-run setup wizard has not yet been confirmed in the phone browser.
-- FFmpeg/FFprobe Android binaries are not bundled yet; playback/transcoding is a later milestone. The first goal is server startup and the real web setup wizard.
-- SAF document-tree roots are not yet wired into Jellyfin's real library filesystem pipeline.
-- The first build binds only to loopback; no LAN access is offered.
-- Graceful stop is implemented through the upstream host lifetime patch, but must be verified on-device.
-
-A successful APK compilation is not proof that Jellyfin starts. Device acceptance is: install, tap Start, wait for the real health endpoint, open the local URL, and see the genuine Jellyfin first-run web setup. Capture the complete startup log if any dependency or platform API fails.
+`.github/workflows/android-integrated-host.yml` es el único workflow que produce el APK integrado. Los workflows de PoC/feasibility son históricos y no producen la aplicación distribuible.
