@@ -10,6 +10,7 @@ Los parches activos se aplican solo en el checkout efímero del submódulo pinne
 6. `0007-stop-embedded-setup-server.patch` — parada del `SetupServer` y comprobaciones de cancelación durante startup/migraciones.
 7. `0008-android-ffprobe-library-prefix.patch` — resuelve `libffmpeg.so` a `libffprobe.so` en Android.
 8. `0009-android-saf-hooks.patch` — añade `MediaBrowser.Model.IO.ExternalStorageHooks` y los puntos de enlace SAF para `IFileSystem`, FFmpeg/FFprobe, Direct Play, subtítulos y `ValidatePath` (sin dependencias Android en upstream).
+9. `0010-saf-library-path-validation.patch` — hace que `LibraryManager.AddVirtualFolder` y `AddMediaPathInternal` validen las rutas multimedia mediante `IFileSystem.DirectoryExists`, respetando el proveedor SAF decorado en lugar de llamar directamente a `Directory.Exists`. Las rutas locales mantienen el comportamiento normal.
 
 ### Nota sobre `0001-decouple-aspnetcore-android.patch`
 

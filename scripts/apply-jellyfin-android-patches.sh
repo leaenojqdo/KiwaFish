@@ -61,6 +61,7 @@ patches=(
   0007-stop-embedded-setup-server.patch
   0008-android-ffprobe-library-prefix.patch
   0009-android-saf-hooks.patch
+  0010-saf-library-path-validation.patch
 )
 
 for patch in "${patches[@]}"; do
@@ -93,6 +94,12 @@ grep -Fq 'ExternalStorageHooks.FileSystemDecorator' "${UPSTREAM_DIR}/Emby.Server
 grep -Fq 'ExternalStorageHooks.ResolveNativeInputUrl' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs"
 grep -Fq 'ExternalStorageHooks.OpenReadStream' "${UPSTREAM_DIR}/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs"
 grep -Fq 'serv.AddSingleton<IHostLifetime, Jellyfin.Server.EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
+grep -Fq 'mediaPathInfos.FirstOrDefault(i => !_fileSystem.DirectoryExists(i.Path))' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"
+grep -Fq 'if (!_fileSystem.DirectoryExists(path))' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"
+if grep -Fq 'mediaPathInfos.FirstOrDefault(i => !Directory.Exists(i.Path))' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"; then
+  echo "LibraryManager still validates media paths with Directory.Exists()." >&2
+  exit 1
+fi
 if grep -Fq '.UseConsoleLifetime()' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"; then
   echo "SetupServer still registers ConsoleLifetime, which uses unsupported console signals on Android." >&2
   exit 1

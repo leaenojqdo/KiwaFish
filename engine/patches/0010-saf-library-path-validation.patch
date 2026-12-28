@@ -1,0 +1,18 @@
+diff --git a/Emby.Server.Implementations/Library/LibraryManager.cs b/Emby.Server.Implementations/Library/LibraryManager.cs
+--- a/Emby.Server.Implementations/Library/LibraryManager.cs
++++ b/Emby.Server.Implementations/Library/LibraryManager.cs
+@@ -1,7 +1,7 @@
+             var mediaPathInfos = options.PathInfos;
+             if (mediaPathInfos is not null)
+             {
+-                var invalidpath = mediaPathInfos.FirstOrDefault(i => !Directory.Exists(i.Path));
++                var invalidpath = mediaPathInfos.FirstOrDefault(i => !_fileSystem.DirectoryExists(i.Path));
+                 if (invalidpath is not null)
+                 {
+                     throw new ArgumentException("The specified path does not exist: " + invalidpath.Path + ".");
+@@ -1,4 +1,4 @@
+-            if (!Directory.Exists(path))
++            if (!_fileSystem.DirectoryExists(path))
+             {
+                 throw new FileNotFoundException("The path does not exist.");
+             }
