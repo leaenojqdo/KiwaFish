@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Diagnostics;
 using System.Xml.Linq;
 using Android.Content;
 using Android.Content.Res;
@@ -45,6 +46,10 @@ internal static class JellyfinEmbeddedRuntime
                 var ffprobePath = Path.Combine(nativeLibraryDirectory, "libffprobe.so");
                 if (!File.Exists(ffmpegPath) || !File.Exists(ffprobePath))
                     throw new FileNotFoundException($"Faltan los ejecutables Android de Jellyfin. FFmpeg: {ffmpegPath} ({File.Exists(ffmpegPath)}); FFprobe: {ffprobePath} ({File.Exists(ffprobePath)}). Comprueba el empaquetado de libffmpeg.so y libffprobe.so.");
+
+                KiwaFishDiagnostics.Append(context, $"NativeLibraryDir={nativeLibraryDirectory}; FFmpeg={ffmpegPath}; FFprobe={ffprobePath}");
+                await ValidateExecutableAsync(ffmpegPath, "FFmpeg", context, token).ConfigureAwait(false);
+                await ValidateExecutableAsync(ffprobePath, "FFprobe", context, token).ConfigureAwait(false);
 
                 var args = new[]
                 {
@@ -110,6 +115,50 @@ internal static class JellyfinEmbeddedRuntime
         }
         token.ThrowIfCancellationRequested();
         throw new TimeoutException("Jellyfin no respondió en http://127.0.0.1:8096/health dentro de diez minutos.");
+    }
+
+    private static async Task ValidateExecutableAsync(string path, string label, Context context, CancellationToken token)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = path,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        startInfo.ArgumentList.Add("-version");
+        KiwaFishDiagnostics.Append(context, $"PRECHECK {label}: executing '{path} -version'");
+
+        try
+        {
+            using var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException($"Android no pudo crear el proceso {label}.");
+            var stdoutTask = process.StandardOutput.ReadToEndAsync();
+            var stderrTask = process.StandardError.ReadToEndAsync();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                throw new TimeoutException($"{label} no respondió a -version en 20 segundos.");
+            }
+
+            var stdout = await stdoutTask.ConfigureAwait(false);
+            var stderr = await stderrTask.ConfigureAwait(false);
+            KiwaFishDiagnostics.Append(context, $"PRECHECK {label}: exit={process.ExitCode}{Environment.NewLine}STDOUT:{Environment.NewLine}{stdout}{Environment.NewLine}STDERR:{Environment.NewLine}{stderr}");
+            if (process.ExitCode != 0 || !stdout.Contains(label == "FFmpeg" ? "ffmpeg version" : "ffprobe version", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"{label} no superó la validación de ejecución (-version). Código: {process.ExitCode}. Salida: {stdout}. Error: {stderr}");
+        }
+        catch (Exception ex)
+        {
+            KiwaFishDiagnostics.Append(context, $"PRECHECK {label} FAILED: {ex}");
+            throw;
+        }
     }
 
     public static async Task MonitorAsync(CancellationToken token)

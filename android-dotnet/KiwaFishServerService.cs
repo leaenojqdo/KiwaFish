@@ -47,6 +47,7 @@ public sealed class KiwaFishServerService : Service
         {
             var lifetime = new CancellationTokenSource();
             _lifetime = lifetime;
+            KiwaFishDiagnostics.Append(this, "SERVICE START requested");
             SetState("STARTING", "Cargando runtime y servidor Jellyfin…");
             _ = Task.Run(() => StartEngineAsync(lifetime.Token));
         }
@@ -65,6 +66,7 @@ public sealed class KiwaFishServerService : Service
         catch (System.OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
+            KiwaFishDiagnostics.Append(this, $"SERVER FAULT: {ex}");
             SetState("FAULTED", ex.ToString());
             StopForeground(StopForegroundFlags.Remove);
             StopSelf();
@@ -83,6 +85,7 @@ public sealed class KiwaFishServerService : Service
         catch (Exception ex)
         {
             failed = true;
+            KiwaFishDiagnostics.Append(this, $"SERVER STOP FAULT: {ex}");
             SetState("FAULTED", ex.ToString());
         }
         finally

@@ -1,0 +1,11 @@
+--- a/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
++++ b/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
+@@ -218,7 +218,7 @@
+             if (_ffmpegPath is not null)
+             {
+                 // Determine a probe path from the mpeg path
+-                _ffprobePath = FfprobePathRegex().Replace(_ffmpegPath, "ffprobe$1");
++                _ffprobePath = FfprobePathRegex().Replace(_ffmpegPath, "libffprobe$1");
+ 
+                 // Interrogate to understand what coders are supported
+                 var validator = new EncoderValidator(_logger, _ffmpegPath);
