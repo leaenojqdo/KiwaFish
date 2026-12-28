@@ -96,7 +96,7 @@ index 6721cd6c7e..8a62913d8f 100644
 +                var externalSubtitleStream = MediaBrowser.Model.IO.ExternalStorageHooks.OpenReadStream?.Invoke(subtitlePath);
 +                if (externalSubtitleStream is not null)
 +                {
-+                    return File(externalSubtitleStream, MimeTypes.GetMimeType(subtitlePath), true);
++                    return File(externalSubtitleStream, MimeTypes.GetMimeType(subtitlePath), externalSubtitleStream.CanSeek);
 +                }
 +
                  return PhysicalFile(subtitlePath, MimeTypes.GetMimeType(subtitlePath), true);
@@ -113,7 +113,7 @@ index d123dbc82e..708ed9ddee 100644
 +        var externalStream = MediaBrowser.Model.IO.ExternalStorageHooks.OpenReadStream?.Invoke(path);
 +        if (externalStream is not null)
 +        {
-+            return new FileStreamResult(externalStream, contentType) { EnableRangeProcessing = true };
++            return new FileStreamResult(externalStream, contentType) { EnableRangeProcessing = externalStream.CanSeek };
 +        }
 +
          return new PhysicalFileResult(path, contentType) { EnableRangeProcessing = true };

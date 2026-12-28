@@ -243,15 +243,19 @@ internal static class JellyfinEmbeddedRuntime
     private static async Task StageWebAssetsAsync(Context context, string destination, CancellationToken token)
     {
         var marker = Path.Combine(destination, ".kiwafish-web-staged");
+        var appVersion = context.PackageManager?.GetPackageInfo(
+            context.PackageName!,
+            (Android.Content.PM.PackageInfoFlags)0)?.VersionName ?? "unknown";
+        var markerVersion = $"12.4|{appVersion}";
         if (File.Exists(marker) &&
-            string.Equals(await File.ReadAllTextAsync(marker, token).ConfigureAwait(false), "12.4", StringComparison.Ordinal))
+            string.Equals(await File.ReadAllTextAsync(marker, token).ConfigureAwait(false), markerVersion, StringComparison.Ordinal))
             return;
         if (Directory.Exists(destination))
             foreach (var file in Directory.EnumerateFiles(destination, "*", SearchOption.AllDirectories))
                 File.Delete(file);
         await CopyAssetTreeAsync(context.Assets!, "jellyfin/web", destination, token).ConfigureAwait(false);
         Directory.CreateDirectory(destination);
-        await File.WriteAllTextAsync(marker, "12.4", token).ConfigureAwait(false);
+        await File.WriteAllTextAsync(marker, markerVersion, token).ConfigureAwait(false);
     }
 
     private static async Task CopyAssetTreeAsync(AssetManager assets, string assetPath, string destination, CancellationToken token)
