@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+UPSTREAM_DIR="${ROOT_DIR}/upstream/jellyfin"
+LOCK_FILE="${ROOT_DIR}/upstream/LOCK.json"
+
+ALLOWED_FILES=(
+  android-dotnet/JellyfinEmbeddedRuntime.cs
+  android-dotnet/JellyfinWebViewActivity.cs
+  android-dotnet/MainActivity.cs
+  android-dotnet/SafAwareFileSystem.cs
+  android-dotnet/SafHttpBridge.cs
+  android-dotnet/SafLibraryRegistry.cs
+  android-dotnet/SafSeekableStream.cs
+  engine/patches/0009-android-saf-hooks.patch
+  engine/patches/README.md
+  scripts/apply-jellyfin-android-patches.sh
+  kiwafish
+)
+
+PATCHES=(
+  0002-embedded-host-lifecycle.patch
+  0003-android-server-setup-template.patch
+  0004-embedded-startup-diagnostics.patch
+  0005-embedded-jellyfin-identity.patch
+  0006-android-host-lifetime.patch
+  0007-stop-embedded-setup-server.patch
+  0008-android-ffprobe-library-prefix.patch
+  0009-android-saf-hooks.patch
+)
+
+usage() {
+  cat <<'EOF'
+Uso: ./kiwafish <comando>
+
+Comandos:
+  saf-check     Verifica la secuencia completa de parches (0002-0009) sobre un
+                checkout limpio temporal del SHA fijado de Jellyfin, valida
+                archivos SAF y ejecuta git diff --check sin tocar upstream/jellyfin.
+  saf-publish   Ejecuta saf-check, muestra los archivos fuente permitidos (sin
+                binarios, assets ni submódulos) y pide confirmación antes de
+                hacer commit y push a main.
+EOF
+}
+
+cmd_saf_check() {
+  echo "=== KiwaFish SAF Check ==="
+  test -f "${LOCK_FILE}"
+  test -e "${UPSTREAM_DIR}/.git"
+
+  local expected_sha
+  expected_sha="$(python3 - "${LOCK_FILE}" <<'PY'
+import json, sys
+print(json.load(open(sys.argv[1], encoding="utf-8"))["repositories"]["jellyfin"]["commitSha"])
+PY
+)"
+  echo "Pinned Jellyfin SHA: ${expected_sha}"
+
+  local tmp_worktree
+  tmp_worktree="$(mktemp -d "${TMPDIR:-/tmp}/kiwafish-saf-check.XXXXXX")"
+  cleanup() {
+    rm -rf "${tmp_worktree}"
+  }
+  trap cleanup RETURN
+
+  git -C "${UPSTREAM_DIR}" archive "${expected_sha}" | tar -x -C "${tmp_worktree}"
+  git -C "${tmp_worktree}" init -q
+
+  echo "Aplicando secuencia de parches en checkout limpio temporal..."
+  for patch in "${PATCHES[@]}"; do
+    local pfile="${ROOT_DIR}/engine/patches/${patch}"
+    test -s "${pfile}"
+    git -C "${tmp_worktree}" apply --check "${pfile}"
+    git -C "${tmp_worktree}" apply "${pfile}"
+    echo "  OK: ${patch}"
+  done
+
+  echo "Verificando símbolos críticos post-parche..."
+  grep -Fq 'typeof(Program).Assembly.GetName().Version!.ToString(3)' "${tmp_worktree}/Jellyfin.Server/Program.cs"
+  grep -Fq 'public string ApplicationProductName { get; } = "Jellyfin";' "${tmp_worktree}/Emby.Server.Implementations/ApplicationHost.cs"
+  grep -Fq 'FfprobePathRegex().Replace(_ffmpegPath, "libffprobe$1")' "${tmp_worktree}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
+  grep -Fq 'public static class ExternalStorageHooks' "${tmp_worktree}/MediaBrowser.Model/IO/ExternalStorageHooks.cs"
+  grep -Fq 'ExternalStorageHooks.FileSystemDecorator' "${tmp_worktree}/Emby.Server.Implementations/ApplicationHost.cs"
+  grep -Fq 'ExternalStorageHooks.ResolveNativeInputUrl' "${tmp_worktree}/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs"
+  grep -Fq 'ExternalStorageHooks.OpenReadStream' "${tmp_worktree}/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs"
+  grep -Fq 'ExternalStorageHooks.OpenReadStream' "${tmp_worktree}/Jellyfin.Api/Controllers/SubtitleController.cs"
+  grep -Fq 'ExternalStorageHooks.IsVirtualPath' "${tmp_worktree}/Jellyfin.Api/Controllers/EnvironmentController.cs"
+  grep -Fq 'ExternalStorageHooks.OpenReadStream' "${tmp_worktree}/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs"
+  echo "  OK: símbolos verificados"
+
+  echo "Verificando archivos fuente SAF..."
+  for f in "${ALLOWED_FILES[@]}"; do
+    test -f "${ROOT_DIR}/${f}" || { echo "ERROR: falta archivo requerido: ${f}" >&2; exit 1; }
+  done
+  echo "  OK: ${#ALLOWED_FILES[@]} archivos presentes"
+
+  echo "Verificando git diff --check en el repo principal..."
+  git -C "${ROOT_DIR}" diff --check -- "${ALLOWED_FILES[@]}"
+  echo "  OK: sin errores de formato/whitespace"
+
+  echo "=== SAF Check OK: todos los parches aplican limpiamente desde ${expected_sha} ==="
+}
+
+cmd_saf_publish() {
+  local branch
+  branch="$(git -C "${ROOT_DIR}" branch --show-current)"
+  if [[ "${branch}" != "main" ]]; then
+    echo "ERROR: debes estar en la rama 'main' (actual: '${branch}')." >&2
+    exit 1
+  fi
+
+  cmd_saf_check
+
+  echo ""
+  echo "Archivos permitidos que se incluirán en el commit (nunca binarios, assets ni submódulos):"
+  for f in "${ALLOWED_FILES[@]}"; do
+    echo "  - ${f}"
+  done
+  echo ""
+  read -r -p "¿Hacer stage, commit y push a origin/main? [s/N] " reply
+  if [[ ! "${reply}" =~ ^[sSyY]$ ]]; then
+    echo "Cancelado por el usuario. No se realizó commit ni push."
+    exit 0
+  fi
+
+  git -C "${ROOT_DIR}" add -- "${ALLOWED_FILES[@]}"
+  git -C "${ROOT_DIR}" commit -m "feat(android): integrate KiwaSync SAF filesystem and Range bridge"
+  git -C "${ROOT_DIR}" push origin main
+  echo "Publicado en origin/main."
+}
+
+case "${1:-}" in
+  saf-check) cmd_saf_check ;;
+  saf-publish) cmd_saf_publish ;;
+  *) usage; exit 1 ;;
+esac

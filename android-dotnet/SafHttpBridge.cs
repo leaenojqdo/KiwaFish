@@ -1,0 +1,341 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using Android.Content;
+
+namespace KiwaFish.AndroidHost;
+
+/// <summary>
+/// Loopback-only HTTP/1.1 Range server exposing Android SAF documents to native
+/// FFmpeg/FFprobe processes. Bound exclusively to 127.0.0.1 with a random per-process token.
+/// </summary>
+internal sealed class SafHttpBridge : IDisposable
+{
+    private const int StreamBufferSize = 64 * 1024;
+
+    private readonly Context _context;
+    private readonly SafAwareFileSystemProvider _provider;
+    private readonly string _token;
+    private readonly TcpListener _listener;
+    private readonly CancellationTokenSource _cts = new();
+    private readonly Task _acceptLoop;
+    private bool _disposed;
+
+    public int Port { get; }
+
+    public SafHttpBridge(Context context, SafAwareFileSystemProvider provider)
+    {
+        _context = context;
+        _provider = provider;
+        _token = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+        _listener = new TcpListener(IPAddress.Loopback, 0);
+        _listener.Start();
+        Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+        _acceptLoop = Task.Run(() => AcceptLoopAsync(_cts.Token));
+        KiwaFishDiagnostics.Append(context, $"SAF HTTP Range bridge listening on http://127.0.0.1:{Port}/saf/<token>/");
+    }
+
+    public string BuildPlaybackUrl(string rootId, IReadOnlyList<string> relativeSegments)
+    {
+        var encoded = string.Join('/', relativeSegments.Select(Uri.EscapeDataString));
+        return $"http://127.0.0.1:{Port}/saf/{_token}/{Uri.EscapeDataString(rootId)}/{encoded}";
+    }
+
+    private async Task AcceptLoopAsync(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            TcpClient client;
+            try
+            {
+                client = await _listener.AcceptTcpClientAsync(token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (ObjectDisposedException)
+            {
+                break;
+            }
+            catch
+            {
+                continue;
+            }
+
+            _ = Task.Run(() => HandleClientAsync(client, token), token);
+        }
+    }
+
+    private async Task HandleClientAsync(TcpClient client, CancellationToken serverToken)
+    {
+        using (client)
+        {
+            client.NoDelay = true;
+            using var stream = client.GetStream();
+            try
+            {
+                var (method, rawPath, headers) = await ReadRequestAsync(stream, serverToken).ConfigureAwait(false);
+                if (method is null || rawPath is null)
+                    return;
+
+                var isHead = string.Equals(method, "HEAD", StringComparison.OrdinalIgnoreCase);
+                if (!isHead && !string.Equals(method, "GET", StringComparison.OrdinalIgnoreCase))
+                {
+                    await WriteStatusAsync(stream, 405, "Method Not Allowed", "Solo se admiten GET y HEAD.", serverToken).ConfigureAwait(false);
+                    return;
+                }
+
+                var pathOnly = rawPath.Split('?', 2)[0];
+                var prefix = $"/saf/{_token}/";
+                if (!pathOnly.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    await WriteStatusAsync(stream, 403, "Forbidden", "Token SAF inválido.", serverToken).ConfigureAwait(false);
+                    return;
+                }
+
+                var remainder = pathOnly.Substring(prefix.Length);
+                var parts = remainder.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 2)
+                {
+                    await WriteStatusAsync(stream, 404, "Not Found", "Ruta SAF incompleta.", serverToken).ConfigureAwait(false);
+                    return;
+                }
+
+                var rootId = Uri.UnescapeDataString(parts[0]);
+                var relSegments = parts[1..].Select(Uri.UnescapeDataString).ToArray();
+                var virtualPath = $"{SafLibraryRegistry.VirtualRootPrefix}/{rootId}/{string.Join('/', relSegments)}";
+
+                SafDocumentInfo doc;
+                try
+                {
+                    doc = _provider.ResolveDocument(virtualPath);
+                }
+                catch (SafAvailabilityException ex)
+                {
+                    await WriteStatusAsync(
+                        stream,
+                        503,
+                        "Service Unavailable",
+                        ex.Message,
+                        serverToken,
+                        $"X-KiwaFish-Saf-State: {ex.Availability}\r\n").ConfigureAwait(false);
+                    return;
+                }
+                catch (FileNotFoundException)
+                {
+                    await WriteStatusAsync(stream, 404, "Not Found", "Archivo SAF no encontrado.", serverToken).ConfigureAwait(false);
+                    return;
+                }
+
+                if (doc.IsDirectory)
+                {
+                    await WriteStatusAsync(stream, 400, "Bad Request", "La ruta SAF es un directorio.", serverToken).ConfigureAwait(false);
+                    return;
+                }
+
+                using var safStream = _provider.OpenReadStream(doc);
+                var totalLength = doc.Length >= 0 ? doc.Length : (safStream.CanSeek ? safStream.Length : -1);
+                var contentType = string.IsNullOrWhiteSpace(doc.MimeType) ? "application/octet-stream" : doc.MimeType;
+
+                long start = 0;
+                long end = totalLength >= 0 ? totalLength - 1 : -1;
+                var isPartial = false;
+
+                if (headers.TryGetValue("Range", out var rangeHeader) &&
+                    totalLength >= 0 &&
+                    TryParseRangeHeader(rangeHeader, totalLength, out var parsedStart, out var parsedEnd))
+                {
+                    if (parsedStart >= totalLength || parsedStart > parsedEnd)
+                    {
+                        await WriteStatusAsync(
+                            stream,
+                            416,
+                            "Range Not Satisfiable",
+                            string.Empty,
+                            serverToken,
+                            $"Content-Range: bytes */{totalLength}\r\n").ConfigureAwait(false);
+                        return;
+                    }
+                    start = parsedStart;
+                    end = parsedEnd;
+                    isPartial = true;
+                }
+
+                var sb = new StringBuilder();
+                if (isPartial)
+                {
+                    var contentLength = end - start + 1;
+                    sb.Append("HTTP/1.1 206 Partial Content\r\n");
+                    sb.Append($"Content-Range: bytes {start}-{end}/{totalLength}\r\n");
+                    sb.Append($"Content-Length: {contentLength}\r\n");
+                }
+                else
+                {
+                    sb.Append("HTTP/1.1 200 OK\r\n");
+                    if (totalLength >= 0)
+                        sb.Append($"Content-Length: {totalLength}\r\n");
+                }
+
+                sb.Append($"Content-Type: {contentType}\r\n");
+                if (totalLength >= 0)
+                    sb.Append("Accept-Ranges: bytes\r\n");
+                sb.Append("Connection: close\r\n\r\n");
+
+                var headerBytes = Encoding.ASCII.GetBytes(sb.ToString());
+                await stream.WriteAsync(headerBytes, serverToken).ConfigureAwait(false);
+
+                if (isHead)
+                    return;
+
+                if (start > 0)
+                    safStream.Seek(start, SeekOrigin.Begin);
+
+                var remaining = isPartial ? (end - start + 1) : (totalLength >= 0 ? totalLength : long.MaxValue);
+                var buffer = new byte[StreamBufferSize];
+                while (remaining > 0 && !serverToken.IsCancellationRequested)
+                {
+                    var toRead = (int)Math.Min(buffer.Length, remaining);
+                    var read = await safStream.ReadAsync(buffer.AsMemory(0, toRead), serverToken).ConfigureAwait(false);
+                    if (read <= 0)
+                        break;
+                    await stream.WriteAsync(buffer.AsMemory(0, read), serverToken).ConfigureAwait(false);
+                    if (remaining != long.MaxValue)
+                        remaining -= read;
+                }
+            }
+            catch (SafAvailabilityException ex)
+            {
+                try
+                {
+                    await WriteStatusAsync(stream, 503, "Service Unavailable", ex.Message, serverToken).ConfigureAwait(false);
+                }
+                catch { }
+            }
+            catch
+            {
+                // Client disconnected or aborted (normal during FFmpeg probing/seeking).
+            }
+        }
+    }
+
+    private static async Task<(string? Method, string? Path, Dictionary<string, string> Headers)> ReadRequestAsync(
+        NetworkStream stream,
+        CancellationToken token)
+    {
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var buf = new byte[16 * 1024];
+        var total = 0;
+        var headerEnd = -1;
+        while (total < buf.Length)
+        {
+            var read = await stream.ReadAsync(buf.AsMemory(total, buf.Length - total), token).ConfigureAwait(false);
+            if (read <= 0)
+                break;
+            total += read;
+            headerEnd = IndexOfHeaderEnd(buf.AsSpan(0, total));
+            if (headerEnd >= 0)
+                break;
+        }
+
+        if (headerEnd < 0)
+            return (null, null, headers);
+
+        var text = Encoding.ASCII.GetString(buf, 0, headerEnd);
+        var lines = text.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        if (lines.Length == 0)
+            return (null, null, headers);
+
+        var requestParts = lines[0].Split(' ', 3);
+        if (requestParts.Length < 2)
+            return (null, null, headers);
+
+        for (var i = 1; i < lines.Length; i++)
+        {
+            var colon = lines[i].IndexOf(':');
+            if (colon <= 0) continue;
+            var name = lines[i].Substring(0, colon).Trim();
+            var value = lines[i].Substring(colon + 1).Trim();
+            headers[name] = value;
+        }
+
+        return (requestParts[0], requestParts[1], headers);
+    }
+
+    private static int IndexOfHeaderEnd(ReadOnlySpan<byte> span)
+    {
+        for (var i = 0; i <= span.Length - 4; i++)
+        {
+            if (span[i] == '\r' && span[i + 1] == '\n' && span[i + 2] == '\r' && span[i + 3] == '\n')
+                return i;
+        }
+        return -1;
+    }
+
+    private static bool TryParseRangeHeader(string header, long totalLength, out long start, out long end)
+    {
+        start = 0;
+        end = totalLength - 1;
+        if (!header.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var spec = header.Substring(6).Split(',', 2)[0].Trim();
+        var dash = spec.IndexOf('-');
+        if (dash < 0)
+            return false;
+
+        var startStr = spec.Substring(0, dash).Trim();
+        var endStr = spec.Substring(dash + 1).Trim();
+
+        if (string.IsNullOrEmpty(startStr))
+        {
+            if (!long.TryParse(endStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out var suffix) || suffix <= 0)
+                return false;
+            start = Math.Max(0, totalLength - suffix);
+            end = totalLength - 1;
+            return true;
+        }
+
+        if (!long.TryParse(startStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out start) || start < 0)
+            return false;
+
+        if (string.IsNullOrEmpty(endStr))
+        {
+            end = totalLength - 1;
+            return true;
+        }
+
+        if (!long.TryParse(endStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out end) || end < 0)
+            return false;
+
+        if (end >= totalLength)
+            end = totalLength - 1;
+        return true;
+    }
+
+    private static async Task WriteStatusAsync(
+        NetworkStream stream,
+        int code,
+        string reason,
+        string body,
+        CancellationToken token,
+        string extraHeaders = "")
+    {
+        var bodyBytes = Encoding.UTF8.GetBytes(body);
+        var header = $"HTTP/1.1 {code} {reason}\r\n{extraHeaders}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {bodyBytes.Length}\r\nConnection: close\r\n\r\n";
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(header), token).ConfigureAwait(false);
+        if (bodyBytes.Length > 0)
+            await stream.WriteAsync(bodyBytes, token).ConfigureAwait(false);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        try { _cts.Cancel(); } catch { }
+        try { _listener.Stop(); } catch { }
+        _cts.Dispose();
+    }
+}

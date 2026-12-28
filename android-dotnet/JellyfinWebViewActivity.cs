@@ -1,0 +1,176 @@
+using Android.App;
+using Android.Content;
+using Android.OS;
+using Android.Webkit;
+using Android.Widget;
+using Java.Interop;
+
+namespace KiwaFish.AndroidHost;
+
+/// <summary>
+/// Hosts upstream Jellyfin Web locally inside a restricted WebView (127.0.0.1:8096 only)
+/// and adds a secondary Android SAF picker button without modifying Jellyfin Web upstream
+/// or affecting laptop/remote browser sessions.
+/// </summary>
+[Activity(Name = "kiwafish.androidhost.JellyfinWebViewActivity", Exported = false, Label = "KiwaFish Web")]
+public sealed class JellyfinWebViewActivity : Activity
+{
+    public const string AllowedOrigin = "http://127.0.0.1:8096";
+    private const int RequestOpenSafTree = 4101;
+
+    private WebView _webView = null!;
+    private TextView _banner = null!;
+
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        SafLibraryRegistry.Initialize(this);
+
+        var root = new LinearLayout(this) { Orientation = Orientation.Vertical };
+
+        var bar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        var pad = (int)(8 * Resources!.DisplayMetrics!.Density);
+        bar.SetPadding(pad, pad, pad, pad);
+
+        _banner = new TextView(this)
+        {
+            Text = "Jellyfin local (127.0.0.1:8096)",
+            TextSize = 13,
+            LayoutParameters = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WrapContent, 1f)
+        };
+        bar.AddView(_banner);
+
+        var pickSaf = new Button(this) { Text = "+ SAF (KiwaSync)" };
+        pickSaf.Click += (_, _) => OpenSafPicker();
+        bar.AddView(pickSaf);
+
+        root.AddView(bar);
+
+        _webView = new WebView(this)
+        {
+            LayoutParameters = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MatchParent,
+                0,
+                1f)
+        };
+
+        var settings = _webView.Settings;
+        settings.JavaScriptEnabled = true;
+        settings.DomStorageEnabled = true;
+        settings.DatabaseEnabled = true;
+        settings.MediaPlaybackRequiresUserGesture = false;
+        settings.AllowFileAccess = false;
+        settings.AllowContentAccess = false;
+
+        _webView.AddJavascriptInterface(new SafBridgeInterface(this), "KiwaFishSaf");
+        _webView.SetWebViewClient(new LocalOnlyWebViewClient(AllowedOrigin));
+        _webView.LoadUrl(AllowedOrigin + "/");
+
+        root.AddView(_webView);
+        SetContentView(root);
+    }
+
+    internal void OpenSafPicker()
+    {
+        RunOnUiThread(() =>
+        {
+            var intent = new Intent(Intent.ActionOpenDocumentTree);
+            intent.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantPersistableUriPermission);
+            StartActivityForResult(intent, RequestOpenSafTree);
+        });
+    }
+
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        if (requestCode != RequestOpenSafTree || resultCode != Result.Ok || data?.Data is not { } treeUri)
+            return;
+
+        try
+        {
+            ContentResolver?.TakePersistableUriPermission(treeUri, ActivityFlags.GrantReadUriPermission);
+            var entry = SafLibraryRegistry.Register(this, treeUri);
+            _banner.Text = $"SAF añadido: {entry.VirtualPath}";
+            Toast.MakeText(this, $"Carpeta SAF añadida:\n{entry.VirtualPath}", ToastLength.Long)?.Show();
+
+            var clipboard = (ClipboardManager?)GetSystemService(ClipboardService);
+            clipboard?.PrimaryClip = ClipData.NewPlainText("KiwaFish SAF Path", entry.VirtualPath);
+
+            var escapedPath = System.Text.Json.JsonSerializer.Serialize(entry.VirtualPath);
+            var escapedName = System.Text.Json.JsonSerializer.Serialize(entry.DisplayName);
+            _webView.EvaluateJavascript(
+                $"window.dispatchEvent(new CustomEvent('kiwafish-saf-selected', {{ detail: {{ path: {escapedPath}, name: {escapedName} }} }}));",
+                null);
+        }
+        catch (Exception ex)
+        {
+            KiwaFishDiagnostics.Append(this, $"SAF PICK FAILED: {ex}");
+            Toast.MakeText(this, $"No se pudo registrar la carpeta SAF: {ex.Message}", ToastLength.Long)?.Show();
+        }
+    }
+
+    public override void OnBackPressed()
+    {
+        if (_webView.CanGoBack())
+            _webView.GoBack();
+        else
+            base.OnBackPressed();
+    }
+
+    protected override void OnDestroy()
+    {
+        _webView.RemoveJavascriptInterface("KiwaFishSaf");
+        _webView.Destroy();
+        base.OnDestroy();
+    }
+
+    private sealed class SafBridgeInterface : Java.Lang.Object
+    {
+        private readonly JellyfinWebViewActivity _activity;
+
+        public SafBridgeInterface(JellyfinWebViewActivity activity) => _activity = activity;
+
+        [JavascriptInterface]
+        [Export("openDocumentTree")]
+        public void OpenDocumentTree()
+        {
+            var currentUrl = _activity._webView.Url ?? string.Empty;
+            if (!currentUrl.StartsWith(AllowedOrigin, StringComparison.OrdinalIgnoreCase))
+                return;
+            _activity.OpenSafPicker();
+        }
+
+        [JavascriptInterface]
+        [Export("listRootsJson")]
+        public string ListRootsJson()
+        {
+            var currentUrl = _activity._webView.Url ?? string.Empty;
+            if (!currentUrl.StartsWith(AllowedOrigin, StringComparison.OrdinalIgnoreCase))
+                return "[]";
+            var roots = SafLibraryRegistry.GetAll().Select(r => new
+            {
+                id = r.Id,
+                name = r.DisplayName,
+                path = r.VirtualPath,
+                authority = r.Authority,
+                status = SafLibraryRegistry.CheckAvailability(_activity, r).ToString()
+            });
+            return System.Text.Json.JsonSerializer.Serialize(roots);
+        }
+    }
+
+    private sealed class LocalOnlyWebViewClient : WebViewClient
+    {
+        private readonly string _allowedOrigin;
+
+        public LocalOnlyWebViewClient(string allowedOrigin) => _allowedOrigin = allowedOrigin;
+
+        public override bool ShouldOverrideUrlLoading(WebView? view, IWebResourceRequest? request)
+        {
+            var url = request?.Url?.ToString() ?? string.Empty;
+            if (url.StartsWith(_allowedOrigin, StringComparison.OrdinalIgnoreCase))
+                return false;
+            return true;
+        }
+    }
+}

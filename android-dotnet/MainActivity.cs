@@ -9,13 +9,16 @@ namespace KiwaFish.AndroidHost;
 [Activity(Name = "kiwafish.androidhost.MainActivity", MainLauncher = true, Exported = true, Label = "KiwaFish")]
 public sealed class MainActivity : Activity
 {
+    private const int RequestOpenSafTree = 4100;
     private TextView _status = null!;
     private TextView _url = null!;
+    private TextView _safSummary = null!;
     private Handler _handler = null!;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        SafLibraryRegistry.Initialize(this);
         if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu &&
             CheckSelfPermission("android.permission.POST_NOTIFICATIONS") != Android.Content.PM.Permission.Granted)
         {
@@ -56,12 +59,31 @@ public sealed class MainActivity : Activity
 
         _url = new TextView(this) { Text = "URL local: http://127.0.0.1:8096", TextSize = 16 };
         layout.AddView(_url);
-        var open = new Button(this) { Text = "Abrir Jellyfin Web" };
+        var openInApp = new Button(this) { Text = "Abrir Jellyfin (en la app)" };
+        openInApp.Click += (_, _) =>
+        {
+            StartActivity(new Intent(this, typeof(JellyfinWebViewActivity)));
+        };
+        layout.AddView(openInApp);
+
+        var open = new Button(this) { Text = "Abrir Jellyfin Web (navegador)" };
         open.Click += (_, _) =>
         {
             StartActivity(new Intent(Intent.ActionView, Android.Net.Uri.Parse("http://127.0.0.1:8096")));
         };
         layout.AddView(open);
+
+        var addSaf = new Button(this) { Text = "Añadir carpeta SAF (KiwaSync)" };
+        addSaf.Click += (_, _) =>
+        {
+            var intent = new Intent(Intent.ActionOpenDocumentTree);
+            intent.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantPersistableUriPermission);
+            StartActivityForResult(intent, RequestOpenSafTree);
+        };
+        layout.AddView(addSaf);
+
+        _safSummary = new TextView(this) { Text = "Carpetas SAF: ninguna registrada", TextSize = 13 };
+        layout.AddView(_safSummary);
 
         var shareDiagnostics = new Button(this) { Text = "Compartir diagnóstico" };
         shareDiagnostics.Click += (_, _) =>
@@ -86,6 +108,50 @@ public sealed class MainActivity : Activity
     {
         base.OnResume();
         RefreshStatus();
+        RefreshSafSummary();
+    }
+
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        if (requestCode != RequestOpenSafTree || resultCode != Result.Ok || data?.Data is not { } treeUri)
+            return;
+
+        try
+        {
+            ContentResolver?.TakePersistableUriPermission(treeUri, ActivityFlags.GrantReadUriPermission);
+            var entry = SafLibraryRegistry.Register(this, treeUri);
+            var clipboard = (ClipboardManager?)GetSystemService(ClipboardService);
+            clipboard?.PrimaryClip = ClipData.NewPlainText("KiwaFish SAF Path", entry.VirtualPath);
+            Toast.MakeText(this, $"Carpeta SAF registrada:\n{entry.VirtualPath}", ToastLength.Long)?.Show();
+            RefreshSafSummary();
+        }
+        catch (Exception ex)
+        {
+            KiwaFishDiagnostics.Append(this, $"SAF REGISTER FAILED: {ex}");
+            Toast.MakeText(this, $"Error SAF: {ex.Message}", ToastLength.Long)?.Show();
+        }
+    }
+
+    private void RefreshSafSummary()
+    {
+        var roots = SafLibraryRegistry.GetAll();
+        if (roots.Count == 0)
+        {
+            _safSummary.Text = "Carpetas SAF: ninguna registrada";
+            return;
+        }
+        var lines = roots.Select(r =>
+        {
+            var state = SafLibraryRegistry.CheckAvailability(this, r) switch
+            {
+                SafRootAvailability.Available => "Disponible",
+                SafRootAvailability.PermissionRevoked => "Permiso revocado",
+                _ => "Desconectado"
+            };
+            return $"• {r.DisplayName} [{state}]\n  {r.VirtualPath}";
+        });
+        _safSummary.Text = "Carpetas SAF registradas:\n" + string.Join("\n", lines);
     }
 
     protected override void OnDestroy()

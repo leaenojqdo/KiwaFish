@@ -1,0 +1,144 @@
+using Android.OS;
+using Android.Systems;
+
+namespace KiwaFish.AndroidHost;
+
+/// <summary>
+/// Read-only seekable stream backed by an Android ParcelFileDescriptor.
+/// Supports KiwaSync's ProxyFileDescriptor and large files with 64-bit offsets
+/// without downloading the file locally.
+/// </summary>
+internal sealed class SafSeekableStream : Stream
+{
+    private readonly ParcelFileDescriptor _pfd;
+    private readonly Java.IO.FileDescriptor _fd;
+    private readonly long _length;
+    private long _position;
+    private bool _disposed;
+
+    public SafSeekableStream(ParcelFileDescriptor pfd, long knownLength)
+    {
+        _pfd = pfd ?? throw new ArgumentNullException(nameof(pfd));
+        _fd = pfd.FileDescriptor ?? throw new IOException("El descriptor SAF no contiene un FileDescriptor válido.");
+        _length = knownLength >= 0 ? knownLength : TryDetermineLength(pfd);
+    }
+
+    public override bool CanRead => !_disposed;
+    public override bool CanSeek => !_disposed && _length >= 0;
+    public override bool CanWrite => false;
+    public override long Length => _length >= 0 ? _length : throw new NotSupportedException("El proveedor SAF no informó el tamaño del archivo.");
+
+    public override long Position
+    {
+        get => _position;
+        set
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (value < 0)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            _position = value;
+        }
+    }
+
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(buffer);
+        if (offset < 0 || count < 0 || offset + count > buffer.Length)
+            throw new ArgumentOutOfRangeException(nameof(count));
+        if (count == 0)
+            return 0;
+
+        if (_length >= 0 && _position >= _length)
+            return 0;
+
+        var toRead = _length >= 0 ? (int)Math.Min(count, _length - _position) : count;
+        try
+        {
+            var read = Os.Pread(_fd, buffer, offset, toRead, _position);
+            if (read <= 0)
+                return 0;
+            _position += read;
+            return read;
+        }
+        catch (ErrnoException ex) when (ex.Errno == OsConstants.Espipe || ex.Errno == OsConstants.Einval)
+        {
+            // Fallback for descriptors that require lseek + read.
+            try
+            {
+                Os.Lseek(_fd, _position, OsConstants.SeekSet);
+                var read = Os.Read(_fd, buffer, offset, toRead);
+                if (read <= 0)
+                    return 0;
+                _position += read;
+                return read;
+            }
+            catch (Exception fallbackEx)
+            {
+                throw new IOException($"Error leyendo descriptor SAF en offset {_position}: {fallbackEx.Message}", fallbackEx);
+            }
+        }
+        catch (ErrnoException ex)
+        {
+            throw new IOException($"Error SAF pread en offset {_position} (errno={ex.Errno}): {ex.Message}", ex);
+        }
+    }
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled<int>(cancellationToken);
+        return Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Read(buffer, offset, count);
+        }, cancellationToken);
+    }
+
+    public override long Seek(long offset, SeekOrigin origin)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var next = origin switch
+        {
+            SeekOrigin.Begin => offset,
+            SeekOrigin.Current => _position + offset,
+            SeekOrigin.End => (_length >= 0 ? _length : throw new NotSupportedException("Tamaño SAF desconocido.")) + offset,
+            _ => throw new ArgumentOutOfRangeException(nameof(origin))
+        };
+        if (next < 0)
+            throw new IOException("No se puede hacer seek antes del inicio del archivo.");
+        _position = next;
+        return _position;
+    }
+
+    public override void Flush() { }
+    public override void SetLength(long value) => throw new NotSupportedException("Los archivos SAF son de solo lectura.");
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException("Los archivos SAF son de solo lectura.");
+
+    protected override void Dispose(bool disposing)
+    {
+        if (!_disposed)
+        {
+            _disposed = true;
+            if (disposing)
+            {
+                try { _pfd.Close(); } catch { }
+                try { _pfd.Dispose(); } catch { }
+            }
+        }
+        base.Dispose(disposing);
+    }
+
+    private static long TryDetermineLength(ParcelFileDescriptor pfd)
+    {
+        try
+        {
+            var size = pfd.StatSize;
+            return size >= 0 ? size : -1;
+        }
+        catch
+        {
+            return -1;
+        }
+    }
+}

@@ -1,0 +1,171 @@
+diff --git a/MediaBrowser.Model/IO/ExternalStorageHooks.cs b/MediaBrowser.Model/IO/ExternalStorageHooks.cs
+new file mode 100644
+index 0000000000..0bccfc0b41
+--- /dev/null
++++ b/MediaBrowser.Model/IO/ExternalStorageHooks.cs
+@@ -0,0 +1,34 @@
++using System;
++using System.IO;
++
++namespace MediaBrowser.Model.IO
++{
++    /// <summary>
++    /// Optional host-provided hooks enabling Android SAF virtual storage without
++    /// introducing Android dependencies into upstream Jellyfin libraries.
++    /// All hooks default to null on non-Android platforms.
++    /// </summary>
++    public static class ExternalStorageHooks
++    {
++        /// <summary>
++        /// Gets or sets a delegate that identifies virtual external storage paths.
++        /// </summary>
++        public static Func<string?, bool>? IsVirtualPath { get; set; }
++
++        /// <summary>
++        /// Gets or sets a delegate that decorates the default <see cref="IFileSystem"/>.
++        /// </summary>
++        public static Func<IFileSystem, IFileSystem>? FileSystemDecorator { get; set; }
++
++        /// <summary>
++        /// Gets or sets a delegate that resolves a virtual path to a loopback HTTP URL
++        /// readable by native FFmpeg and FFprobe processes with Range support.
++        /// </summary>
++        public static Func<string, string?>? ResolveNativeInputUrl { get; set; }
++
++        /// <summary>
++        /// Gets or sets a delegate that opens a seekable read-only stream for a virtual path.
++        /// </summary>
++        public static Func<string, Stream?>? OpenReadStream { get; set; }
++    }
++}
+diff --git a/Emby.Server.Implementations/ApplicationHost.cs b/Emby.Server.Implementations/ApplicationHost.cs
+index 1a54565863..352e28e61a 100644
+--- a/Emby.Server.Implementations/ApplicationHost.cs
++++ b/Emby.Server.Implementations/ApplicationHost.cs
+@@ -509,7 +509,11 @@ namespace Emby.Server.Implementations
+             serviceCollection.AddSingleton<IApplicationPaths>(ApplicationPaths);
+             serviceCollection.AddSingleton<IBackupService, BackupService>();
+ 
+-            serviceCollection.AddSingleton<IFileSystem, ManagedFileSystem>();
++            serviceCollection.AddSingleton<IFileSystem>(sp =>
++            {
++                var managed = ActivatorUtilities.CreateInstance<ManagedFileSystem>(sp);
++                return MediaBrowser.Model.IO.ExternalStorageHooks.FileSystemDecorator?.Invoke(managed) ?? managed;
++            });
+             serviceCollection.AddSingleton<IShortcutHandler, MbLinkShortcutHandler>();
+ 
+             serviceCollection.AddScoped<ISystemManager, SystemManager>();
+diff --git a/Jellyfin.Api/Controllers/EnvironmentController.cs b/Jellyfin.Api/Controllers/EnvironmentController.cs
+index 794ca96932..4192a3fe2d 100644
+--- a/Jellyfin.Api/Controllers/EnvironmentController.cs
++++ b/Jellyfin.Api/Controllers/EnvironmentController.cs
+@@ -78,6 +78,25 @@ public class EnvironmentController : BaseJellyfinApiController
+     [ProducesResponseType(StatusCodes.Status404NotFound)]
+     public ActionResult ValidatePath([FromBody, Required] ValidatePathDto validatePathDto)
+     {
++        if (validatePathDto.Path is not null &&
++            MediaBrowser.Model.IO.ExternalStorageHooks.IsVirtualPath?.Invoke(validatePathDto.Path) == true)
++        {
++            if (validatePathDto.ValidateWritable)
++            {
++                return StatusCode(StatusCodes.Status403Forbidden, "SAF storage is read-only.");
++            }
++
++            var virtualPath = validatePathDto.Path;
++            var exists = validatePathDto.IsFile switch
++            {
++                true => _fileSystem.FileExists(virtualPath),
++                false => _fileSystem.DirectoryExists(virtualPath),
++                null => _fileSystem.FileExists(virtualPath) || _fileSystem.DirectoryExists(virtualPath)
++            };
++
++            return exists ? NoContent() : NotFound();
++        }
++
+         if (validatePathDto.IsFile.HasValue)
+         {
+             if (validatePathDto.IsFile.Value)
+diff --git a/Jellyfin.Api/Controllers/SubtitleController.cs b/Jellyfin.Api/Controllers/SubtitleController.cs
+index 6721cd6c7e..8a62913d8f 100644
+--- a/Jellyfin.Api/Controllers/SubtitleController.cs
++++ b/Jellyfin.Api/Controllers/SubtitleController.cs
+@@ -242,6 +242,12 @@ public class SubtitleController : BaseJellyfinApiController
+             var subtitlePath = await GetGraphicalSubtitlePath(itemId.Value, mediaSourceId, index.Value).ConfigureAwait(false);
+             if (!string.IsNullOrEmpty(subtitlePath))
+             {
++                var externalSubtitleStream = MediaBrowser.Model.IO.ExternalStorageHooks.OpenReadStream?.Invoke(subtitlePath);
++                if (externalSubtitleStream is not null)
++                {
++                    return File(externalSubtitleStream, MimeTypes.GetMimeType(subtitlePath), true);
++                }
++
+                 return PhysicalFile(subtitlePath, MimeTypes.GetMimeType(subtitlePath), true);
+             }
+         }
+diff --git a/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs b/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs
+index d123dbc82e..708ed9ddee 100644
+--- a/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs
++++ b/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs
+@@ -106,6 +106,12 @@ public static class FileStreamResponseHelpers
+         string path,
+         string contentType)
+     {
++        var externalStream = MediaBrowser.Model.IO.ExternalStorageHooks.OpenReadStream?.Invoke(path);
++        if (externalStream is not null)
++        {
++            return new FileStreamResult(externalStream, contentType) { EnableRangeProcessing = true };
++        }
++
+         return new PhysicalFileResult(path, contentType) { EnableRangeProcessing = true };
+     }
+ 
+diff --git a/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs b/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs
+index a525dcfa62..81f0c4064d 100644
+--- a/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs
++++ b/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs
+@@ -13,6 +13,15 @@ namespace MediaBrowser.MediaEncoding.Encoder
+     {
+         public static string GetInputArgument(string inputPrefix, string inputFile, MediaProtocol protocol)
+         {
++            if (protocol == MediaProtocol.File)
++            {
++                var externalUrl = MediaBrowser.Model.IO.ExternalStorageHooks.ResolveNativeInputUrl?.Invoke(inputFile);
++                if (!string.IsNullOrEmpty(externalUrl))
++                {
++                    return string.Format(CultureInfo.InvariantCulture, "\"{0}\"", externalUrl);
++                }
++            }
++
+             if (protocol != MediaProtocol.File)
+             {
+                 return string.Format(CultureInfo.InvariantCulture, "\"{0}\"", inputFile);
+@@ -23,6 +32,15 @@ namespace MediaBrowser.MediaEncoding.Encoder
+ 
+         public static string GetInputArgument(string inputPrefix, IReadOnlyList<string> inputFiles, MediaProtocol protocol)
+         {
++            if (protocol == MediaProtocol.File && inputFiles.Count == 1)
++            {
++                var externalUrl = MediaBrowser.Model.IO.ExternalStorageHooks.ResolveNativeInputUrl?.Invoke(inputFiles[0]);
++                if (!string.IsNullOrEmpty(externalUrl))
++                {
++                    return string.Format(CultureInfo.InvariantCulture, "\"{0}\"", externalUrl);
++                }
++            }
++
+             if (protocol != MediaProtocol.File)
+             {
+                 return string.Format(CultureInfo.InvariantCulture, "\"{0}\"", inputFiles[0]);
+diff --git a/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs b/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs
+index c9d618c84a..a3d8aa5f79 100644
+--- a/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs
++++ b/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs
+@@ -1770,7 +1770,8 @@ namespace MediaBrowser.MediaEncoding.Probing
+         {
+             var packetBuffer = new byte[197];
+ 
+-            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1))
++            using (var fs = MediaBrowser.Model.IO.ExternalStorageHooks.OpenReadStream?.Invoke(path)
++                ?? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1))
+             {
+                 fs.ReadExactly(packetBuffer);
+             }

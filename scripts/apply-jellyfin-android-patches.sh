@@ -60,6 +60,7 @@ patches=(
   0006-android-host-lifetime.patch
   0007-stop-embedded-setup-server.patch
   0008-android-ffprobe-library-prefix.patch
+  0009-android-saf-hooks.patch
 )
 
 for patch in "${patches[@]}"; do
@@ -88,6 +89,9 @@ grep -Fq 'HostDefaults.ApplicationKey' "${UPSTREAM_DIR}/Jellyfin.Server/Program.
 grep -Fq 'HostDefaults.ApplicationKey' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
 grep -Fq 'services.AddSingleton<IHostLifetime, EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/Program.cs"
 grep -Fq 'FfprobePathRegex().Replace(_ffmpegPath, "libffprobe$1")' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
+grep -Fq 'ExternalStorageHooks.FileSystemDecorator' "${UPSTREAM_DIR}/Emby.Server.Implementations/ApplicationHost.cs"
+grep -Fq 'ExternalStorageHooks.ResolveNativeInputUrl' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs"
+grep -Fq 'ExternalStorageHooks.OpenReadStream' "${UPSTREAM_DIR}/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs"
 grep -Fq 'serv.AddSingleton<IHostLifetime, Jellyfin.Server.EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
 if grep -Fq '.UseConsoleLifetime()' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"; then
   echo "SetupServer still registers ConsoleLifetime, which uses unsupported console signals on Android." >&2

@@ -15,6 +15,8 @@ internal static class JellyfinEmbeddedRuntime
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static Task? _serverTask;
+    private static SafAwareFileSystemProvider? _safProvider;
+    private static SafHttpBridge? _safBridge;
 
     public static async Task StartAsync(Context context, CancellationToken token)
     {
@@ -39,6 +41,11 @@ internal static class JellyfinEmbeddedRuntime
                 foreach (var directory in new[] { data, config, cache, logs }) Directory.CreateDirectory(directory);
 
                 EnsureLoopbackNetworkConfig(config);
+                SafLibraryRegistry.Initialize(context);
+                _safProvider ??= new SafAwareFileSystemProvider(context.ApplicationContext ?? context);
+                _safProvider.InvalidateCache();
+                _safBridge ??= new SafHttpBridge(context.ApplicationContext ?? context, _safProvider);
+                SafAwareFileSystem.Install(context.ApplicationContext ?? context, _safProvider, _safBridge);
                 var nativeLibraryDirectory = context.ApplicationInfo?.NativeLibraryDir;
                 if (string.IsNullOrWhiteSpace(nativeLibraryDirectory))
                     throw new InvalidOperationException("Android no informó ApplicationInfo.NativeLibraryDir; no se puede localizar FFmpeg.");
@@ -191,6 +198,8 @@ internal static class JellyfinEmbeddedRuntime
             await _serverTask.ConfigureAwait(false);
             _serverTask = null;
         }
+        _safBridge?.Dispose();
+        _safBridge = null;
     }
 
     private static async Task StageServerSetupTemplateAsync(Context context, string root, CancellationToken token)

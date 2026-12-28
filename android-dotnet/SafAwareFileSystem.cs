@@ -1,0 +1,540 @@
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
+using Android.Content;
+using Android.Provider;
+using MediaBrowser.Model.IO;
+
+namespace KiwaFish.AndroidHost;
+
+internal sealed record SafDocumentInfo(
+    string RootId,
+    string DocumentId,
+    string VirtualPath,
+    string Name,
+    string MimeType,
+    long Length,
+    DateTime LastWriteTimeUtc,
+    bool IsDirectory,
+    Android.Net.Uri TreeUri,
+    Android.Net.Uri DocumentUri,
+    string[] RelativeSegments);
+
+/// <summary>
+/// Resolves virtual /kiwafish-saf/&lt;rootId&gt;/... paths through Android DocumentsContract
+/// with a short-TTL directory cache so library scanning and FFprobe stay responsive.
+/// </summary>
+internal sealed class SafAwareFileSystemProvider
+{
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(5);
+
+    private readonly Context _context;
+    private readonly ConcurrentDictionary<string, (DateTime ExpiresUtc, List<SafDocumentInfo> Children)> _dirCache = new(StringComparer.Ordinal);
+
+    public SafAwareFileSystemProvider(Context context)
+    {
+        _context = context;
+    }
+
+    public void InvalidateCache() => _dirCache.Clear();
+
+    public SafDocumentInfo ResolveDocument(string virtualPath)
+    {
+        if (!SafLibraryRegistry.TryParseVirtualPath(virtualPath, out var rootId, out var relSegments))
+            throw new FileNotFoundException($"No es una ruta SAF válida: {virtualPath}");
+
+        if (rootId is null)
+            throw new FileNotFoundException("La raíz virtual /kiwafish-saf no es un documento.");
+
+        var root = SafLibraryRegistry.FindById(rootId)
+            ?? throw new SafAvailabilityException(SafRootAvailability.PermissionRevoked, $"La raíz SAF '{rootId}' no está registrada.");
+
+        var availability = SafLibraryRegistry.CheckAvailability(_context, root);
+        if (availability != SafRootAvailability.Available)
+        {
+            var reason = availability == SafRootAvailability.PermissionRevoked
+                ? $"El permiso SAF para '{root.DisplayName}' fue revocado."
+                : $"El proveedor SAF para '{root.DisplayName}' está desconectado o no disponible.";
+            throw new SafAvailabilityException(availability, reason);
+        }
+
+        var treeUri = Android.Net.Uri.Parse(root.TreeUri)
+            ?? throw new SafAvailabilityException(SafRootAvailability.PermissionRevoked, $"URI SAF inválido para '{root.DisplayName}'.");
+        var rootDocId = DocumentsContract.GetTreeDocumentId(treeUri);
+        var rootDocUri = DocumentsContract.BuildDocumentUriUsingTree(treeUri, rootDocId)
+            ?? throw new SafAvailabilityException(SafRootAvailability.Disconnected, $"No se pudo construir el URI raíz para '{root.DisplayName}'.");
+
+        var current = new SafDocumentInfo(
+            root.Id,
+            rootDocId ?? string.Empty,
+            root.VirtualPath,
+            root.DisplayName,
+            DocumentsContract.Document.MimeTypeDir,
+            0,
+            root.AddedAtUtc,
+            true,
+            treeUri,
+            rootDocUri,
+            []);
+
+        if (relSegments.Length == 0)
+            return current;
+
+        var walked = new List<string>(relSegments.Length);
+        foreach (var segment in relSegments)
+        {
+            var children = ListChildren(current);
+            var match = children.FirstOrDefault(c => string.Equals(c.Name, segment, StringComparison.Ordinal))
+                        ?? children.FirstOrDefault(c => string.Equals(c.Name, segment, StringComparison.OrdinalIgnoreCase));
+            if (match is null)
+                throw new FileNotFoundException($"No se encontró '{segment}' en '{current.VirtualPath}'.");
+            walked.Add(match.Name);
+            current = match;
+        }
+
+        return current;
+    }
+
+    public List<SafDocumentInfo> ListChildren(SafDocumentInfo directory)
+    {
+        if (!directory.IsDirectory)
+            return [];
+
+        var cacheKey = directory.VirtualPath;
+        if (_dirCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresUtc > DateTime.UtcNow)
+            return cached.Children;
+
+        var resolver = _context.ContentResolver
+            ?? throw new SafAvailabilityException(SafRootAvailability.Disconnected, "ContentResolver no está disponible.");
+
+        var childrenUri = DocumentsContract.BuildChildDocumentsUriUsingTree(directory.TreeUri, directory.DocumentId)
+            ?? throw new SafAvailabilityException(SafRootAvailability.Disconnected, $"No se pudo consultar el directorio '{directory.VirtualPath}'.");
+
+        string[] projection =
+        [
+            DocumentsContract.Document.ColumnDocumentId,
+            DocumentsContract.Document.ColumnDisplayName,
+            DocumentsContract.Document.ColumnMimeType,
+            DocumentsContract.Document.ColumnSize,
+            DocumentsContract.Document.ColumnLastModified
+        ];
+
+        var results = new List<SafDocumentInfo>();
+        try
+        {
+            using var cursor = resolver.Query(childrenUri, projection, null, null, null);
+            if (cursor is null)
+                throw new SafAvailabilityException(SafRootAvailability.Disconnected, $"El proveedor SAF no devolvió resultados para '{directory.VirtualPath}'.");
+
+            while (cursor.MoveToNext())
+            {
+                var docId = cursor.GetString(0);
+                var name = cursor.GetString(1);
+                var mime = cursor.GetString(2) ?? string.Empty;
+                var size = cursor.IsNull(3) ? -1L : cursor.GetLong(3);
+                var modifiedMs = cursor.IsNull(4) ? 0L : cursor.GetLong(4);
+
+                if (string.IsNullOrWhiteSpace(docId) || string.IsNullOrWhiteSpace(name))
+                    continue;
+
+                var isDir = string.Equals(mime, DocumentsContract.Document.MimeTypeDir, StringComparison.Ordinal);
+                var childDocUri = DocumentsContract.BuildDocumentUriUsingTree(directory.TreeUri, docId);
+                if (childDocUri is null)
+                    continue;
+
+                var rel = new string[directory.RelativeSegments.Length + 1];
+                Array.Copy(directory.RelativeSegments, rel, directory.RelativeSegments.Length);
+                rel[^1] = name;
+
+                var childPath = $"{directory.VirtualPath}/{name}";
+                var lastWrite = modifiedMs > 0
+                    ? DateTimeOffset.FromUnixTimeMilliseconds(modifiedMs).UtcDateTime
+                    : DateTime.UnixEpoch;
+
+                results.Add(new SafDocumentInfo(
+                    directory.RootId,
+                    docId,
+                    childPath,
+                    name,
+                    mime,
+                    isDir ? 0 : size,
+                    lastWrite,
+                    isDir,
+                    directory.TreeUri,
+                    childDocUri,
+                    rel));
+            }
+        }
+        catch (SafAvailabilityException)
+        {
+            throw;
+        }
+        catch (Java.Lang.SecurityException ex)
+        {
+            throw new SafAvailabilityException(SafRootAvailability.PermissionRevoked, $"Permiso SAF revocado al listar '{directory.VirtualPath}'.", ex);
+        }
+        catch (Exception ex)
+        {
+            throw new SafAvailabilityException(SafRootAvailability.Disconnected, $"Proveedor SAF inaccesible al listar '{directory.VirtualPath}': {ex.Message}", ex);
+        }
+
+        _dirCache[cacheKey] = (DateTime.UtcNow.Add(CacheTtl), results);
+        return results;
+    }
+
+    public Stream OpenReadStream(SafDocumentInfo doc)
+    {
+        var resolver = _context.ContentResolver
+            ?? throw new SafAvailabilityException(SafRootAvailability.Disconnected, "ContentResolver no está disponible.");
+
+        try
+        {
+            var pfd = resolver.OpenFileDescriptor(doc.DocumentUri, "r")
+                ?? throw new SafAvailabilityException(SafRootAvailability.Disconnected, $"El proveedor SAF no pudo abrir '{doc.VirtualPath}'.");
+            return new SafSeekableStream(pfd, doc.Length);
+        }
+        catch (SafAvailabilityException)
+        {
+            throw;
+        }
+        catch (Java.Lang.SecurityException ex)
+        {
+            throw new SafAvailabilityException(SafRootAvailability.PermissionRevoked, $"Permiso SAF revocado al abrir '{doc.VirtualPath}'.", ex);
+        }
+        catch (Java.IO.FileNotFoundException ex)
+        {
+            throw new FileNotFoundException($"Archivo SAF no encontrado: '{doc.VirtualPath}'.", ex);
+        }
+        catch (Exception ex)
+        {
+            throw new SafAvailabilityException(SafRootAvailability.Disconnected, $"Error abriendo archivo SAF '{doc.VirtualPath}': {ex.Message}", ex);
+        }
+    }
+}
+
+/// <summary>
+/// Wraps Jellyfin's upstream ManagedFileSystem so virtual /kiwafish-saf/&lt;rootId&gt;/...
+/// paths transparently enumerate and read Android SAF / KiwaSync documents while leaving
+/// all normal local filesystem paths untouched.
+/// </summary>
+internal sealed class SafAwareFileSystem : IFileSystem
+{
+    private readonly IFileSystem _inner;
+    private readonly SafAwareFileSystemProvider _saf;
+
+    public SafAwareFileSystem(IFileSystem inner, SafAwareFileSystemProvider saf)
+    {
+        _inner = inner;
+        _saf = saf;
+    }
+
+    public static void Install(Context context, SafAwareFileSystemProvider provider, SafHttpBridge bridge)
+    {
+        ExternalStorageHooks.IsVirtualPath = SafLibraryRegistry.IsVirtualPath;
+        ExternalStorageHooks.FileSystemDecorator = inner => new SafAwareFileSystem(inner, provider);
+        ExternalStorageHooks.ResolveNativeInputUrl = path =>
+        {
+            if (!SafLibraryRegistry.TryParseVirtualPath(path, out var rootId, out var rel) ||
+                rootId is null || rel.Length == 0)
+                return null;
+            return bridge.BuildPlaybackUrl(rootId, rel);
+        };
+        ExternalStorageHooks.OpenReadStream = path =>
+        {
+            if (!SafLibraryRegistry.IsVirtualPath(path))
+                return null;
+            var doc = provider.ResolveDocument(path);
+            if (doc.IsDirectory)
+                return null;
+            return provider.OpenReadStream(doc);
+        };
+        KiwaFishDiagnostics.Append(context, "SAF ExternalStorageHooks installed.");
+    }
+
+    public bool IsShortcut(string filename) => !SafLibraryRegistry.IsVirtualPath(filename) && _inner.IsShortcut(filename);
+    public string? ResolveShortcut(string filename) => SafLibraryRegistry.IsVirtualPath(filename) ? null : _inner.ResolveShortcut(filename);
+    public void CreateShortcut(string shortcutPath, string target)
+    {
+        if (SafLibraryRegistry.IsVirtualPath(shortcutPath))
+            throw new UnauthorizedAccessException("El almacenamiento SAF es de solo lectura.");
+        _inner.CreateShortcut(shortcutPath, target);
+    }
+
+    public string MakeAbsolutePath(string folderPath, string filePath)
+    {
+        if (SafLibraryRegistry.IsVirtualPath(filePath))
+            return SafLibraryRegistry.NormalizeVirtualPath(filePath);
+        if (SafLibraryRegistry.IsVirtualPath(folderPath))
+            return SafLibraryRegistry.NormalizeVirtualPath($"{folderPath}/{filePath.TrimStart('/', '\\')}");
+        return _inner.MakeAbsolutePath(folderPath, filePath);
+    }
+
+    public void MoveDirectory(string source, string destination)
+    {
+        if (SafLibraryRegistry.IsVirtualPath(source) || SafLibraryRegistry.IsVirtualPath(destination))
+            throw new UnauthorizedAccessException("El almacenamiento SAF es de solo lectura.");
+        _inner.MoveDirectory(source, destination);
+    }
+
+    public FileSystemMetadata GetFileSystemInfo(string path)
+    {
+        if (!SafLibraryRegistry.IsVirtualPath(path))
+            return _inner.GetFileSystemInfo(path);
+
+        var normalized = SafLibraryRegistry.NormalizeVirtualPath(path);
+        if (string.Equals(normalized, SafLibraryRegistry.VirtualRootPrefix, StringComparison.Ordinal))
+        {
+            return new FileSystemMetadata
+            {
+                Exists = true,
+                FullName = SafLibraryRegistry.VirtualRootPrefix,
+                Name = "KiwaSync SAF",
+                Extension = string.Empty,
+                IsDirectory = true,
+                CreationTimeUtc = DateTime.UnixEpoch,
+                LastWriteTimeUtc = DateTime.UtcNow
+            };
+        }
+
+        try
+        {
+            return ToMetadata(_saf.ResolveDocument(normalized));
+        }
+        catch (FileNotFoundException)
+        {
+            return Missing(normalized, isDirectory: false);
+        }
+    }
+
+    public FileSystemMetadata GetFileInfo(string path)
+    {
+        if (!SafLibraryRegistry.IsVirtualPath(path))
+            return _inner.GetFileInfo(path);
+
+        var info = GetFileSystemInfo(path);
+        if (info.IsDirectory)
+            return Missing(path, isDirectory: false);
+        return info;
+    }
+
+    public FileSystemMetadata GetDirectoryInfo(string path)
+    {
+        if (!SafLibraryRegistry.IsVirtualPath(path))
+            return _inner.GetDirectoryInfo(path);
+
+        var info = GetFileSystemInfo(path);
+        if (!info.IsDirectory)
+            return Missing(path, isDirectory: true);
+        return info;
+    }
+
+    public string GetValidFilename(string filename) => _inner.GetValidFilename(filename);
+
+    public DateTime GetCreationTimeUtc(FileSystemMetadata info) => info.CreationTimeUtc;
+    public DateTime GetCreationTimeUtc(string path) => SafLibraryRegistry.IsVirtualPath(path) ? GetFileSystemInfo(path).CreationTimeUtc : _inner.GetCreationTimeUtc(path);
+    public DateTime GetLastWriteTimeUtc(FileSystemMetadata info) => info.LastWriteTimeUtc;
+    public DateTime GetLastWriteTimeUtc(string path) => SafLibraryRegistry.IsVirtualPath(path) ? GetFileSystemInfo(path).LastWriteTimeUtc : _inner.GetLastWriteTimeUtc(path);
+
+    public void SwapFiles(string file1, string file2)
+    {
+        if (SafLibraryRegistry.IsVirtualPath(file1) || SafLibraryRegistry.IsVirtualPath(file2))
+            throw new UnauthorizedAccessException("El almacenamiento SAF es de solo lectura.");
+        _inner.SwapFiles(file1, file2);
+    }
+
+    public bool AreEqual(string path1, string path2)
+    {
+        if (SafLibraryRegistry.IsVirtualPath(path1) || SafLibraryRegistry.IsVirtualPath(path2))
+            return string.Equals(SafLibraryRegistry.NormalizeVirtualPath(path1), SafLibraryRegistry.NormalizeVirtualPath(path2), StringComparison.Ordinal);
+        return _inner.AreEqual(path1, path2);
+    }
+
+    public bool ContainsSubPath(string parentPath, string path)
+    {
+        if (SafLibraryRegistry.IsVirtualPath(parentPath) || SafLibraryRegistry.IsVirtualPath(path))
+        {
+            var p = SafLibraryRegistry.NormalizeVirtualPath(parentPath);
+            var c = SafLibraryRegistry.NormalizeVirtualPath(path);
+            return c.StartsWith(p.TrimEnd('/') + "/", StringComparison.Ordinal);
+        }
+        return _inner.ContainsSubPath(parentPath, path);
+    }
+
+    public string GetFileNameWithoutExtension(FileSystemMetadata info) => _inner.GetFileNameWithoutExtension(info);
+
+    public bool IsPathFile(string path)
+    {
+        if (!SafLibraryRegistry.IsVirtualPath(path))
+            return _inner.IsPathFile(path);
+        var info = GetFileSystemInfo(path);
+        return info.Exists && !info.IsDirectory;
+    }
+
+    public void DeleteFile(string path)
+    {
+        if (SafLibraryRegistry.IsVirtualPath(path))
+            throw new UnauthorizedAccessException("El almacenamiento SAF es de solo lectura.");
+        _inner.DeleteFile(path);
+    }
+
+    public IEnumerable<FileSystemMetadata> GetDirectories(string path, bool recursive = false)
+        => GetFileSystemEntries(path, recursive).Where(e => e.IsDirectory);
+
+    public IEnumerable<FileSystemMetadata> GetFiles(string path, bool recursive = false)
+        => GetFileSystemEntries(path, recursive).Where(e => !e.IsDirectory);
+
+    public IEnumerable<FileSystemMetadata> GetFiles(string path, string searchPattern, bool recursive = false)
+        => GetFiles(path, searchPattern, null, false, recursive);
+
+    public IEnumerable<FileSystemMetadata> GetFiles(string path, IReadOnlyList<string>? extensions, bool enableCaseSensitiveExtensions, bool recursive)
+        => GetFiles(path, "*", extensions, enableCaseSensitiveExtensions, recursive);
+
+    public IEnumerable<FileSystemMetadata> GetFiles(string path, string searchPattern, IReadOnlyList<string>? extensions, bool enableCaseSensitiveExtensions, bool recursive)
+    {
+        if (!SafLibraryRegistry.IsVirtualPath(path))
+            return _inner.GetFiles(path, searchPattern, extensions, enableCaseSensitiveExtensions, recursive);
+
+        var regex = BuildWildcardRegex(searchPattern);
+        var comparison = enableCaseSensitiveExtensions ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        return GetFiles(path, recursive).Where(f =>
+        {
+            if (regex is not null && !regex.IsMatch(f.Name))
+                return false;
+            if (extensions is { Count: > 0 } && !extensions.Any(ext => string.Equals(f.Extension, ext, comparison)))
+                return false;
+            return true;
+        });
+    }
+
+    public IEnumerable<FileSystemMetadata> GetFileSystemEntries(string path, bool recursive = false)
+    {
+        if (!SafLibraryRegistry.IsVirtualPath(path))
+            return _inner.GetFileSystemEntries(path, recursive);
+
+        var normalized = SafLibraryRegistry.NormalizeVirtualPath(path);
+        if (string.Equals(normalized, SafLibraryRegistry.VirtualRootPrefix, StringComparison.Ordinal))
+        {
+            var roots = SafLibraryRegistry.GetAll().Select(r => new FileSystemMetadata
+            {
+                Exists = true,
+                FullName = r.VirtualPath,
+                Name = r.DisplayName,
+                Extension = string.Empty,
+                IsDirectory = true,
+                CreationTimeUtc = r.AddedAtUtc,
+                LastWriteTimeUtc = r.AddedAtUtc
+            }).ToList();
+            return roots;
+        }
+
+        var rootDoc = _saf.ResolveDocument(normalized);
+        if (!rootDoc.IsDirectory)
+            return [];
+
+        if (!recursive)
+            return _saf.ListChildren(rootDoc).Select(ToMetadata).ToList();
+
+        var results = new List<FileSystemMetadata>();
+        var queue = new Queue<SafDocumentInfo>();
+        queue.Enqueue(rootDoc);
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            foreach (var child in _saf.ListChildren(current))
+            {
+                results.Add(ToMetadata(child));
+                if (child.IsDirectory)
+                    queue.Enqueue(child);
+            }
+        }
+        return results;
+    }
+
+    public IEnumerable<string> GetDirectoryPaths(string path, bool recursive = false)
+        => SafLibraryRegistry.IsVirtualPath(path) ? GetDirectories(path, recursive).Select(d => d.FullName) : _inner.GetDirectoryPaths(path, recursive);
+
+    public IEnumerable<string> GetFilePaths(string path, bool recursive = false)
+        => SafLibraryRegistry.IsVirtualPath(path) ? GetFiles(path, recursive).Select(f => f.FullName) : _inner.GetFilePaths(path, recursive);
+
+    public IEnumerable<string> GetFilePaths(string path, string[]? extensions, bool enableCaseSensitiveExtensions, bool recursive)
+        => SafLibraryRegistry.IsVirtualPath(path) ? GetFiles(path, extensions, enableCaseSensitiveExtensions, recursive).Select(f => f.FullName) : _inner.GetFilePaths(path, extensions, enableCaseSensitiveExtensions, recursive);
+
+    public IEnumerable<string> GetFileSystemEntryPaths(string path, bool recursive = false)
+        => SafLibraryRegistry.IsVirtualPath(path) ? GetFileSystemEntries(path, recursive).Select(e => e.FullName) : _inner.GetFileSystemEntryPaths(path, recursive);
+
+    public void SetHidden(string path, bool isHidden)
+    {
+        if (SafLibraryRegistry.IsVirtualPath(path)) return;
+        _inner.SetHidden(path, isHidden);
+    }
+
+    public void SetAttributes(string path, bool isHidden, bool readOnly)
+    {
+        if (SafLibraryRegistry.IsVirtualPath(path)) return;
+        _inner.SetAttributes(path, isHidden, readOnly);
+    }
+
+    public IEnumerable<FileSystemMetadata> GetDrives()
+    {
+        var list = _inner.GetDrives().ToList();
+        var roots = SafLibraryRegistry.GetAll();
+        if (roots.Count > 0)
+        {
+            list.Add(new FileSystemMetadata
+            {
+                Exists = true,
+                FullName = SafLibraryRegistry.VirtualRootPrefix,
+                Name = "KiwaSync SAF",
+                Extension = string.Empty,
+                IsDirectory = true,
+                CreationTimeUtc = DateTime.UnixEpoch,
+                LastWriteTimeUtc = DateTime.UtcNow
+            });
+        }
+        return list;
+    }
+
+    public bool DirectoryExists(string path)
+    {
+        if (!SafLibraryRegistry.IsVirtualPath(path))
+            return _inner.DirectoryExists(path);
+        var info = GetDirectoryInfo(path);
+        return info.Exists && info.IsDirectory;
+    }
+
+    public bool FileExists(string path)
+    {
+        if (!SafLibraryRegistry.IsVirtualPath(path))
+            return _inner.FileExists(path);
+        var info = GetFileInfo(path);
+        return info.Exists && !info.IsDirectory;
+    }
+
+    private static FileSystemMetadata ToMetadata(SafDocumentInfo doc) => new()
+    {
+        Exists = true,
+        FullName = doc.VirtualPath,
+        Name = doc.Name,
+        Extension = doc.IsDirectory ? string.Empty : Path.GetExtension(doc.Name),
+        Length = doc.IsDirectory ? 0 : Math.Max(0, doc.Length),
+        LastWriteTimeUtc = doc.LastWriteTimeUtc,
+        CreationTimeUtc = doc.LastWriteTimeUtc,
+        IsDirectory = doc.IsDirectory
+    };
+
+    private static FileSystemMetadata Missing(string path, bool isDirectory) => new()
+    {
+        Exists = false,
+        FullName = path,
+        Name = Path.GetFileName(path),
+        Extension = isDirectory ? string.Empty : Path.GetExtension(path),
+        IsDirectory = isDirectory
+    };
+
+    private static Regex? BuildWildcardRegex(string pattern)
+    {
+        if (string.IsNullOrWhiteSpace(pattern) || pattern == "*")
+            return null;
+        var escaped = Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".");
+        return new Regex($"^{escaped}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+}
