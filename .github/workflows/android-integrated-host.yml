@@ -123,7 +123,7 @@ jobs:
             -p:EmbedAssembliesIntoApk=true \
             -p:AndroidEnableFastDeployment=false \
             -p:AndroidUseAssemblyStore=false \
-            -p:AndroidEnableAssemblyCompression=false \
+            -p:AndroidEnableAssemblyCompression=true \
             -p:JellyfinRuntimeDir="$GITHUB_WORKSPACE/artifacts/jellyfin-runtime"
           echo "Published Jellyfin runtime DLLs: $(find artifacts/jellyfin-runtime -maxdepth 1 -type f -iname '*.dll' | wc -l)"
           echo "Android build output DLLs matching Jellyfin:"
