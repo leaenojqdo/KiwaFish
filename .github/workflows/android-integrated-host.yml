@@ -143,6 +143,7 @@ jobs:
           set -euo pipefail
           dotnet build android-dotnet/KiwaFish.AndroidHost.csproj \
             --configuration Release \
+            -p:TargetSdkVersion=33 \
             -p:AndroidBuildApplicationPackage=true \
             -p:EmbedAssembliesIntoApk=true \
             -p:AndroidEnableFastDeployment=false \

@@ -34,12 +34,28 @@ internal static class KiwaFishDiagnostics
         var state = prefs?.GetString("state", "UNKNOWN") ?? "UNKNOWN";
         var detail = prefs?.GetString("detail", "") ?? "";
         var path = GetLogPath(context);
-        var log = File.Exists(path) ? File.ReadAllText(path) : "(Todavía no hay archivo de diagnóstico.)";
+        var logDirectory = Path.GetDirectoryName(path)!;
+        var logFiles = Directory.Exists(logDirectory)
+            ? Directory.EnumerateFiles(logDirectory, "*.log")
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .Take(5)
+                .OrderBy(File.GetLastWriteTimeUtc)
+                .ToArray()
+            : Array.Empty<string>();
+        var log = logFiles.Length == 0
+            ? "(Todavía no hay archivos de diagnóstico.)"
+            : string.Join(Environment.NewLine + Environment.NewLine, logFiles.Select(file =>
+            {
+                var content = File.ReadAllText(file);
+                return $"===== {Path.GetFileName(file)} ====={Environment.NewLine}{(content.Length > 25000 ? content[^25000..] : content)}";
+            }));
         const int maxLogChars = 60000;
         if (log.Length > maxLogChars)
             log = log[^maxLogChars..];
 
-        var appInfo = context.PackageManager?.GetPackageInfo(context.PackageName!, 0);
+        var appInfo = context.PackageManager?.GetPackageInfo(
+            context.PackageName!,
+            Android.Content.PM.PackageInfoFlags.Of(0));
         var nativeDir = context.ApplicationInfo?.NativeLibraryDir ?? "(unavailable)";
         var ffmpeg = Path.Combine(nativeDir, "libffmpeg.so");
         var ffprobe = Path.Combine(nativeDir, "libffprobe.so");
@@ -47,7 +63,7 @@ internal static class KiwaFishDiagnostics
         return $"""
 KiwaFish Android diagnostics
 App: {context.PackageName}
-Version: {appInfo?.VersionName ?? "unknown"} ({appInfo?.LongVersionCode.ToString() ?? "unknown"})
+Version: {appInfo?.VersionName ?? "unknown"}
 Device: {Build.Manufacturer} {Build.Model}
 Android API: {(int)Build.VERSION.SdkInt}
 ABI: {Build.SupportedAbis?.FirstOrDefault() ?? "unknown"}
