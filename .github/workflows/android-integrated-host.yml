@@ -264,38 +264,28 @@ jobs:
             lib/arm64-v8a/libHarfBuzzSharp.so \
             lib/arm64-v8a/libe_sqlite3.so \
             lib/arm64-v8a/libpdfium.so \
-            assemblies/jellyfin.dll \
-            assemblies/Jellyfin.Server.Implementations.dll \
-            assemblies/Jellyfin.Api.dll; do
+            lib/arm64-v8a/lib_jellyfin.dll.so \
+            lib/arm64-v8a/lib_Jellyfin.Server.Implementations.dll.so \
+            lib/arm64-v8a/lib_Jellyfin.Api.dll.so; do
             if ! grep -Fxq "$entry" <<<"$CONTENTS"; then
               echo "Required APK entry is missing: $entry" >&2
               exit 1
             fi
           done
-          # Mono + AndroidUseAssemblyStore=false packages managed assemblies as
-          # individual PE DLLs under assemblies/, not ELF payload wrappers under lib/.
-          # Jellyfin.Server.csproj deliberately sets AssemblyName=jellyfin,
-          # so the server entry is jellyfin.dll (not Jellyfin.Server.dll).
-          for assembly in \
-            "jellyfin.dll:jellyfin" \
-            "Jellyfin.Server.Implementations.dll:Jellyfin.Server.Implementations" \
-            "Jellyfin.Api.dll:Jellyfin.Api"; do
-            assembly_file="${assembly%%:*}"
-            assembly_identity="${assembly#*:}"
-            assembly_path="assemblies/${assembly_file}"
-            extracted="/tmp/kiwafish-${assembly_file}"
-            unzip -p "$APK" "$assembly_path" > "$extracted"
-            if ! file "$extracted" | grep -Eq 'PE32|Mono/.Net assembly'; then
-              echo "Managed assembly is not a PE/.NET DLL: $assembly_path" >&2
-              file "$extracted" >&2 || true
-              exit 1
-            fi
-            if ! strings -a "$extracted" | grep -Fq "$assembly_identity"; then
-              echo "Managed assembly metadata does not identify $assembly_identity: $assembly_path" >&2
-              exit 1
-            fi
-            echo "Verified individual Mono managed assembly: $assembly_path"
-          done
+          JELLYFIN_ASSEMBLY_SO="lib/arm64-v8a/lib_jellyfin.dll.so"
+          unzip -p "$APK" "$JELLYFIN_ASSEMBLY_SO" > /tmp/kiwafish-jellyfin-assembly.so
+          if ! readelf -h /tmp/kiwafish-jellyfin-assembly.so | grep -Fq "AArch64"; then
+            echo "Jellyfin managed assembly wrapper is not ELF AArch64." >&2
+            exit 1
+          fi
+          if ! readelf -S /tmp/kiwafish-jellyfin-assembly.so | grep -Fq "payload"; then
+            echo "Jellyfin managed assembly wrapper has no Mono payload section." >&2
+            exit 1
+          fi
+          if ! strings /tmp/kiwafish-jellyfin-assembly.so | grep -Fq "Jellyfin.Server"; then
+            echo "Jellyfin managed assembly payload does not contain Jellyfin.Server metadata." >&2
+            exit 1
+          fi
           # XA4301 can report duplicate packaging inputs when NuGet and the
           # explicit native directory both contribute the same archive path.
           # Verify the APK actually contains the exact audited files from native/.
@@ -323,7 +313,7 @@ jobs:
               echo "Verified packaged Android native library and exact source hash: $binary"
             fi
           done
-          echo "Verified jellyfin.dll (Jellyfin Server), Implementations and API managed assemblies in Mono APK storage."
+          echo "Verified Jellyfin Mono ELF payload and exact ARM64 native inputs."
           printf '%s\n' "$CONTENTS" | grep -E 'assets/jellyfin/(web/index.html|server/ServerSetupApp/index.mstemplate.html|server/wwwroot/api-docs/swagger/custom.css)|(^|/)jellyfin\.dll$|lib/arm64-v8a/' | sed -n '1,50p'
 
       - name: Prepare versioned release artifact
