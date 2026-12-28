@@ -55,7 +55,7 @@ internal static class KiwaFishDiagnostics
 
         var appInfo = context.PackageManager?.GetPackageInfo(
             context.PackageName!,
-            Android.Content.PM.PackageInfoFlags.None);
+            (Android.Content.PM.PackageInfoFlags)0);
         var nativeDir = context.ApplicationInfo?.NativeLibraryDir ?? "(unavailable)";
         var ffmpeg = Path.Combine(nativeDir, "libffmpeg.so");
         var ffprobe = Path.Combine(nativeDir, "libffprobe.so");
