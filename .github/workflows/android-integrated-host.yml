@@ -289,13 +289,34 @@ jobs:
             fi
             echo "Verified individual Mono managed assembly: $assembly_path"
           done
-          for binary in lib/arm64-v8a/libffmpeg.so lib/arm64-v8a/libffprobe.so; do
-            unzip -p "$APK" "$binary" > "/tmp/$(basename "$binary")"
-            readelf -h "/tmp/$(basename "$binary")" | grep -Fq 'AArch64'
-            readelf -l "/tmp/$(basename "$binary")" | grep -Fq '/system/bin/linker64'
-            echo "Verified packaged Android executable: $binary"
+          # XA4301 can report duplicate packaging inputs when NuGet and the
+          # explicit native directory both contribute the same archive path.
+          # Verify the APK actually contains the exact audited files from native/.
+          for binary in \
+            lib/arm64-v8a/libffmpeg.so \
+            lib/arm64-v8a/libffprobe.so \
+            lib/arm64-v8a/libSkiaSharp.so \
+            lib/arm64-v8a/libHarfBuzzSharp.so \
+            lib/arm64-v8a/libe_sqlite3.so \
+            lib/arm64-v8a/libpdfium.so; do
+            source_file="android-dotnet/native/arm64-v8a/$(basename "$binary")"
+            extracted_file="/tmp/kiwafish-$(basename "$binary")"
+            unzip -p "$APK" "$binary" > "$extracted_file"
+            if ! cmp -s "$source_file" "$extracted_file"; then
+              echo "APK native library differs from the audited source: $binary" >&2
+              sha256sum "$source_file" "$extracted_file" >&2
+              exit 1
+            fi
+            if [[ "$binary" == *libffmpeg.so || "$binary" == *libffprobe.so ]]; then
+              readelf -h "$extracted_file" | grep -Fq 'AArch64'
+              readelf -l "$extracted_file" | grep -Fq '/system/bin/linker64'
+              echo "Verified packaged Android executable and exact source hash: $binary"
+            else
+              readelf -h "$extracted_file" | grep -Fq 'AArch64'
+              echo "Verified packaged Android native library and exact source hash: $binary"
+            fi
           done
-          echo "Verified Jellyfin.Server managed payload inside ARM64 ELF: $JELLYFIN_ASSEMBLY_SO"
+          echo "Verified Jellyfin Server, Implementations and API managed assemblies in Mono APK storage."
           printf '%s\n' "$CONTENTS" | grep -E 'assets/jellyfin/(web/index.html|server/ServerSetupApp/index.mstemplate.html|server/wwwroot/api-docs/swagger/custom.css)|(^|/)jellyfin\.dll$|lib/arm64-v8a/' | sed -n '1,50p'
 
       - name: Prepare versioned release artifact
