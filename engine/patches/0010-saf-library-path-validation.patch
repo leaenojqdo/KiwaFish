@@ -15,7 +15,7 @@ diff --git a/Emby.Server.Implementations/Library/LibraryManager.cs b/Emby.Server
              {
                  throw new ArgumentException(nameof(path));
              }
-
+ 
 -            if (!Directory.Exists(path))
 +            if (!_fileSystem.DirectoryExists(path))
              {
