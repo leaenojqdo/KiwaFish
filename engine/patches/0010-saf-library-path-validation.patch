@@ -1,7 +1,7 @@
 diff --git a/Emby.Server.Implementations/Library/LibraryManager.cs b/Emby.Server.Implementations/Library/LibraryManager.cs
 --- a/Emby.Server.Implementations/Library/LibraryManager.cs
 +++ b/Emby.Server.Implementations/Library/LibraryManager.cs
-@@ -3828,9 +3828,9 @@
+@@ -3828,7 +3828,7 @@
              var mediaPathInfos = options.PathInfos;
              if (mediaPathInfos is not null)
              {
