@@ -1,7 +1,7 @@
 diff --git a/Emby.Server.Implementations/Library/LibraryManager.cs b/Emby.Server.Implementations/Library/LibraryManager.cs
 --- a/Emby.Server.Implementations/Library/LibraryManager.cs
 +++ b/Emby.Server.Implementations/Library/LibraryManager.cs
-@@ -1,7 +1,7 @@
+@@ -3828,7 +3828,7 @@
              var mediaPathInfos = options.PathInfos;
              if (mediaPathInfos is not null)
              {
@@ -10,7 +10,12 @@ diff --git a/Emby.Server.Implementations/Library/LibraryManager.cs b/Emby.Server
                  if (invalidpath is not null)
                  {
                      throw new ArgumentException("The specified path does not exist: " + invalidpath.Path + ".");
-@@ -1,4 +1,4 @@
+@@ -3962,7 +3962,7 @@
+             if (string.IsNullOrWhiteSpace(path))
+             {
+                 throw new ArgumentException(nameof(path));
+             }
+ 
 -            if (!Directory.Exists(path))
 +            if (!_fileSystem.DirectoryExists(path))
              {
