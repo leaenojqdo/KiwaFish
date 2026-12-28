@@ -77,8 +77,8 @@ PY
   for patch in "${PATCHES[@]}"; do
     local pfile="${ROOT_DIR}/engine/patches/${patch}"
     test -s "${pfile}"
-    git -C "${tmp_worktree}" apply --check "${pfile}"
-    git -C "${tmp_worktree}" apply "${pfile}"
+    git -C "${TMP_WORKTREE}" apply --check "${pfile}"
+    git -C "${TMP_WORKTREE}" apply "${pfile}"
     echo "  OK: ${patch}"
   done
 
