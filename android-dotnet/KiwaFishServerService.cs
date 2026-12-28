@@ -7,8 +7,8 @@ namespace KiwaFish.AndroidHost;
 [Service(Name = "kiwafish.androidhost.KiwaFishServerService", Exported = false)]
 public sealed class KiwaFishServerService : Service
 {
-    public const string ActionStart = "com.kiwafish.app.action.START";
-    public const string ActionStop = "com.kiwafish.app.action.STOP";
+    public const string ActionStart = "io.github.leaenojqdo.kiwafish.action.START";
+    public const string ActionStop = "io.github.leaenojqdo.kiwafish.action.STOP";
     public const string PrefsName = "kiwafish_server_state";
     private const string ChannelId = "kiwafish_server";
     private const int NotificationId = 8096;

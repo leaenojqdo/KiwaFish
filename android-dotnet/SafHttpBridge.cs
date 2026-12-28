@@ -60,12 +60,27 @@ internal sealed class SafHttpBridge : IDisposable
             {
                 break;
             }
-            catch
+            catch (SocketException ex) when (!token.IsCancellationRequested)
             {
+                KiwaFishDiagnostics.Append(_context, $"SAF HTTP accept socket error: {ex.SocketErrorCode}");
+                try
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(250), token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    break;
+                }
                 continue;
             }
+            catch
+            {
+                break;
+            }
 
-            _ = Task.Run(() => HandleClientAsync(client, token), token);
+            // Do not pass the shutdown token to Task.Run: an accepted socket must still
+            // enter HandleClientAsync so its using-scope disposes it during shutdown.
+            _ = Task.Run(() => HandleClientAsync(client, token));
         }
     }
 

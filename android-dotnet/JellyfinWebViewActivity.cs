@@ -63,7 +63,7 @@ public sealed class JellyfinWebViewActivity : Activity
         settings.AllowContentAccess = false;
 
         _webView.AddJavascriptInterface(new SafBridgeInterface(this), "KiwaFishSaf");
-        _webView.SetWebViewClient(new LocalOnlyWebViewClient(AllowedOrigin));
+        _webView.SetWebViewClient(new LocalOnlyWebViewClient());
         _webView.LoadUrl(AllowedOrigin + "/");
 
         root.AddView(_webView);
@@ -135,7 +135,7 @@ public sealed class JellyfinWebViewActivity : Activity
         public void OpenDocumentTree()
         {
             var currentUrl = _activity._webView.Url ?? string.Empty;
-            if (!currentUrl.StartsWith(AllowedOrigin, StringComparison.OrdinalIgnoreCase))
+            if (!IsAllowedOrigin(currentUrl))
                 return;
             _activity.OpenSafPicker();
         }
@@ -145,7 +145,7 @@ public sealed class JellyfinWebViewActivity : Activity
         public string ListRootsJson()
         {
             var currentUrl = _activity._webView.Url ?? string.Empty;
-            if (!currentUrl.StartsWith(AllowedOrigin, StringComparison.OrdinalIgnoreCase))
+            if (!IsAllowedOrigin(currentUrl))
                 return "[]";
             var roots = SafLibraryRegistry.GetAll().Select(r => new
             {
@@ -159,18 +159,20 @@ public sealed class JellyfinWebViewActivity : Activity
         }
     }
 
+    private static bool IsAllowedOrigin(string? value)
+    {
+        return Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+               string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
+               string.Equals(uri.Host, "127.0.0.1", StringComparison.OrdinalIgnoreCase) &&
+               uri.Port == 8096 &&
+               string.IsNullOrEmpty(uri.UserInfo);
+    }
+
     private sealed class LocalOnlyWebViewClient : WebViewClient
     {
-        private readonly string _allowedOrigin;
-
-        public LocalOnlyWebViewClient(string allowedOrigin) => _allowedOrigin = allowedOrigin;
-
         public override bool ShouldOverrideUrlLoading(WebView? view, IWebResourceRequest? request)
         {
-            var url = request?.Url?.ToString() ?? string.Empty;
-            if (url.StartsWith(_allowedOrigin, StringComparison.OrdinalIgnoreCase))
-                return false;
-            return true;
+            return !IsAllowedOrigin(request?.Url?.ToString());
         }
     }
 }

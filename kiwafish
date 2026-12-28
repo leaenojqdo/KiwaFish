@@ -6,6 +6,9 @@ UPSTREAM_DIR="${ROOT_DIR}/upstream/jellyfin"
 LOCK_FILE="${ROOT_DIR}/upstream/LOCK.json"
 
 ALLOWED_FILES=(
+  .github/workflows/android-integrated-host.yml
+  android-dotnet/KiwaFish.AndroidHost.csproj
+  android-dotnet/KiwaFishServerService.cs
   android-dotnet/JellyfinEmbeddedRuntime.cs
   android-dotnet/JellyfinWebViewActivity.cs
   android-dotnet/MainActivity.cs
@@ -18,6 +21,16 @@ ALLOWED_FILES=(
   scripts/apply-jellyfin-android-patches.sh
   kiwafish
 )
+
+TMP_WORKTREE=""
+
+cleanup_tmp_worktree() {
+  if [[ -n "${TMP_WORKTREE:-}" && -d "${TMP_WORKTREE}" ]]; then
+    rm -rf -- "${TMP_WORKTREE}"
+    TMP_WORKTREE=""
+  fi
+}
+trap cleanup_tmp_worktree EXIT
 
 PATCHES=(
   0002-embedded-host-lifecycle.patch
@@ -35,12 +48,10 @@ usage() {
 Uso: ./kiwafish <comando>
 
 Comandos:
-  saf-check     Verifica la secuencia completa de parches (0002-0009) sobre un
-                checkout limpio temporal del SHA fijado de Jellyfin, valida
-                archivos SAF y ejecuta git diff --check sin tocar upstream/jellyfin.
-  saf-publish   Ejecuta saf-check, muestra los archivos fuente permitidos (sin
-                binarios, assets ni submódulos) y pide confirmación antes de
-                hacer commit y push a main.
+  saf-check     Verifica la secuencia de parches Jellyfin y los archivos fuente
+                de integración Android sin tocar upstream/jellyfin.
+  saf-publish   Ejecuta saf-check, muestra la allowlist (sin binarios, assets ni
+                submódulos) y pide confirmación antes de publicar en main.
 EOF
 }
 
@@ -57,15 +68,10 @@ PY
 )"
   echo "Pinned Jellyfin SHA: ${expected_sha}"
 
-  local tmp_worktree
-  tmp_worktree="$(mktemp -d "${TMPDIR:-/tmp}/kiwafish-saf-check.XXXXXX")"
-  cleanup() {
-    rm -rf "${tmp_worktree}"
-  }
-  trap cleanup RETURN
+  TMP_WORKTREE="$(mktemp -d "${TMPDIR:-/tmp}/kiwafish-saf-check.XXXXXX")"
 
-  git -C "${UPSTREAM_DIR}" archive "${expected_sha}" | tar -x -C "${tmp_worktree}"
-  git -C "${tmp_worktree}" init -q
+  git -C "${UPSTREAM_DIR}" archive "${expected_sha}" | tar -x -C "${TMP_WORKTREE}"
+  git -C "${TMP_WORKTREE}" init -q
 
   echo "Aplicando secuencia de parches en checkout limpio temporal..."
   for patch in "${PATCHES[@]}"; do
@@ -89,7 +95,7 @@ PY
   grep -Fq 'ExternalStorageHooks.OpenReadStream' "${tmp_worktree}/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs"
   echo "  OK: símbolos verificados"
 
-  echo "Verificando archivos fuente SAF..."
+  echo "Verificando archivos fuente de integración Android..."
   for f in "${ALLOWED_FILES[@]}"; do
     test -f "${ROOT_DIR}/${f}" || { echo "ERROR: falta archivo requerido: ${f}" >&2; exit 1; }
   done
@@ -109,6 +115,10 @@ cmd_saf_publish() {
     echo "ERROR: debes estar en la rama 'main' (actual: '${branch}')." >&2
     exit 1
   fi
+  if ! git -C "${ROOT_DIR}" diff --cached --quiet; then
+    echo "ERROR: el índice Git ya contiene cambios staged. No se mezclarán con este commit." >&2
+    exit 1
+  fi
 
   cmd_saf_check
 
@@ -125,7 +135,11 @@ cmd_saf_publish() {
   fi
 
   git -C "${ROOT_DIR}" add -- "${ALLOWED_FILES[@]}"
-  git -C "${ROOT_DIR}" commit -m "feat(android): integrate KiwaSync SAF filesystem and Range bridge"
+  if git -C "${ROOT_DIR}" diff --cached --quiet; then
+    echo "No hay cambios en los archivos permitidos; no se creó ningún commit."
+    exit 0
+  fi
+  git -C "${ROOT_DIR}" commit -m "fix(android): harden SAF and release pipeline"
   git -C "${ROOT_DIR}" push origin main
   echo "Publicado en origin/main."
 }

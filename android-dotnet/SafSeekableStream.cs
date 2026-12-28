@@ -44,7 +44,7 @@ internal sealed class SafSeekableStream : Stream
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(buffer);
-        if (offset < 0 || count < 0 || offset + count > buffer.Length)
+        if (offset < 0 || count < 0 || offset > buffer.Length || count > buffer.Length - offset)
             throw new ArgumentOutOfRangeException(nameof(count));
         if (count == 0)
             return 0;
@@ -101,8 +101,8 @@ internal sealed class SafSeekableStream : Stream
         var next = origin switch
         {
             SeekOrigin.Begin => offset,
-            SeekOrigin.Current => _position + offset,
-            SeekOrigin.End => (_length >= 0 ? _length : throw new NotSupportedException("Tamaño SAF desconocido.")) + offset,
+            SeekOrigin.Current => checked(_position + offset),
+            SeekOrigin.End => checked((_length >= 0 ? _length : throw new NotSupportedException("Tamaño SAF desconocido.")) + offset),
             _ => throw new ArgumentOutOfRangeException(nameof(origin))
         };
         if (next < 0)

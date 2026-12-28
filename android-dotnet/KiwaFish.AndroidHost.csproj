@@ -3,9 +3,9 @@
     <TargetFramework>net10.0-android</TargetFramework>
     <OutputType>Exe</OutputType>
     <UseMonoRuntime>true</UseMonoRuntime>
-    <ApplicationId>com.aistudio.kiwafish.kfwsh</ApplicationId>
-    <ApplicationVersion>3</ApplicationVersion>
-    <ApplicationDisplayVersion>0.2.1-android-host</ApplicationDisplayVersion>
+    <ApplicationId>io.github.leaenojqdo.kiwafish</ApplicationId>
+    <ApplicationVersion>103500</ApplicationVersion>
+    <ApplicationDisplayVersion>0.3.0</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>30</SupportedOSPlatformVersion>
     <TargetSdkVersion>33</TargetSdkVersion>
     <AndroidPackageFormats>apk</AndroidPackageFormats>

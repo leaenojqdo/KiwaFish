@@ -35,10 +35,50 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Generate unique Android version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Each run gets a new run_number; run_attempt distinguishes workflow reruns.
+          version_code=$((1000000 + GITHUB_RUN_NUMBER * 10000 + GITHUB_RUN_ATTEMPT))
+          if (( version_code > 2100000000 )); then
+            echo "Generated Android versionCode exceeds Google's maximum." >&2
+            exit 1
+          fi
+          version_name="0.3.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          {
+            echo "code=${version_code}"
+            echo "name=${version_name}"
+          } >> "$GITHUB_OUTPUT"
+          echo "KiwaFish version: ${version_name} (versionCode ${version_code})"
+
       - name: Install Android SDK and pinned NDK
         uses: android-actions/setup-android@v3
         with:
           packages: ndk;27.2.12479018
+
+      - name: Prepare persistent Android release signing key
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing secret: ANDROID_KEYSTORE_BASE64" >&2; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "Missing secret: ANDROID_KEYSTORE_PASSWORD" >&2; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "Missing secret: ANDROID_KEY_PASSWORD" >&2; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "Missing secret: ANDROID_KEY_ALIAS" >&2; exit 1; }
+          key_path="$RUNNER_TEMP/kiwafish-release.p12"
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key_path"
+          test -s "$key_path"
+          keytool -list -keystore "$key_path" -storetype PKCS12 \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          echo "ANDROID_SIGNING_KEYSTORE=$key_path" >> "$GITHUB_ENV"
+          echo "Persistent KiwaFish release keystore validated."
 
       - name: Install .NET SDK
         uses: actions/setup-dotnet@v5
@@ -139,11 +179,22 @@ jobs:
 
       - name: Build .NET Android APK
         shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
           dotnet build android-dotnet/KiwaFish.AndroidHost.csproj \
             --configuration Release \
             -p:TargetSdkVersion=33 \
+            -p:ApplicationVersion=${{ steps.version.outputs.code }} \
+            -p:ApplicationDisplayVersion=${{ steps.version.outputs.name }} \
+            -p:AndroidKeyStore=true \
+            -p:AndroidSigningKeyStore="$ANDROID_SIGNING_KEYSTORE" \
+            -p:AndroidSigningStorePass="$ANDROID_KEYSTORE_PASSWORD" \
+            -p:AndroidSigningKeyAlias="$ANDROID_KEY_ALIAS" \
+            -p:AndroidSigningKeyPass="$ANDROID_KEY_PASSWORD" \
             -p:AndroidBuildApplicationPackage=true \
             -p:EmbedAssembliesIntoApk=true \
             -p:AndroidEnableFastDeployment=false \
@@ -165,20 +216,39 @@ jobs:
           ls -lh "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print 2>/dev/null | sort -V | tail -n 1)"
           test -n "$APKSIGNER"
-          "$APKSIGNER" verify --verbose "$APK"
-          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print 2>/dev/null | sort -V | tail -n 1)"
-          if [ -n "$AAPT" ]; then
-            "$AAPT" dump badging "$APK" > /tmp/kiwafish-apk-badging.txt
-            head -12 /tmp/kiwafish-apk-badging.txt
-            if ! grep -Fq "targetSdkVersion:'33'" /tmp/kiwafish-apk-badging.txt; then
-              echo "APK target SDK does not match declared targetSdkVersion=33." >&2
-              grep -E 'sdkVersion|targetSdkVersion' /tmp/kiwafish-apk-badging.txt >&2 || true
-              exit 1
-            fi
-            echo "Verified APK target SDK: 33"
-          else
-            echo "aapt unavailable; verifying APK entries directly."
+          SIGNER_INFO="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          printf '%s\n' "$SIGNER_INFO"
+          KEY_CERT_SHA256="$(keytool -exportcert -keystore "$ANDROID_SIGNING_KEYSTORE" \
+            -storetype PKCS12 -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | sha256sum | awk '{print $1}')"
+          APK_CERT_SHA256="$(sed -nE 's/.*certificate SHA-256 digest: ([0-9A-Fa-f]+).*/\1/p' <<< "$SIGNER_INFO" | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          test -n "$APK_CERT_SHA256"
+          if [[ "$APK_CERT_SHA256" != "$KEY_CERT_SHA256" ]]; then
+            echo "APK certificate does not match the persistent KiwaFish release keystore." >&2
+            echo "Expected SHA-256: $KEY_CERT_SHA256" >&2
+            echo "APK SHA-256:      $APK_CERT_SHA256" >&2
+            exit 1
           fi
+          echo "Verified APK signer matches the persistent PKCS12 keystore."
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          echo "APK_CERT_SHA256=$APK_CERT_SHA256" >> "$GITHUB_ENV"
+
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print 2>/dev/null | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          "$AAPT" dump badging "$APK" > /tmp/kiwafish-apk-badging.txt
+          head -12 /tmp/kiwafish-apk-badging.txt
+          grep -Fq "package: name='io.github.leaenojqdo.kiwafish'" /tmp/kiwafish-apk-badging.txt || {
+            echo "APK application ID is not the expected GitHub identity." >&2; exit 1;
+          }
+          grep -Fq "versionCode='${{ steps.version.outputs.code }}'" /tmp/kiwafish-apk-badging.txt || {
+            echo "APK versionCode does not match this workflow run." >&2; exit 1;
+          }
+          grep -Fq "versionName='${{ steps.version.outputs.name }}'" /tmp/kiwafish-apk-badging.txt || {
+            echo "APK versionName does not match this workflow run." >&2; exit 1;
+          }
+          grep -Fq "targetSdkVersion:'33'" /tmp/kiwafish-apk-badging.txt || {
+            echo "APK target SDK does not match declared targetSdkVersion=33." >&2; exit 1;
+          }
+          echo "Verified package ID, numeric version, display version and target SDK."
           CONTENTS="$(unzip -Z1 "$APK")"
           echo "APK managed/runtime-related entries:"
           printf '%s\n' "$CONTENTS" | grep -Ei 'assembl|jellyfin|lib/arm64-v8a/' | sed -n '1,160p' || true
@@ -221,11 +291,32 @@ jobs:
           echo "Verified Jellyfin.Server managed payload inside ARM64 ELF: $JELLYFIN_ASSEMBLY_SO"
           printf '%s\n' "$CONTENTS" | grep -E 'assets/jellyfin/(web/index.html|server/ServerSetupApp/index.mstemplate.html|server/wwwroot/api-docs/swagger/custom.css)|(^|/)jellyfin\.dll$|lib/arm64-v8a/' | sed -n '1,50p'
 
-      - name: Upload integrated Android APK
-        if: always()
+      - name: Prepare versioned release artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/release
+          cp "$APK" "artifacts/release/KiwaFish-${{ steps.version.outputs.name }}-android-arm64.apk"
+          cat > artifacts/release/release-info.txt <<EOF
+          Application: KiwaFish
+          Application ID: io.github.leaenojqdo.kiwafish
+          Version: ${{ steps.version.outputs.name }}
+          Version code: ${{ steps.version.outputs.code }}
+          Jellyfin: 12.4
+          ABI: arm64-v8a
+          Signing: persistent PKCS12 release key
+          Certificate SHA-256: $APK_CERT_SHA256
+          EOF
+
+      - name: Upload signed versioned Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: kiwafish-jellyfin-12.4-android-arm64
-          path: android-dotnet/bin/Release/net10.0-android/**/*.apk
-          if-no-files-found: warn
-          retention-days: 7
+          name: kiwafish-${{ steps.version.outputs.name }}-android-arm64
+          path: artifacts/release/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Remove temporary signing key
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/kiwafish-release.p12"

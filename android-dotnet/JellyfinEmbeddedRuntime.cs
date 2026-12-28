@@ -189,17 +189,32 @@ internal static class JellyfinEmbeddedRuntime
 
     public static async Task StopAsync()
     {
-        Program.StopEmbedded();
-        if (_serverTask is not null)
+        await Gate.WaitAsync().ConfigureAwait(false);
+        try
         {
-            var completed = await Task.WhenAny(_serverTask, Task.Delay(TimeSpan.FromSeconds(60))).ConfigureAwait(false);
-            if (completed != _serverTask)
-                throw new TimeoutException("Jellyfin no completó el apagado ordenado en 60 segundos.");
-            await _serverTask.ConfigureAwait(false);
-            _serverTask = null;
+            try
+            {
+                Program.StopEmbedded();
+                if (_serverTask is not null)
+                {
+                    var completed = await Task.WhenAny(_serverTask, Task.Delay(TimeSpan.FromSeconds(60))).ConfigureAwait(false);
+                    if (completed != _serverTask)
+                        throw new TimeoutException("Jellyfin no completó el apagado ordenado en 60 segundos.");
+                    await _serverTask.ConfigureAwait(false);
+                    _serverTask = null;
+                }
+            }
+            finally
+            {
+                // Never leave the loopback media bridge listening after a failed shutdown.
+                _safBridge?.Dispose();
+                _safBridge = null;
+            }
         }
-        _safBridge?.Dispose();
-        _safBridge = null;
+        finally
+        {
+            Gate.Release();
+        }
     }
 
     private static async Task StageServerSetupTemplateAsync(Context context, string root, CancellationToken token)
