@@ -4,8 +4,8 @@
     <OutputType>Exe</OutputType>
     <UseMonoRuntime>true</UseMonoRuntime>
     <ApplicationId>com.aistudio.kiwafish.kfwsh</ApplicationId>
-    <ApplicationVersion>2</ApplicationVersion>
-    <ApplicationDisplayVersion>0.2.0-android-host</ApplicationDisplayVersion>
+    <ApplicationVersion>3</ApplicationVersion>
+    <ApplicationDisplayVersion>0.2.1-android-host</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>30</SupportedOSPlatformVersion>
     <TargetSdkVersion>33</TargetSdkVersion>
     <AndroidPackageFormats>apk</AndroidPackageFormats>

@@ -8,6 +8,8 @@ on:
     paths:
       - .github/workflows/android-integrated-host.yml
       - android-dotnet/BUILD_TRIGGER
+      - engine/patches/**
+      - scripts/apply-jellyfin-android-patches.sh
       - android-dotnet/AndroidManifest.xml
       - android-dotnet/JellyfinEmbeddedRuntime.cs
       - native/ffmpeg/**
@@ -141,6 +143,7 @@ jobs:
           set -euo pipefail
           dotnet build android-dotnet/KiwaFish.AndroidHost.csproj \
             --configuration Release \
+            -p:TargetSdkVersion=33 \
             -p:AndroidBuildApplicationPackage=true \
             -p:EmbedAssembliesIntoApk=true \
             -p:AndroidEnableFastDeployment=false \
@@ -167,6 +170,12 @@ jobs:
           if [ -n "$AAPT" ]; then
             "$AAPT" dump badging "$APK" > /tmp/kiwafish-apk-badging.txt
             head -12 /tmp/kiwafish-apk-badging.txt
+            if ! grep -Fq "targetSdkVersion:'33'" /tmp/kiwafish-apk-badging.txt; then
+              echo "APK target SDK does not match declared targetSdkVersion=33." >&2
+              grep -E 'sdkVersion|targetSdkVersion' /tmp/kiwafish-apk-badging.txt >&2 || true
+              exit 1
+            fi
+            echo "Verified APK target SDK: 33"
           else
             echo "aapt unavailable; verifying APK entries directly."
           fi

@@ -63,6 +63,17 @@ public sealed class MainActivity : Activity
         };
         layout.AddView(open);
 
+        var shareDiagnostics = new Button(this) { Text = "Compartir diagnóstico" };
+        shareDiagnostics.Click += (_, _) =>
+        {
+            var send = new Intent(Intent.ActionSend);
+            send.SetType("text/plain");
+            send.PutExtra(Intent.ExtraSubject, "KiwaFish - diagnóstico Android");
+            send.PutExtra(Intent.ExtraText, KiwaFishDiagnostics.BuildReport(this));
+            StartActivity(Intent.CreateChooser(send, "Compartir diagnóstico de KiwaFish"));
+        };
+        layout.AddView(shareDiagnostics);
+
         layout.AddView(new TextView(this)
         {
             Text = "Acceso local únicamente en esta primera prueba. La interfaz web y el servidor son los componentes upstream de Jellyfin.",
