@@ -78,6 +78,12 @@ internal static class JellyfinEmbeddedRuntime
                 using var response = await client.GetAsync("http://127.0.0.1:8096/health", token).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode) return;
             }
+            // Android's Xamarin HTTP handler can surface a refused loopback
+            // connection as WebException (wrapping Java.Net.ConnectException),
+            // rather than HttpRequestException. During startup this is transient:
+            // Kestrel may simply not be listening yet. Keep polling; the upstream
+            // task/EmbeddedStartupException checks above still surface real failures.
+            catch (System.Net.WebException) { }
             catch (HttpRequestException) { }
             catch (TaskCanceledException) when (!token.IsCancellationRequested) { }
 
@@ -92,6 +98,12 @@ internal static class JellyfinEmbeddedRuntime
                     string.Equals(setupResponse.Content.Headers.ContentType?.MediaType, "text/html", StringComparison.OrdinalIgnoreCase))
                     return;
             }
+            // Android's Xamarin HTTP handler can surface a refused loopback
+            // connection as WebException (wrapping Java.Net.ConnectException),
+            // rather than HttpRequestException. During startup this is transient:
+            // Kestrel may simply not be listening yet. Keep polling; the upstream
+            // task/EmbeddedStartupException checks above still surface real failures.
+            catch (System.Net.WebException) { }
             catch (HttpRequestException) { }
             catch (TaskCanceledException) when (!token.IsCancellationRequested) { }
             await Task.Delay(1000, token).ConfigureAwait(false);
