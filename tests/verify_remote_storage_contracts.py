@@ -63,6 +63,8 @@ checks = {
         and "catch (FileNotFoundException) { return false; }" in catalog
         and "catch (IOException) { return false; }" not in catalog
         and "MethodGetEndpoint" in catalog
+        and 'GetString(item, "id") != server.Id' in catalog
+        and 'authorization.StartsWith("Basic "' in catalog
         and "BaseUrl = string.Empty" in catalog
         and "Authorization = null" in catalog
     ),
