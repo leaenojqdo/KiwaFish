@@ -66,7 +66,7 @@ Comandos:
 EOF
 }
 
-cmd_saf_check() {
+cmd_remote_check() {
   echo "=== KiwaFish Remote Check ==="
   test -f "${LOCK_FILE}"
   test -e "${UPSTREAM_DIR}/.git"
@@ -110,7 +110,7 @@ PY
   grep -Fq 'public bool LengthIsKnown { get; set; } = true;' "${TMP_WORKTREE}/MediaBrowser.Model/IO/FileSystemMetadata.cs"
   grep -Fq 'info.LengthIsKnown' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/ResolverHelper.cs"
   grep -Fq 'file.LengthIsKnown' "${TMP_WORKTREE}/MediaBrowser.Providers/Manager/MetadataService.cs"
-  grep -Fq 'RedactSafBridgeToken(args)' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
+  grep -Fq 'RedactRemoteBridgeToken(args)' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
   grep -Fq 'FFprobe metadata for {PrimaryPath}' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
   grep -Fq 'ExternalStorageHooks.OpenReadStream' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs"
   echo "  OK: símbolos verificados"
@@ -131,7 +131,7 @@ PY
   echo "=== Remote Check OK: todos los parches aplican limpiamente desde ${expected_sha} ==="
 }
 
-cmd_saf_publish() {
+cmd_remote_publish() {
   local branch
   branch="$(git -C "${ROOT_DIR}" branch --show-current)"
   if [[ "${branch}" != "main" ]]; then
@@ -143,7 +143,7 @@ cmd_saf_publish() {
     exit 1
   fi
 
-  cmd_saf_check
+  cmd_remote_check
 
   echo ""
   echo "Archivos permitidos que se incluirán en el commit (nunca binarios, assets ni submódulos):"
@@ -168,7 +168,7 @@ cmd_saf_publish() {
 }
 
 case "${1:-}" in
-  remote-check) cmd_saf_check ;;
-  remote-publish) cmd_saf_publish ;;
+  remote-check) cmd_remote_check ;;
+  remote-publish) cmd_remote_publish ;;
   *) usage; exit 1 ;;
 esac
