@@ -26,6 +26,11 @@ checks = {
         and "HTMLInputElement.prototype, 'value'" in webview
         and "new Event('input', { bubbles: true })" in webview
         and "new Event('change', { bubbles: true })" in webview,
+    "pinned Jellyfin Web source must retain the DOM selector KiwaFish targets":
+        'id="txtDirectoryPickerPath"' in apply_script
+        and "dlg.classList.add('directoryPicker')" in apply_script
+        and "txtDirectoryPickerPath.id === 'txtDirectoryPickerPath'" in apply_script,
+
     "SAF picker JavaScript values are JSON-serialized rather than interpolated raw":
         "JsonSerializer.Serialize(path)" in webview
         and "JsonSerializer.Serialize(name)" in webview
