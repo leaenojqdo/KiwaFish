@@ -173,7 +173,7 @@ internal sealed class RemoteServerCatalog
             entry.Name,
             entry.MimeType,
             entry.Length,
-            entry.LastWriteTimeMs >= 0 ? DateTimeOffset.FromUnixTimeMilliseconds(entry.LastWriteTimeMs).UtcDateTime : DateTime.UnixEpoch,
+            ToUtc(entry.LastWriteTimeMs),
             entry.IsDirectory)).ToArray();
     }
 
