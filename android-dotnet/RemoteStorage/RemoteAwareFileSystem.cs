@@ -60,7 +60,12 @@ internal sealed class RemoteAwareFileSystem : IFileSystem
         if (RemoteServerCatalog.IsVirtualPath(filePath))
             return RemoteServerCatalog.NormalizeVirtualPath(filePath);
         if (RemoteServerCatalog.IsVirtualPath(folderPath))
-            return RemoteServerCatalog.NormalizeVirtualPath($"{folderPath}/{filePath.TrimStart('/', '\\')}");
+        {
+            var combined = RemoteServerCatalog.NormalizeVirtualPath($"{folderPath}/{filePath.TrimStart('/', '\\')}");
+            if (!RemoteServerCatalog.IsVirtualPath(combined))
+                throw new UnauthorizedAccessException("La ruta remota contiene segmentos no permitidos.");
+            return combined;
+        }
         return _inner.MakeAbsolutePath(folderPath, filePath);
     }
 
