@@ -113,7 +113,7 @@ public sealed class JellyfinWebViewActivity : Activity
         try
         {
             _webView.EvaluateJavascript(
-                BuildSafSelectionScript(entry.VirtualPath, entry.DisplayName),
+                BuildSafSelectionScript(entry.VirtualPath),
                 new SafJavascriptCallback(result =>
                 {
                     var inserted = string.Equals(result?.Trim('"'), "filled", StringComparison.Ordinal);
@@ -145,17 +145,16 @@ public sealed class JellyfinWebViewActivity : Activity
         base.OnDestroy();
     }
 
-    private static string BuildSafSelectionScript(string path, string name)
+    private static string BuildSafSelectionScript(string path)
     {
         // Serialize values as JSON literals; never concatenate untrusted SAF names or
         // paths into executable JavaScript. Target Jellyfin 12.4's actual directory picker,
         // not an arbitrary text field such as the dashboard search box.
         var pathJson = System.Text.Json.JsonSerializer.Serialize(path);
-        var nameJson = System.Text.Json.JsonSerializer.Serialize(name);
 
         return $$"""
             (() => {
-                const detail = { path: {{pathJson}}, name: {{nameJson}} };
+                const selectedPath = {{pathJson}};
                 const target = document.querySelector('.directoryPicker #txtDirectoryPickerPath');
                 if (!(target instanceof HTMLInputElement) ||
                     target.disabled || target.readOnly ||
@@ -167,7 +166,7 @@ public sealed class JellyfinWebViewActivity : Activity
                 const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
                 if (!setter) return 'value-setter-unavailable';
 
-                setter.call(target, detail.path);
+                setter.call(target, selectedPath);
                 target.dispatchEvent(new Event('input', { bubbles: true }));
                 target.dispatchEvent(new Event('change', { bubbles: true }));
                 return 'filled';
