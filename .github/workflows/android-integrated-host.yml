@@ -20,6 +20,12 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Validate pinned Jellyfin patches before expensive setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./kiwafish saf-check
+
       - name: Generate unique Android version
         id: version
         shell: bash
@@ -70,12 +76,11 @@ jobs:
         with:
           dotnet-version: 10.0.405
 
-      - name: Preflight pinned upstream and apply verified Android patches
+      - name: Apply verified Android patches to build checkout
         shell: bash
         run: |
           set -euo pipefail
           bash scripts/apply-jellyfin-android-patches.sh
-          ./kiwafish saf-check
 
       - name: Install Android workload
         run: dotnet workload install android --skip-manifest-update

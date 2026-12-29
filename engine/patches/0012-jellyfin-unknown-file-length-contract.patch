@@ -1,17 +1,25 @@
 diff --git a/MediaBrowser.Model/IO/FileSystemMetadata.cs b/MediaBrowser.Model/IO/FileSystemMetadata.cs
 --- a/MediaBrowser.Model/IO/FileSystemMetadata.cs
 +++ b/MediaBrowser.Model/IO/FileSystemMetadata.cs
-@@ -38,1 +38,6 @@
+@@ -38,6 +38,11 @@
          public long Length { get; set; }
-+
-+        /// <summary>
+ 
+         /// <summary>
 +        /// Gets or sets whether <see cref="Length"/> is an exact, known value.
 +        /// </summary>
 +        public bool LengthIsKnown { get; set; } = true;
++
++        /// <summary>
+         /// Gets or sets the last write time UTC.
+         /// </summary>
+         /// <value>The last write time UTC.</value>
 diff --git a/Emby.Server.Implementations/Library/ResolverHelper.cs b/Emby.Server.Implementations/Library/ResolverHelper.cs
 --- a/Emby.Server.Implementations/Library/ResolverHelper.cs
 +++ b/Emby.Server.Implementations/Library/ResolverHelper.cs
-@@ -156,4 +156,4 @@
+@@ -153,7 +153,7 @@
+                 item.DateCreated = DateTime.UtcNow;
+             }
+ 
 -            if (info is not null && !info.IsDirectory)
 +            if (info is not null && !info.IsDirectory && info.LengthIsKnown)
              {
@@ -20,9 +28,12 @@ diff --git a/Emby.Server.Implementations/Library/ResolverHelper.cs b/Emby.Server
 diff --git a/MediaBrowser.Providers/Manager/MetadataService.cs b/MediaBrowser.Providers/Manager/MetadataService.cs
 --- a/MediaBrowser.Providers/Manager/MetadataService.cs
 +++ b/MediaBrowser.Providers/Manager/MetadataService.cs
-@@ -251,4 +251,4 @@
--                            if (!file.IsDirectory)
-+                            if (!file.IsDirectory && file.LengthIsKnown)
-                             {
-                                 item.Size = file.Length;
-                             }
+@@ -248,7 +248,7 @@
+                     {
+                         item.DateModified = file.LastWriteTimeUtc;
+ 
+-                        if (!file.IsDirectory)
++                        if (!file.IsDirectory && file.LengthIsKnown)
+                         {
+                             item.Size = file.Length;
+                         }
