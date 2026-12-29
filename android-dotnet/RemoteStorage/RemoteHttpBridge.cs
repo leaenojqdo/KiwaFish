@@ -239,7 +239,11 @@ internal sealed class RemoteHttpBridge : IDisposable
                     var toRead = (int)Math.Min(buffer.Length, remaining);
                     var read = await remoteStream.ReadAsync(buffer.AsMemory(0, toRead), serverToken).ConfigureAwait(false);
                     if (read <= 0)
+                    {
+                        if (remaining != long.MaxValue && remaining > 0)
+                            throw new EndOfStreamException("El servidor rclone terminó la respuesta antes del tamaño anunciado.");
                         break;
+                    }
                     await stream.WriteAsync(buffer.AsMemory(0, read), serverToken).ConfigureAwait(false);
                     payloadBytes += read;
                     if (remaining != long.MaxValue)
@@ -251,19 +255,23 @@ internal sealed class RemoteHttpBridge : IDisposable
             }
             catch (FileNotFoundException ex)
             {
-                responseStatus = 404;
-                _provider.Log($"REMOTE HTTP failed method={requestMethod ?? "?"} path='{safePathForLog}' status=404 bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}");
-                try
+                var canWriteErrorResponse = responseStatus == 0;
+                if (canWriteErrorResponse) responseStatus = 404;
+                _provider.Log($"REMOTE HTTP failed method={requestMethod ?? "?"} path='{safePathForLog}' status={(canWriteErrorResponse ? 404 : responseStatus)} bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}");
+                if (canWriteErrorResponse)
                 {
-                    await WriteStatusAsync(stream, 404, "Not Found", "Archivo remoto no encontrado.", serverToken).ConfigureAwait(false);
+                    try { await WriteStatusAsync(stream, 404, "Not Found", "Archivo remoto no encontrado.", serverToken).ConfigureAwait(false); } catch { }
                 }
-                catch { }
             }
             catch (IOException ex)
             {
-                responseStatus = 503;
-                _provider.Log($"REMOTE HTTP failed method={requestMethod ?? "?"} path='{safePathForLog}' status=503 bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}");
-                try { await WriteStatusAsync(stream, 503, "Service Unavailable", "Servidor remoto no disponible.", serverToken).ConfigureAwait(false); } catch { }
+                var canWriteErrorResponse = responseStatus == 0;
+                if (canWriteErrorResponse) responseStatus = 503;
+                _provider.Log($"REMOTE HTTP failed method={requestMethod ?? "?"} path='{safePathForLog}' status={(canWriteErrorResponse ? 503 : responseStatus)} bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}");
+                if (canWriteErrorResponse)
+                {
+                    try { await WriteStatusAsync(stream, 503, "Service Unavailable", "Servidor remoto no disponible.", serverToken).ConfigureAwait(false); } catch { }
+                }
             }
             catch (OperationCanceledException ex)
             {
