@@ -150,6 +150,7 @@ internal sealed class RemoteHttpRangeStream : Stream
             AllowAutoRedirect = false,
             AutomaticDecompression = DecompressionMethods.None,
             UseCookies = false,
+            UseProxy = false,
         };
         return new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
     }
