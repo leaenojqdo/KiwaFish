@@ -102,7 +102,7 @@ public sealed class MainActivity : Activity
                 send.PutExtra(Intent.ExtraSubject, "KiwaFish - diagnóstico Android");
                 send.PutExtra(Intent.ExtraText, "Adjunto el informe de diagnóstico completo de KiwaFish.");
                 send.PutExtra(Intent.ExtraStream, reportUri);
-                send.SetClipData(ClipData.NewUri(ContentResolver, "Diagnóstico KiwaFish", reportUri));
+                send.ClipData = ClipData.NewUri(ContentResolver, "Diagnóstico KiwaFish", reportUri);
                 send.AddFlags(ActivityFlags.GrantReadUriPermission);
                 StartActivity(Intent.CreateChooser(send, "Compartir diagnóstico de KiwaFish"));
             }
