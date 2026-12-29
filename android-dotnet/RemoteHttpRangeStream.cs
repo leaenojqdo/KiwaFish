@@ -83,9 +83,6 @@ internal sealed class RemoteHttpRangeStream : Stream
     public override void SetLength(long value) => throw new NotSupportedException();
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
-    private void EnsureResponse()
-        => EnsureResponseAsync(CancellationToken.None).GetAwaiter().GetResult();
-
     private async Task EnsureResponseAsync(CancellationToken cancellationToken)
     {
         if (_input is not null) return;
