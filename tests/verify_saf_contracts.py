@@ -130,7 +130,10 @@ checks = {
         and "omitted={omitted}" in filesystem
         and "SAF ENUM entry" not in filesystem
         and "SAF ENUM cache-hit" not in filesystem
-        and "var listing = string.Join" not in filesystem,
+        and "SAF ENUM query-start" not in filesystem
+        and "var listing = string.Join" not in filesystem
+        and "if (timer.ElapsedMilliseconds >= 250 || results.Count >= 500)" in filesystem
+        and "if (recursive || timer.ElapsedMilliseconds >= 250 || results.Count >= 500)" in filesystem,
     "successful per-file existence and metadata checks do not flood diagnostics":
         "SAF FS file-exists" not in filesystem
         and "SAF FS info path='{normalized}' exists=" not in filesystem,
