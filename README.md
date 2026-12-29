@@ -13,9 +13,9 @@ Hitos comprobados en un Motorola Moto E32 con Android 11:
 - Las API de Jellyfin atendieron solicitudes HTTP locales.
 - FFmpeg y FFprobe Android ARM64 ejecutaron correctamente sus comprobaciones `-version`.
 
-Estos hitos corresponden a una compilación anterior a los cambios SAF descritos más abajo; la última run exitosa no incluye esta revisión del código. La siguiente compilación debe iniciarse manualmente para validar los cambios nuevos.
+Estos hitos corresponden a una compilación anterior a los cambios de almacenamiento remoto descritos más abajo; la última run exitosa no incluye esta revisión del código. La siguiente compilación debe iniciarse manualmente para validar los cambios nuevos.
 
-Esto **no equivale todavía a declarar Jellyfin completamente funcional**. Falta validar sistemáticamente el ciclo completo de bibliotecas, escaneo, metadatos, plugins, Direct Play, transcodificación, acceso LAN y almacenamiento SAF/remoto. El servidor probado hasta ahora escucha solo en loopback.
+Esto **no equivale todavía a declarar Jellyfin completamente funcional**. Falta validar sistemáticamente el ciclo completo de bibliotecas, escaneo, metadatos, plugins, Direct Play, transcodificación, acceso LAN y almacenamiento remoto. El servidor probado hasta ahora escucha solo en loopback.
 
 ## Una sola ruta de ejecución
 
@@ -36,22 +36,24 @@ No se debe copiar el prototipo Kotlin al APK ni crear un segundo Jellyfin host. 
 - Direct Play como comportamiento preferido; la transcodificación debe seguir disponible y ser configurable, no eliminarse.
 - No usar root, proot, rootfs, contenedores ni un servidor externo.
 - Las rutas locales que Jellyfin ya admite deben seguir funcionando sin cambios.
-- Las ubicaciones SAF/remotas serán una opción adicional, nunca un reemplazo del explorador y las rutas normales de Jellyfin.
+- Las ubicaciones remotas de KiwaSync serán una opción adicional, nunca un reemplazo del explorador y las rutas normales de Jellyfin.
 - No afirmar compatibilidad funcional basándose solo en una compilación. Se requiere prueba en dispositivo.
 
-## Almacenamiento Android y KiwaSync
+## Almacenamiento remoto y KiwaSync
 
-La integración SAF está implementada como una opción adicional del cliente KiwaFish ejecutado en Android:
-- El explorador de rutas original de Jellyfin permanece disponible para todos los clientes.
-- Solo el WebView local de KiwaFish muestra `+ SAF (KiwaSync)`; la selección se realiza con el selector nativo de Android.
-- La ruta se inserta en el campo real del `DirectoryBrowser` Jellyfin 12.4 y se dejan actuar sus eventos de listado/validación.
-- Si Jellyfin Web se abre desde una laptop u otro dispositivo, no se intenta abrir el selector del teléfono servidor: se mantiene el flujo normal de Jellyfin.
-- KiwaSync ya publica servidores HTTP/WebDAV activos como raíces de su `DocumentsProvider`. KiwaFish conserva la referencia SAF aunque KiwaSync se detenga temporalmente.
+KiwaFish ya no depende de Android Storage Access Framework, DocumentsProvider, URI grants ni permisos persistentes. La integración con KiwaSync usa un proveedor IPC privado y un filesystem virtual propio:
 
-KiwaFish registra la URI persistente y expone una ruta virtual al `IFileSystem` upstream. El puente de medios usa descriptores SAF y HTTP Range para FFmpeg/FFprobe cuando el proveedor permite tamaño y seek verificables; si entrega un descriptor no seekable, se transmite secuencialmente y se ignora Range. La integración de código está hecha, pero el escaneo y la reproducción completos aún deben validarse de extremo a extremo en dispositivo. Ver `docs/SAF_ANDROID_LIBRARY_SELECTION.md`.
+- KiwaSync conserva su `DocumentsProvider` para el resto de Android, pero KiwaFish no lo consume.
+- Un `ContentProvider.call()` separado entrega a KiwaFish únicamente servidores HTTP/WebDAV activos de KiwaSync. Valida el UID y el paquete llamante; los encabezados de autenticación se transfieren en memoria y no se registran.
+- KiwaFish presenta los servidores como rutas estables `/kiwafish-remote/<serverId>/...` mediante su adaptador `IFileSystem` de Jellyfin.
+- El listado y los metadatos se consultan a través de la lógica HTTP/WebDAV ya probada en KiwaSync. Las lecturas de medios usan HTTP Range hacia el endpoint loopback de rclone.
+- FFmpeg/FFprobe acceden a un puente HTTP loopback con token aleatorio por proceso; las credenciales Basic Auth nunca aparecen en rutas ni argumentos de procesos.
+- El selector nativo `+ Remoto` muestra los servidores activos y escribe la ruta virtual en el campo real del selector de carpetas Jellyfin 12.4. No altera el explorador normal ni las sesiones web remotas.
+- WebDAV y HTTP usan HTTP claro en esta etapa; HTTPS queda fuera del alcance actual.
 
-La integración de biblioteca y reproducción todavía requiere pruebas funcionales de extremo a extremo con KiwaSync activo/detenido, escaneo, FFprobe, Direct Play, seek y transcodificación en dispositivo; no se debe interpretar una compilación correcta como validación de esos escenarios.
+La arquitectura se separa en `RemoteServerCatalog`, `RemoteHttpRangeStream`, `RemoteHttpBridge` y `RemoteAwareFileSystem`. La comunicación con KiwaSync se mantiene fuera de los hooks Jellyfin para que, si cambia el servidor upstream, solo haya que adaptar la capa `IFileSystem`/hooks y no reescribir los clientes HTTP ni el catálogo IPC.
 
+La integración de código aún necesita una compilación y pruebas en dispositivo. No declarar escaneo, FFprobe, Direct Play, seek ni transcodificación como confirmados hasta probarlos de extremo a extremo con KiwaSync activo, detenido y reactivado.
 ## Construcción
 
 El workflow integrado compila Jellyfin Server/Web 12.4 y el host Android ARM64. Los submódulos deben estar fijados según `upstream/LOCK.json`. No se debe lanzar una Actions run para probar hipótesis pequeñas: primero revisar el código y los gates previsibles, y luego realizar una única compilación deliberada.
@@ -60,7 +62,7 @@ El workflow integrado compila Jellyfin Server/Web 12.4 y el host Android ARM64. 
 
 - [Decisión de host Android](docs/ANDROID_DOTNET_HOST_BRIDGE.md)
 - [Estado de la compilación integrada](docs/INTEGRATED_HOST_BUILD_STATUS.md)
-- [Diseño SAF y selección de bibliotecas](docs/SAF_ANDROID_LIBRARY_SELECTION.md)
+- [Diseño de almacenamiento remoto y selección de bibliotecas](docs/REMOTE_ANDROID_LIBRARY_SELECTION.md)
 - [Investigación Android](docs/ANDROID_FEASIBILITY.md)
 - [Parches upstream](engine/patches/README.md)
 
