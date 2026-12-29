@@ -31,7 +31,7 @@ diff --git a/MediaBrowser.Providers/Manager/MetadataService.cs b/MediaBrowser.Pr
 @@ -248,7 +248,7 @@
                          {
                              item.DateModified = file.LastWriteTimeUtc;
-
+ 
 -                            if (!file.IsDirectory)
 +                            if (!file.IsDirectory && file.LengthIsKnown)
                              {
