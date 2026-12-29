@@ -50,7 +50,12 @@ fi
 
 test -f "${UPSTREAM_DIR}/LICENSE"
 test -f "${UPSTREAM_DIR}/Jellyfin.sln"
-echo "Verified Jellyfin Server ${actual} and Web ${actual_web} (${actual_web_version})."
+# The native SAF action targets this exact Jellyfin Web 12.4 directory picker field.
+web_directory_browser="${WEB_DIR}/src/components/directorybrowser/directorybrowser.js"
+grep -Fq 'id="txtDirectoryPickerPath"' "${web_directory_browser}"
+grep -Fq "dlg.classList.add('directoryPicker')" "${web_directory_browser}"
+grep -Fq "txtDirectoryPickerPath.id === 'txtDirectoryPickerPath'" "${web_directory_browser}"
+echo "Verified Jellyfin Server ${actual} and Web ${actual_web} (${actual_web_version}) plus SAF picker DOM contract."
 
 patches=(
   0002-embedded-host-lifecycle.patch
