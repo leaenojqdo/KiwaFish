@@ -78,7 +78,8 @@ public sealed class JellyfinWebViewActivity : Activity
         _pickRemote.Enabled = false;
         try
         {
-            var servers = await Task.Run(() => _remoteCatalog.GetServers(forceRefresh: true));
+            var servers = (await Task.Run(() => _remoteCatalog.GetServers(forceRefresh: true)))
+                .Where(server => server.IsActive).ToArray();
             if (servers.Count == 0)
             {
                 Toast.MakeText(this,
