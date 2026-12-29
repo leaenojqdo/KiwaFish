@@ -109,7 +109,7 @@ public sealed class JellyfinWebViewActivity : Activity
                     var inserted = string.Equals(result?.Trim('"'), "filled", StringComparison.Ordinal);
                     var message = inserted
                         ? "Ruta SAF insertada en el campo activo de Jellyfin y copiada al portapapeles."
-                        : "Carpeta SAF registrada y ruta copiada. Para insertarla, enfoca primero el campo Ruta y vuelve a pulsar + SAF.";
+                        : "Carpeta SAF registrada y ruta copiada. Abre el selector de carpetas de Jellyfin y pulsa + SAF con ese selector abierto.";
                     Toast.MakeText(this, message, ToastLength.Long)?.Show();
                     KiwaFishDiagnostics.Append(this, $"SAF WEBVIEW selection delivered inserted={inserted} result={result ?? "null"} path='{entry.VirtualPath}'");
                 }));
