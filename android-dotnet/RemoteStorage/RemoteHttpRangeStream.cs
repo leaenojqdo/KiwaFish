@@ -59,7 +59,10 @@ internal sealed class RemoteHttpRangeStream : Stream
         await EnsureResponseAsync(readTimeout.Token).ConfigureAwait(false);
         var count = _length >= 0 ? (int)Math.Min(buffer.Length, _length - _position) : buffer.Length;
         var read = await _input!.ReadAsync(buffer[..count], readTimeout.Token).ConfigureAwait(false);
-        if (read > 0) _position += read;
+        if (read > 0)
+            _position += read;
+        else if (_length >= 0 && _position < _length)
+            throw new EndOfStreamException("El servidor rclone terminó el archivo antes del tamaño anunciado.");
         return read;
     }
 
@@ -113,6 +116,7 @@ internal sealed class RemoteHttpRangeStream : Stream
         var contentRange = response.Content.Headers.ContentRange;
         var rangeValid = !CanSeek ||
             (contentRange?.From == _position &&
+             contentRange.To == _length - 1 &&
              (contentRange.Length is null || contentRange.Length == _length));
         if (!valid || !encodingValid || !rangeValid)
         {
