@@ -104,6 +104,7 @@ checks = {
         and "Accept-Ranges: bytes" in bridge
         and "El servidor rclone terminó la respuesta antes del tamaño anunciado." in bridge
         and "responseStatus == 0" in bridge
+        and "doc.MimeType.Any(ch => ch is '\\r' or '\\n')" in bridge
     ),
     "native bridge never logs Authorization values or credentials": (
         "Authorization" not in bridge
