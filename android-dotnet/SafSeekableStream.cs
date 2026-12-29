@@ -213,7 +213,7 @@ internal sealed class SafSeekableStream : Stream
             _ = Os.Lseek(descriptor, 0, OsConstants.SeekCur);
             return true;
         }
-        catch (ErrnoException ex) when (ex.Errno == OsConstants.Espipe || ex.Errno == OsConstants.Einval)
+        catch (ErrnoException ex) when (IsRandomAccessUnsupported(ex))
         {
             return false;
         }
