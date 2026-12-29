@@ -194,6 +194,12 @@ internal sealed class RemoteServerCatalog
         {
             using var document = JsonDocument.Parse(result.GetString("endpoint_json") ?? "{}");
             var item = document.RootElement;
+            if (GetString(item, "id") != server.Id ||
+                GetString(item, "protocol") != server.Protocol ||
+                !item.TryGetProperty("active", out var activeValue) ||
+                activeValue.ValueKind != JsonValueKind.True)
+                throw new IOException("KiwaSync resolvió un servidor distinto o inactivo.");
+
             var baseUrl = GetString(item, "baseUrl");
             if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpoint) ||
                 endpoint.Scheme != Uri.UriSchemeHttp ||
@@ -204,12 +210,18 @@ internal sealed class RemoteServerCatalog
                 endpoint.Port <= 0)
                 throw new IOException("KiwaSync devolvió un endpoint remoto no válido.");
 
+            var authorization = item.TryGetProperty("authorization", out var auth) && auth.ValueKind == JsonValueKind.String
+                ? auth.GetString()
+                : null;
+            if (authorization is not null &&
+                (!authorization.StartsWith("Basic ", StringComparison.Ordinal) ||
+                 authorization.Any(ch => ch is '\\r' or '\\n')))
+                throw new IOException("KiwaSync devolvió un encabezado de autenticación no válido.");
+
             resolved = server with
             {
                 BaseUrl = endpoint.ToString().TrimEnd('/') + "/",
-                Authorization = item.TryGetProperty("authorization", out var auth) && auth.ValueKind == JsonValueKind.String
-                    ? auth.GetString()
-                    : null,
+                Authorization = authorization,
             };
         }
         catch (IOException) { throw; }
