@@ -116,7 +116,7 @@ checks = {
     "build remains manual-only and remote preflight runs before expensive setup": (
         "workflow_dispatch:" in workflow
         and "bash ./kiwafish remote-check" in workflow
-        and "on:\\n  push:" not in workflow
+        and "on:\n  push:" not in workflow
     ),
 }
 
