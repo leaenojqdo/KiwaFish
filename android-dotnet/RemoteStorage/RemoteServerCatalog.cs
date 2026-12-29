@@ -269,12 +269,16 @@ internal sealed class RemoteServerCatalog
         while (true)
         {
             var result = Call(MethodListChildren, serverId, relativePath, offset, PageSize);
+            RemoteEntry[] pageEntries;
             try
             {
                 using var document = JsonDocument.Parse(result.GetString("entries_json") ?? "[]");
-                entries.AddRange(document.RootElement.EnumerateArray().Select(ParseEntry));
+                pageEntries = document.RootElement.EnumerateArray().Select(ParseEntry).ToArray();
+                if (pageEntries.Length > PageSize)
+                    throw new IOException("KiwaSync excedió el tamaño máximo de página remota.");
+                entries.AddRange(pageEntries);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not IOException)
             {
                 throw new IOException("KiwaSync devolvió un listado remoto no válido.", ex);
             }
@@ -282,7 +286,7 @@ internal sealed class RemoteServerCatalog
             if (!result.GetBoolean("has_more"))
                 break;
             var nextOffset = result.GetInt("next_offset");
-            if (nextOffset <= offset || nextOffset - offset > PageSize)
+            if (pageEntries.Length == 0 || nextOffset != offset + pageEntries.Length)
                 throw new IOException("KiwaSync devolvió un cursor de listado remoto no válido.");
             offset = nextOffset;
         }
