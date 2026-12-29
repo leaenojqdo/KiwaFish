@@ -60,6 +60,12 @@ internal sealed class RemoteServerCatalog
         {
             if (!forceRefresh && _expiresUtc > DateTime.UtcNow)
                 return _servers;
+            _expiresUtc = DateTime.MinValue;
+            _servers = _servers.Select(server => server with
+            {
+                BaseUrl = string.Empty,
+                Authorization = null,
+            }).ToArray();
             var uri = Android.Net.Uri.Parse($"content://{Authority}")
                 ?? throw new IOException("URI IPC de KiwaSync no válida.");
             var resolver = _context.ContentResolver
