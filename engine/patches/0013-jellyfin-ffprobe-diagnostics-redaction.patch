@@ -1,7 +1,7 @@
 diff --git a/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs b/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
 --- a/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
 +++ b/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
-@@ -541,7 +541,7 @@
+@@ -541,6 +541,6 @@
                  EnableRaisingEvents = true
              };
  
@@ -63,7 +63,7 @@ diff --git a/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs b/MediaBrowser.M
 +        }
 +
          /// <inheritdoc />
-@@ -641,7 +674,7 @@
+@@ -641,6 +674,6 @@
                  }
                  catch (Exception ex)
                  {
