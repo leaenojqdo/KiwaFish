@@ -76,6 +76,12 @@ internal static class SafLibraryRegistry
     public static SafRootEntry Register(Context context, Android.Net.Uri treeUri, string? displayName = null)
     {
         var uriString = treeUri.ToString() ?? throw new ArgumentException("El URI SAF está vacío.", nameof(treeUri));
+        var resolver = context.ContentResolver ?? throw new InvalidOperationException("ContentResolver no está disponible.");
+        var hasPersistedReadGrant = resolver.PersistedUriPermissions.Any(permission =>
+            string.Equals(permission.Uri?.ToString(), uriString, StringComparison.Ordinal) && permission.IsReadPermission);
+        if (!hasPersistedReadGrant)
+            throw new UnauthorizedAccessException("Android no confirmó un permiso SAF de lectura persistente para esta carpeta.");
+
         var authority = treeUri.Authority ?? string.Empty;
         var id = ComputeStableId(uriString);
         var resolvedName = string.IsNullOrWhiteSpace(displayName)
