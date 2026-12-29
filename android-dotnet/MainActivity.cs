@@ -141,7 +141,8 @@ public sealed class MainActivity : Activity
 
         try
         {
-            ContentResolver?.TakePersistableUriPermission(treeUri, ActivityFlags.GrantReadUriPermission);
+            var resolver = ContentResolver ?? throw new InvalidOperationException("ContentResolver no está disponible.");
+            resolver.TakePersistableUriPermission(treeUri, ActivityFlags.GrantReadUriPermission);
             var entry = SafLibraryRegistry.Register(this, treeUri);
             var clipboard = (ClipboardManager?)GetSystemService(ClipboardService);
             clipboard?.PrimaryClip = ClipData.NewPlainText("KiwaFish SAF Path", entry.VirtualPath);
