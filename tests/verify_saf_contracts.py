@@ -40,6 +40,12 @@ checks = {
         "_sequentialOnly = !CanUseRandomAccess(_fd)" in stream
         and "if (_sequentialOnly)\n            return ReadSequential(buffer, offset, toRead);" in stream
         and "private int ReadSequential(" in stream,
+    "seek fallback handles Android unsupported-operation errno variants":
+        "IsRandomAccessUnsupported(ex)" in stream
+        and "OsConstants.Enotsup" in stream
+        and "OsConstants.Eopnotsupp" in stream
+        and "OsConstants.Enosys" in stream,
+
     "SAF bridge advertises byte ranges only when the opened descriptor can seek":
         "var supportsRanges = totalLength >= 0 && safStream.CanSeek;" in bridge
         and 'headers.ContainsKey("Range") && !supportsRanges' in bridge
