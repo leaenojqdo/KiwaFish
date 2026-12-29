@@ -1,0 +1,216 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using Android.Content;
+using Android.OS;
+
+namespace KiwaFish.AndroidHost;
+
+internal sealed record RemoteServerInfo(
+    string Id,
+    string Name,
+    string Protocol,
+    string BaseUrl,
+    string? Authorization);
+
+internal sealed record RemoteEntry(
+    string Name,
+    string RelativePath,
+    bool IsDirectory,
+    long Length,
+    long LastWriteTimeMs,
+    string MimeType);
+
+internal sealed record RemoteDocumentInfo(
+    string ServerId,
+    string VirtualPath,
+    string RelativePath,
+    string Name,
+    string MimeType,
+    long Length,
+    DateTime LastWriteTimeUtc,
+    bool IsDirectory);
+
+/// <summary>
+/// Discovers KiwaSync's active rclone HTTP/WebDAV servers through its private
+/// ContentProvider IPC contract. No SAF URI, grant or DocumentsContract is involved.
+/// </summary>
+internal sealed class RemoteServerCatalog
+{
+    public const string VirtualRootPrefix = "/kiwafish-remote";
+    private const string Authority = "com.aistudio.kiwasync.kwrcln.kiwafish";
+    private const string PackageName = "com.aistudio.kiwasync.kwrcln";
+    private const string MethodListServers = "listActiveServers";
+    private const string MethodListChildren = "listChildren";
+    private const string MethodStat = "statEntry";
+
+    private readonly Context _context;
+    private readonly object _sync = new();
+    private IReadOnlyList<RemoteServerInfo> _servers = [];
+    private DateTime _expiresUtc = DateTime.MinValue;
+
+    public RemoteServerCatalog(Context context) => _context = context.ApplicationContext ?? context;
+
+    public IReadOnlyList<RemoteServerInfo> GetServers(bool forceRefresh = false)
+    {
+        lock (_sync)
+        {
+            if (!forceRefresh && _expiresUtc > DateTime.UtcNow)
+                return _servers;
+            var uri = Android.Net.Uri.Parse($"content://{Authority}")
+                ?? throw new IOException("URI IPC de KiwaSync no válida.");
+            var resolver = _context.ContentResolver
+                ?? throw new IOException("ContentResolver no está disponible.");
+            using var result = resolver.Call(uri, MethodListServers, null, null)
+                ?? throw new IOException("KiwaSync no respondió al catálogo remoto.");
+            var json = result.GetString("servers_json") ?? "[]";
+            using var document = JsonDocument.Parse(json);
+            var parsed = new List<RemoteServerInfo>();
+            foreach (var item in document.RootElement.EnumerateArray())
+            {
+                var id = GetString(item, "id");
+                var protocol = GetString(item, "protocol");
+                var baseUrl = GetString(item, "baseUrl");
+                if (string.IsNullOrWhiteSpace(id) ||
+                    (protocol != "http" && protocol != "webdav") ||
+                    !Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpoint) ||
+                    endpoint.Scheme != Uri.UriSchemeHttp ||
+                    (endpoint.Host != "127.0.0.1" && endpoint.Host != "::1"))
+                    continue;
+                parsed.Add(new RemoteServerInfo(
+                    id,
+                    GetString(item, "name"),
+                    protocol,
+                    endpoint.ToString().TrimEnd('/') + "/",
+                    item.TryGetProperty("authorization", out var auth) && auth.ValueKind == JsonValueKind.String
+                        ? auth.GetString()
+                        : null));
+            }
+            _servers = parsed;
+            _expiresUtc = DateTime.UtcNow.AddSeconds(2);
+            return _servers;
+        }
+    }
+
+    public RemoteDocumentInfo ResolveDocument(string virtualPath)
+    {
+        if (!TryParseVirtualPath(virtualPath, out var serverId, out var relativePath))
+            throw new FileNotFoundException($"Ruta remota no válida: {virtualPath}");
+        var server = GetServers().FirstOrDefault(s => s.Id == serverId)
+            ?? GetServers(forceRefresh: true).FirstOrDefault(s => s.Id == serverId)
+            ?? throw new FileNotFoundException("El servidor remoto ya no está activo en KiwaSync.");
+
+        var entry = CallEntryMethod(serverId, relativePath, MethodStat);
+        return new RemoteDocumentInfo(
+            serverId,
+            BuildVirtualPath(serverId, relativePath),
+            relativePath,
+            relativePath.Length == 0 ? server.Name : entry.Name,
+            entry.MimeType,
+            entry.Length,
+            entry.LastWriteTimeMs >= 0 ? DateTimeOffset.FromUnixTimeMilliseconds(entry.LastWriteTimeMs).UtcDateTime : DateTime.UnixEpoch,
+            entry.IsDirectory);
+    }
+
+    public IReadOnlyList<RemoteDocumentInfo> ListChildren(RemoteDocumentInfo directory)
+    {
+        if (!directory.IsDirectory)
+            return [];
+        var server = FindServer(directory.ServerId);
+        var entries = CallChildren(directory.ServerId, directory.RelativePath);
+        return entries.Select(entry => new RemoteDocumentInfo(
+            directory.ServerId,
+            BuildVirtualPath(directory.ServerId, entry.RelativePath),
+            entry.RelativePath,
+            entry.Name,
+            entry.MimeType,
+            entry.Length,
+            entry.LastWriteTimeMs >= 0 ? DateTimeOffset.FromUnixTimeMilliseconds(entry.LastWriteTimeMs).UtcDateTime : DateTime.UnixEpoch,
+            entry.IsDirectory)).ToArray();
+    }
+
+    public RemoteServerInfo FindServer(string serverId) =>
+        GetServers().FirstOrDefault(s => s.Id == serverId)
+        ?? GetServers(forceRefresh: true).FirstOrDefault(s => s.Id == serverId)
+        ?? throw new FileNotFoundException("El servidor remoto ya no está activo en KiwaSync.");
+
+    public static bool IsVirtualPath(string? path) =>
+        TryParseVirtualPath(path, out _, out _);
+
+    public static bool TryParseVirtualPath(string? path, out string serverId, out string relativePath)
+    {
+        serverId = string.Empty;
+        relativePath = string.Empty;
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        var normalized = path.Replace('\\', '/');
+        while (normalized.Contains("//", StringComparison.Ordinal))
+            normalized = normalized.Replace("//", "/", StringComparison.Ordinal);
+        normalized = normalized.TrimEnd('/');
+        if (normalized == VirtualRootPrefix) return true;
+        var prefix = VirtualRootPrefix + "/";
+        if (!normalized.StartsWith(prefix, StringComparison.Ordinal)) return false;
+        var rest = normalized[prefix.Length..];
+        var slash = rest.IndexOf('/');
+        serverId = slash < 0 ? rest : rest[..slash];
+        relativePath = slash < 0 ? string.Empty : rest[(slash + 1)..];
+        if (!System.Text.RegularExpressions.Regex.IsMatch(serverId, "^[ui]_[a-z0-9-]+$")) return false;
+        return ValidateRelativePath(relativePath);
+    }
+
+    public static string BuildVirtualPath(string serverId, string relativePath) =>
+        relativePath.Length == 0 ? $"{VirtualRootPrefix}/{serverId}" : $"{VirtualRootPrefix}/{serverId}/{relativePath}";
+
+    private IReadOnlyList<RemoteEntry> CallChildren(string serverId, string relativePath)
+    {
+        var result = Call(MethodListChildren, serverId, relativePath);
+        using var document = JsonDocument.Parse(result.GetString("entries_json") ?? "[]");
+        return document.RootElement.EnumerateArray().Select(ParseEntry).ToArray();
+    }
+
+    private RemoteEntry CallEntryMethod(string serverId, string relativePath, string method)
+    {
+        var result = Call(method, serverId, relativePath);
+        using var document = JsonDocument.Parse(result.GetString("entry_json") ?? "{}");
+        return ParseEntry(document.RootElement);
+    }
+
+    private Bundle Call(string method, string serverId, string relativePath)
+    {
+        if (!ValidateRelativePath(relativePath))
+            throw new FileNotFoundException("La ruta remota contiene segmentos no permitidos.");
+        var uri = Android.Net.Uri.Parse($"content://{Authority}")
+            ?? throw new IOException("URI IPC de KiwaSync no válida.");
+        var extras = new Bundle();
+        extras.PutString("server_id", serverId);
+        extras.PutString("relative_path", relativePath);
+        var resolver = _context.ContentResolver
+            ?? throw new IOException("ContentResolver no está disponible.");
+        return resolver.Call(uri, method, null, extras)
+            ?? throw new IOException("KiwaSync no respondió a la consulta remota.");
+    }
+
+    private static RemoteEntry ParseEntry(JsonElement item) => new(
+        GetString(item, "name"),
+        GetString(item, "relativePath"),
+        item.TryGetProperty("isDirectory", out var dir) && dir.ValueKind == JsonValueKind.True,
+        GetLong(item, "size"),
+        GetLong(item, "lastModified"),
+        GetString(item, "mimeType"));
+
+    private static string GetString(JsonElement item, string name) =>
+        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? string.Empty
+            : string.Empty;
+
+    private static long GetLong(JsonElement item, string name) =>
+        item.TryGetProperty(name, out var value) && value.TryGetInt64(out var number) ? number : -1L;
+
+    private static bool ValidateRelativePath(string path)
+    {
+        if (path.Contains('\\') || path.Contains('\0')) return false;
+        if (path.Length == 0) return true;
+        return path.Split('/').All(part =>
+            part.Length > 0 && part != "." && part != ".." &&
+            !part.Any(ch => ch < 0x20 || ch == 0x7f));
+    }
+}
