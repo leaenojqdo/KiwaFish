@@ -9,10 +9,10 @@ def read(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-catalog = read("android-dotnet/RemoteServerCatalog.cs")
-stream = read("android-dotnet/RemoteHttpRangeStream.cs")
-bridge = read("android-dotnet/RemoteHttpBridge.cs")
-filesystem = read("android-dotnet/RemoteAwareFileSystem.cs")
+catalog = read("android-dotnet/RemoteStorage/RemoteServerCatalog.cs")
+stream = read("android-dotnet/RemoteStorage/RemoteHttpRangeStream.cs")
+bridge = read("android-dotnet/RemoteStorage/RemoteHttpBridge.cs")
+filesystem = read("android-dotnet/RemoteStorage/RemoteAwareFileSystem.cs")
 webview = read("android-dotnet/JellyfinWebViewActivity.cs")
 runtime = read("android-dotnet/JellyfinEmbeddedRuntime.cs")
 manifest = read("android-dotnet/AndroidManifest.xml")
