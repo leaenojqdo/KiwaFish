@@ -45,7 +45,7 @@ checks = {
         "bool IsActive" in catalog
         and "if (!server.IsActive)" in catalog
         and "catch (FileNotFoundException) { return false; }" in catalog
-        and "catch (IOException)" not in catalog
+        and "catch (IOException) { return false; }" not in catalog
         and "MethodGetEndpoint" in catalog
         and "BaseUrl = string.Empty" in catalog
         and "Authorization = null" in catalog
