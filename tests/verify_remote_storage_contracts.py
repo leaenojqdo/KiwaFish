@@ -31,7 +31,7 @@ def valid_unified_patch_hunks(patch: str) -> bool:
         if line.startswith("@@"):
             if expected_old is not None and (seen_old != expected_old or seen_new != expected_new):
                 return False
-            match = re.match(r"^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@", line)
+            match = re.match(r"^@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@", line)
             if match is None:
                 return False
             expected_old = int(match.group(2) or "1")
@@ -49,7 +49,7 @@ def valid_unified_patch_hunks(patch: str) -> bool:
             seen_old += 1
         elif line.startswith("+"):
             seen_new += 1
-        elif line.startswith("\\\\"):
+        elif line.startswith(chr(92)):
             continue
         else:
             return False
