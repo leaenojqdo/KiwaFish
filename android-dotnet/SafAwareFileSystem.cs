@@ -201,7 +201,7 @@ internal sealed class SafAwareFileSystemProvider
             $"{(x.IsDirectory ? "DIR" : "FILE")} {x.Name} [{x.MimeType}; {(x.Length >= 0 ? x.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown")} bytes]"));
         var omitted = Math.Max(0, results.Count - 12);
         if (timer.ElapsedMilliseconds >= 250 || results.Count >= 500)
-Log($"SAF ENUM query-done path='{directory.VirtualPath}' elapsedMs={timer.ElapsedMilliseconds} total={results.Count} dirs={dirs} files={results.Count - dirs} sample=[{sample}] omitted={omitted}");
+            Log($"SAF ENUM query-done path='{directory.VirtualPath}' elapsedMs={timer.ElapsedMilliseconds} total={results.Count} dirs={dirs} files={results.Count - dirs} sample=[{sample}] omitted={omitted}");
         return results;
     }
 
