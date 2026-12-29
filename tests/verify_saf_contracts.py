@@ -30,6 +30,22 @@ checks = {
         "JsonSerializer.Serialize(path)" in webview
         and "JsonSerializer.Serialize(name)" in webview
         and "const detail = { path: {{pathJson}}, name: {{nameJson}} };" in webview,
+    "SAF descriptors that are pipes remain readable as sequential streams":
+        "_sequentialOnly = !CanUseRandomAccess(_fd)" in stream
+        and "if (_sequentialOnly)\n            return ReadSequential(buffer, offset, toRead);" in stream
+        and "private int ReadSequential(" in stream,
+    "SAF bridge advertises byte ranges only when the opened descriptor can seek":
+        "var supportsRanges = totalLength >= 0 && safStream.CanSeek;" in bridge
+        and "headers.TryGetValue(\"Range\", out var rangeHeader) && !supportsRanges" in bridge
+        and "if (supportsRanges)\n                    sb.Append(\"Accept-Ranges: bytes\\r\\n\");" in bridge,
+    "diagnostic callbacks cannot break SAF stream reads, seeks or disposal":
+        'EmitDiagnostic($"read offset={offset}' in stream
+        and 'EmitDiagnostic($"seek origin={origin}' in stream
+        and 'EmitDiagnostic($"close bytesRead=' in stream
+        and "private void EmitDiagnostic(string message)" in stream,
+    "WebView result callback matches the Android Java Object binding":
+        "OnReceiveValue(Java.Lang.Object? value)" in webview
+        and "_callback(value?.ToString())" in webview,
     "unknown SAF sizes have an explicit known/unknown flag":
         "LengthIsKnown = doc.IsDirectory || doc.Length >= 0" in filesystem
         and "Math.Max(0, doc.Length)" not in filesystem,
