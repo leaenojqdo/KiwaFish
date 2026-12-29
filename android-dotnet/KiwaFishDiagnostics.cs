@@ -16,11 +16,11 @@ internal static class KiwaFishDiagnostics
     private static readonly object AppendLock = new();
 
     private static readonly Regex RelevantLogLine = new(
-        @"\\b(EMERGENCY|FATAL|CRITICAL|ERROR|WARN(?:ING)?)\\b|SAF|Serilog|MediaLibrary|LibraryManager|LibraryMonitor|FFprobe|FFmpeg|ProbeResult|ValidatePath|Scan media|media scan|scan completed|scanning\\s+(?:directory|path|folder)|content root|file system|filesystem|permission denied|access denied",
+        @"\b(EMERGENCY|FATAL|CRITICAL|ERROR|WARN(?:ING)?)\b|SAF|Serilog|MediaLibrary|LibraryManager|LibraryMonitor|FFprobe|FFmpeg|ProbeResult|ValidatePath|Scan media|media scan|scan completed|scanning\s+(?:directory|path|folder)|content root|file system|filesystem|permission denied|access denied",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static readonly Regex SecretPattern = new(
-        @"(?i)(api[_-]?key|X-Emby-Token|access[_-]?token|refresh[_-]?token|authorization|password)(\\s*[""':=]+\\s*)([^\\s&""',;}]+|""[^""]*"")",
+        @"(?i)(api[_-]?key|X-Emby-Token|access[_-]?token|refresh[_-]?token|authorization|password)(\s*[""':=]+\s*)([^\s&""',;}]+|""[^""]*"")",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     public static void Append(Context context, string message)
