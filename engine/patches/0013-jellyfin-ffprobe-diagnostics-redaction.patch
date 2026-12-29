@@ -4,8 +4,8 @@
                  EnableRaisingEvents = true
              };
  
-+            _logger.LogDebug("Starting {ProcessFileName} with args {ProcessArgs}", _ffprobePath, RedactSafBridgeToken(args));
 -            _logger.LogDebug("Starting {ProcessFileName} with args {ProcessArgs}", _ffprobePath, args);
++            _logger.LogDebug("Starting {ProcessFileName} with args {ProcessArgs}", _ffprobePath, RedactSafBridgeToken(args));
  
              var memoryStream = new MemoryStream();
              await using (memoryStream.ConfigureAwait(false))
@@ -24,8 +24,8 @@
                                          _jsonSerializerOptions,
                                          cancellationToken).ConfigureAwait(false);
                  }
-+                catch (Exception ex)
 -                catch
++                catch (Exception ex)
                  {
                      StopProcess(processWrapper, 100);
 +                    _logger.LogWarning(ex, "Failed to parse FFprobe JSON for {PrimaryPath}", primaryPath);
@@ -139,8 +139,8 @@
                  }
                  catch (Exception ex)
                  {
-+                    _logger.LogWarning(ex, "I-frame image extraction failed, will attempt standard way. Input: {Arguments}", RedactSafBridgeToken(inputArgument));
 -                    _logger.LogWarning(ex, "I-frame image extraction failed, will attempt standard way. Input: {Arguments}", inputArgument);
++                    _logger.LogWarning(ex, "I-frame image extraction failed, will attempt standard way. Input: {Arguments}", RedactSafBridgeToken(inputArgument));
                  }
              }
  
