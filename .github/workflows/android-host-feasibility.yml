@@ -1,13 +1,7 @@
 name: Android host feasibility (lightweight)
 
 on:
-  push:
-    branches:
-      - work/dotnet11-jellyfin-integration
-    paths:
-      - .github/workflows/android-host-feasibility.yml
   workflow_dispatch:
-
 permissions:
   contents: read
 
