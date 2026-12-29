@@ -142,7 +142,7 @@ internal sealed class RemoteServerCatalog
 
     public static string NormalizeVirtualPath(string path)
     {
-        var normalized = path.Replace('\\\\', '/');
+        var normalized = path.Replace('\\', '/');
         while (normalized.Contains("//", StringComparison.Ordinal))
             normalized = normalized.Replace("//", "/", StringComparison.Ordinal);
         return normalized.Length > 1 ? normalized.TrimEnd('/') : normalized;
