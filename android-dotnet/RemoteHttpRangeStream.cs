@@ -106,11 +106,18 @@ internal sealed class RemoteHttpRangeStream : Stream
         var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
         var valid = CanSeek ? response.StatusCode == HttpStatusCode.PartialContent
             : response.StatusCode == HttpStatusCode.OK;
-        if (!valid)
+        var contentEncoding = response.Content.Headers.ContentEncoding;
+        var encodingValid = contentEncoding.Count == 0 ||
+            (contentEncoding.Count == 1 && string.Equals(contentEncoding.First(), "identity", StringComparison.OrdinalIgnoreCase));
+        var contentRange = response.Content.Headers.ContentRange;
+        var rangeValid = !CanSeek ||
+            (contentRange?.From == _position &&
+             (contentRange.Length is null || contentRange.Length == _length));
+        if (!valid || !encodingValid || !rangeValid)
         {
             var status = (int)response.StatusCode;
             response.Dispose();
-            throw new IOException($"El servidor rclone rechazó la lectura por rango (HTTP {status}).");
+            throw new IOException($"Respuesta HTTP Range no válida del servidor rclone (HTTP {status}, encodingValid={encodingValid}, rangeValid={rangeValid}).");
         }
         try
         {
