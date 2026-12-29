@@ -73,7 +73,7 @@ checks = {
         "end = Math.Min(parsedEnd, totalLength - 1);" in bridge
         and "parsedStart >= totalLength || parsedStart > parsedEnd" in bridge,
     "multipart byte ranges are ignored instead of returning a false single-range response":
-        "spec.Contains(',', StringComparison.Ordinal)" in bridge,
+        "spec.Contains(',')" in bridge,
 
     "HTTP bridge logs requests, response ranges and transferred bytes":
         "SAF HTTP request" in bridge
