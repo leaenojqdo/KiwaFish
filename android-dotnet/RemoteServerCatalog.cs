@@ -35,7 +35,7 @@ internal sealed record RemoteDocumentInfo(
 
 /// <summary>
 /// Discovers KiwaSync's active rclone HTTP/WebDAV servers through its private
-/// ContentProvider IPC contract. No SAF URI, grant or DocumentsContract is involved.
+/// ContentProvider IPC contract. No document URI or storage permission grant is involved.
 /// </summary>
 internal sealed class RemoteServerCatalog
 {
