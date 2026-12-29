@@ -13,6 +13,8 @@ Hitos comprobados en un Motorola Moto E32 con Android 11:
 - Las API de Jellyfin atendieron solicitudes HTTP locales.
 - FFmpeg y FFprobe Android ARM64 ejecutaron correctamente sus comprobaciones `-version`.
 
+Estos hitos corresponden a una compilación anterior a los cambios SAF descritos más abajo; la última run exitosa no incluye esta revisión del código. La siguiente compilación debe iniciarse manualmente para validar los cambios nuevos.
+
 Esto **no equivale todavía a declarar Jellyfin completamente funcional**. Falta validar sistemáticamente el ciclo completo de bibliotecas, escaneo, metadatos, plugins, Direct Play, transcodificación, acceso LAN y almacenamiento SAF/remoto. El servidor probado hasta ahora escucha solo en loopback.
 
 ## Una sola ruta de ejecución
