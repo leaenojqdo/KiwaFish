@@ -145,9 +145,6 @@
              }
  
 
-@@ -644 +677 @@
--                    _logger.LogWarning(ex, "I-frame image extraction failed, will attempt standard way. Input: {Arguments}", inputArgument);
-+                    _logger.LogWarning(ex, "I-frame image extraction failed, will attempt standard way. Input: {Arguments}", RedactRemoteBridgeToken(inputArgument));
 @@ -797 +830 @@
 -            _logger.LogDebug("{ProcessFileName} {ProcessArguments}", process.StartInfo.FileName, process.StartInfo.Arguments);
 +            _logger.LogDebug("{ProcessFileName} {ProcessArguments}", process.StartInfo.FileName, RedactRemoteBridgeToken(process.StartInfo.Arguments));
