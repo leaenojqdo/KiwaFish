@@ -202,7 +202,7 @@ internal sealed class SafHttpBridge : IDisposable
                         return;
                     }
                     start = parsedStart;
-                    end = parsedEnd;
+                    end = Math.Min(parsedEnd, totalLength - 1);
                     isPartial = true;
                 }
 
@@ -339,7 +339,11 @@ internal sealed class SafHttpBridge : IDisposable
         if (!header.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
             return false;
 
-        var spec = header.Substring(6).Split(',', 2)[0].Trim();
+        var spec = header.Substring(6).Trim();
+        // Multipart ranges are deliberately ignored; this bridge serves one range
+        // per request and must not return a misleading partial response.
+        if (spec.Contains(',', StringComparison.Ordinal))
+            return false;
         var dash = spec.IndexOf('-');
         if (dash < 0)
             return false;
