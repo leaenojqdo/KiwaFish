@@ -10,7 +10,10 @@ Los parches activos se aplican solo en el checkout efímero del submódulo pinne
 6. `0007-stop-embedded-setup-server.patch` — parada del `SetupServer` y comprobaciones de cancelación durante startup/migraciones.
 7. `0008-android-ffprobe-library-prefix.patch` — resuelve `libffmpeg.so` a `libffprobe.so` en Android.
 8. `0009-android-saf-hooks.patch` — añade `MediaBrowser.Model.IO.ExternalStorageHooks` y los puntos de enlace SAF para `IFileSystem`, FFmpeg/FFprobe, Direct Play, subtítulos y `ValidatePath` (sin dependencias Android en upstream).
-9. `0010-saf-library-path-validation.patch` — hace que `LibraryManager.AddVirtualFolder` y `AddMediaPathInternal` validen las rutas multimedia mediante `IFileSystem.DirectoryExists`, respetando el proveedor SAF decorado en lugar de llamar directamente a `Directory.Exists`. Las rutas locales mantienen el comportamiento normal.
+9. `0010-saf-library-path-validation.patch` — hace que `LibraryManager.AddVirtualFolder` y `AddMediaPathInternal` validen rutas virtuales con el mismo delegado de existencia SAF usado por `ValidatePath`; las rutas locales mantienen `IFileSystem.DirectoryExists`.
+10. `0011-android-serilog-assembly-resolution.patch` — pasa a Serilog `ConfigurationReaderOptions` con los ensamblados de sinks/enrichers cargados explícitamente, evitando la detección automática mediante el `DependencyContext` del host Android.
+11. `0012-jellyfin-unknown-file-length-contract.patch` — añade `FileSystemMetadata.LengthIsKnown` (por defecto `true`) y evita que Jellyfin persista un tamaño SAF desconocido como `item.Size = 0` o `-1`; los tamaños locales existentes no cambian.
+12. `0013-jellyfin-ffprobe-diagnostics-redaction.patch` — registra el resumen de FFprobe SAF (formato, duración, tamaño, códecs, resoluciones y pistas) en Information, conserva detalles técnicos en Debug, informa fallos de parseo y redacta el token del puente SAF antes de registrar argumentos o errores de extracción.
 
 ### Nota sobre `0001-decouple-aspnetcore-android.patch`
 

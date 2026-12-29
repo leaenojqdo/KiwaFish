@@ -121,6 +121,11 @@ jobs:
             --output artifacts/jellyfin-runtime
           test -f artifacts/jellyfin-runtime/jellyfin.dll
           test -f artifacts/jellyfin-runtime/jellyfin.deps.json
+          # StartupHelpers uses explicit ConfigurationReaderOptions on Android; verify
+          # every configured Serilog sink/enricher exists in the published runtime.
+          for assembly in Serilog.Sinks.Console.dll Serilog.Sinks.Async.dll Serilog.Sinks.File.dll Serilog.Enrichers.Thread.dll; do
+            test -s "artifacts/jellyfin-runtime/$assembly" || { echo "Missing required Serilog assembly: $assembly" >&2; exit 1; }
+          done
           test -f artifacts/jellyfin-runtime/ServerSetupApp/index.mstemplate.html
           test -f artifacts/jellyfin-runtime/wwwroot/api-docs/swagger/custom.css
           mkdir -p android-dotnet/Assets/server

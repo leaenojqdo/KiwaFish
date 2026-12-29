@@ -1,0 +1,50 @@
+diff --git a/Jellyfin.Server/Helpers/StartupHelpers.cs b/Jellyfin.Server/Helpers/StartupHelpers.cs
+--- a/Jellyfin.Server/Helpers/StartupHelpers.cs
++++ b/Jellyfin.Server/Helpers/StartupHelpers.cs
+@@ -1,6 +1,7 @@
+ using System;
+ using System.Collections.Generic;
+ using System.Globalization;
+ using System.IO;
+ using System.Linq;
++using System.Reflection;
+ using System.Runtime.InteropServices;
+@@ -16,4 +17,5 @@
+ using Microsoft.Extensions.Logging;
+ using Serilog;
+ using Serilog.Extensions.Logging;
++using Serilog.Settings.Configuration;
+ using ILogger = Microsoft.Extensions.Logging.ILogger;
+@@ -262,7 +264,7 @@
+             startupLogger.AddProvider(new SetupServer.SetupLoggerFactory());
+             // Serilog.Log is used by SerilogLoggerFactory when no logger is specified
+             Log.Logger = new LoggerConfiguration()
+-                .ReadFrom.Configuration(configuration)
++                .ReadFrom.Configuration(configuration, CreateAndroidConfigurationReaderOptions())
+                 .Enrich.FromLogContext()
+                 .Enrich.WithThreadId()
+                 .WriteTo.Async(e => e.Providers(startupLogger))
+@@ -287,6 +289,23 @@
+             Log.Logger.Fatal(ex, "Failed to create/read logger configuration");
+         }
+     }
++
++    private static ConfigurationReaderOptions CreateAndroidConfigurationReaderOptions()
++    {
++        // Android's host DependencyContext does not contain Jellyfin's dynamically
++        // packaged runtime dependencies. Load the exact assemblies referenced by
++        // Jellyfin.Server.csproj and pass them directly instead of relying on
++        // Serilog.Settings.Configuration's automatic DependencyContext discovery.
++        var configurationAssemblies = new[]
++        {
++            Assembly.Load(new AssemblyName("Serilog.Sinks.Console")),
++            Assembly.Load(new AssemblyName("Serilog.Sinks.Async")),
++            Assembly.Load(new AssemblyName("Serilog.Sinks.File")),
++            Assembly.Load(new AssemblyName("Serilog.Enrichers.Thread"))
++        };
++
++        return new ConfigurationReaderOptions(configurationAssemblies);
++    }
+ 
+     /// <summary>
+     /// Call static initialization methods for the application.

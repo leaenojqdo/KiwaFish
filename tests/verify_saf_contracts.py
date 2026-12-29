@@ -1,0 +1,99 @@
+"""Static contract checks for Jellyfin 12.4's Android SAF integration."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+filesystem = read("android-dotnet/SafAwareFileSystem.cs")
+stream = read("android-dotnet/SafSeekableStream.cs")
+bridge = read("android-dotnet/SafHttpBridge.cs")
+catalog = read("engine/adapters/Libraries/KiwaFishLibraryService.cs")
+adapter = read("engine/adapters/Storage/KiwaFishFileSystemAdapter.cs")
+runtime = read("android-dotnet/JellyfinEmbeddedRuntime.cs")
+workflow = read(".github/workflows/android-integrated-host.yml")
+apply_script = read("scripts/apply-jellyfin-android-patches.sh")
+
+checks = {
+    "unknown SAF sizes have an explicit known/unknown flag":
+        "LengthIsKnown = doc.IsDirectory || doc.Length >= 0" in filesystem
+        and "Math.Max(0, doc.Length)" not in filesystem,
+    "unknown lengths are not passed to Jellyfin item-size persistence":
+        "info.LengthIsKnown" in read("engine/patches/0012-jellyfin-unknown-file-length-contract.patch")
+        and "file.LengthIsKnown" in read("engine/patches/0012-jellyfin-unknown-file-length-contract.patch"),
+    "SAF streams expose exact length only when known":
+        "KnownLength => _length >= 0 ? _length : null" in stream
+        and "CanSeek => !_disposed && _length >= 0" in stream,
+    "seek semantics cover Begin, Current and End and reject unknown-length seeks":
+        all(origin in stream for origin in ("SeekOrigin.Begin", "SeekOrigin.Current", "SeekOrigin.End"))
+        and "No se puede hacer seek en un stream SAF cuyo tamaño es desconocido" in stream,
+    "stream diagnostics aggregate reads, seeks and close without breaking I/O":
+        "RecordRead(readOffset, read)" in stream
+        and "seek origin={origin}" in stream
+        and "close bytesRead=" in stream,
+    "unknown-length HTTP responses never claim byte-range support":
+        "Range Not Implemented" in bridge
+        and "KnownLength ?? -1L" in bridge,
+    "HTTP bridge logs requests, response ranges and transferred bytes":
+        "SAF HTTP request" in bridge
+        and "responseContentRange" in bridge
+        and "bytes={payloadBytes}" in bridge,
+    "path validation and IFileSystem use the same real SAF directory check":
+        "ExternalStorageHooks.DirectoryExists = provider.DirectoryExists" in filesystem
+        and "ResolveDocument(virtualPath).IsDirectory" in filesystem
+        and "ExternalStorageHooks.DirectoryExists?.Invoke(i.Path)" in read("engine/patches/0010-saf-library-path-validation.patch"),
+    "recursive root enumeration traverses each SAF root":
+        "new Queue<SafDocumentInfo>(roots.Select(root => _saf.ResolveDocument(root.VirtualPath)))" in filesystem,
+    "catalogue scanner traverses nested directories":
+        "var pendingDirectories = new Queue<FileSystemMetadata>()" in catalog
+        and "scanDirectoryService.GetFileSystemEntries(directory.FullName)" in catalog,
+    "incomplete and empty subdirectory scans never mass-delete old catalogue entries":
+        "var preserveExistingItems = inaccessibleDirectories > 0" in catalog
+        and "emptyDirectories.Any(directory" in catalog
+        and "if (!preserveExistingItems)" in catalog,
+    "catalogue refresh accounts for media and sidecar modification times":
+        "GetLatestMetadataTimestamp(media, fileMap)" in catalog
+        and "unchangedEntity.DateModified == targetModified" in catalog,
+    "catalogue search is database-backed and bounded":
+        "SearchItemsAsync(" in catalog
+        and ".Take(Math.Clamp(limit, 1, 200))" in catalog,
+    "unknown catalogue sizes remain null rather than zero":
+        "long? currentSize = media.LengthIsKnown ? media.Length : null;" in catalog
+        and "long? targetSize = currentSize;" in catalog,
+    "content-URI adapter preserves unknown lengths":
+        "NormalizeSafMetadata" in adapter
+        and "LengthIsKnown = false" in adapter,
+    "Serilog uses explicit sink/enricher assemblies":
+        "CreateAndroidConfigurationReaderOptions" in read("engine/patches/0011-android-serilog-assembly-resolution.patch")
+        and "new ConfigurationReaderOptions(configurationAssemblies)" in read("engine/patches/0011-android-serilog-assembly-resolution.patch"),
+    "Android log overrides use logging.json and suppress repetitive EF SQL":
+        'Path.Combine(configDirectory, "logging.json")' in runtime
+        and 'overrides["Microsoft.EntityFrameworkCore.Database.Command"] = "Warning"' in runtime,
+    "FFprobe logs SAF stream metadata and redacts bridge bearer tokens":
+        "RedactSafBridgeToken(args)" in read("engine/patches/0013-jellyfin-ffprobe-diagnostics-redaction.patch")
+        and "SAF FFprobe metadata for {PrimaryPath}" in read("engine/patches/0013-jellyfin-ffprobe-diagnostics-redaction.patch"),
+    "build preflight verifies the Serilog assemblies it loads":
+        "Serilog.Sinks.Console.dll" in workflow
+        and "Serilog.Sinks.Async.dll" in workflow
+        and "Serilog.Sinks.File.dll" in workflow
+        and "Serilog.Enrichers.Thread.dll" in workflow,
+    "local preflight applies every Jellyfin integration patch":
+        all(name in apply_script for name in (
+            "0010-saf-library-path-validation.patch",
+            "0011-android-serilog-assembly-resolution.patch",
+            "0012-jellyfin-unknown-file-length-contract.patch",
+            "0013-jellyfin-ffprobe-diagnostics-redaction.patch",
+        )),
+}
+
+failed = 0
+for description, passed in checks.items():
+    print(f"[{'PASS' if passed else 'FAIL'}] {description}")
+    failed += not passed
+
+print(f"SAF contract checks: {len(checks) - failed}/{len(checks)} passed")
+raise SystemExit(1 if failed else 0)

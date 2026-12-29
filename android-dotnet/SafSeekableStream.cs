@@ -15,17 +15,27 @@ internal sealed class SafSeekableStream : Stream
     private readonly long _length;
     private long _position;
     private bool _disposed;
+    private readonly Action<string>? _diagnostics;
+    private long _bytesRead;
+    private long _lastLoggedBytes;
+    private int _seekCount;
 
-    public SafSeekableStream(ParcelFileDescriptor pfd, long knownLength)
+    public SafSeekableStream(ParcelFileDescriptor pfd, long knownLength, Action<string>? diagnostics = null)
     {
         _pfd = pfd ?? throw new ArgumentNullException(nameof(pfd));
         _fd = pfd.FileDescriptor ?? throw new IOException("El descriptor SAF no contiene un FileDescriptor válido.");
         _length = knownLength >= 0 ? knownLength : TryDetermineLength(pfd);
+        _diagnostics = diagnostics;
+        EmitDiagnostic($"open knownLength={(_length >= 0 ? _length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown")} canSeek={_length >= 0}");
     }
 
     public override bool CanRead => !_disposed;
+    // Stream.Length and range-capable consumers require a verified length.
+    // Unknown-length descriptors remain sequential streams; the HTTP bridge will
+    // not advertise byte ranges until an exact size is available.
     public override bool CanSeek => !_disposed && _length >= 0;
     public override bool CanWrite => false;
+    public long? KnownLength => _length >= 0 ? _length : null;
     public override long Length => _length >= 0 ? _length : throw new NotSupportedException("El proveedor SAF no informó el tamaño del archivo.");
 
     public override long Position
@@ -34,6 +44,8 @@ internal sealed class SafSeekableStream : Stream
         set
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_length < 0)
+                throw new NotSupportedException("No se puede posicionar un stream SAF cuyo tamaño es desconocido.");
             if (value < 0)
                 throw new ArgumentOutOfRangeException(nameof(value));
             _position = value;
@@ -55,10 +67,12 @@ internal sealed class SafSeekableStream : Stream
         var toRead = _length >= 0 ? (int)Math.Min(count, _length - _position) : count;
         try
         {
-            var read = Os.Pread(_fd, buffer, offset, toRead, _position);
+            var readOffset = _position;
+            var read = Os.Pread(_fd, buffer, offset, toRead, readOffset);
             if (read <= 0)
                 return 0;
             _position += read;
+            RecordRead(readOffset, read);
             return read;
         }
         catch (ErrnoException ex) when (ex.Errno == OsConstants.Espipe || ex.Errno == OsConstants.Einval)
@@ -66,11 +80,13 @@ internal sealed class SafSeekableStream : Stream
             // Fallback for descriptors that require lseek + read.
             try
             {
-                Os.Lseek(_fd, _position, OsConstants.SeekSet);
+                var readOffset = _position;
+                Os.Lseek(_fd, readOffset, OsConstants.SeekSet);
                 var read = Os.Read(_fd, buffer, offset, toRead);
                 if (read <= 0)
                     return 0;
                 _position += read;
+                RecordRead(readOffset, read);
                 return read;
             }
             catch (Exception fallbackEx)
@@ -98,6 +114,8 @@ internal sealed class SafSeekableStream : Stream
     public override long Seek(long offset, SeekOrigin origin)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_length < 0)
+            throw new NotSupportedException("No se puede hacer seek en un stream SAF cuyo tamaño es desconocido.");
         var next = origin switch
         {
             SeekOrigin.Begin => offset,
@@ -107,8 +125,26 @@ internal sealed class SafSeekableStream : Stream
         };
         if (next < 0)
             throw new IOException("No se puede hacer seek antes del inicio del archivo.");
+        var previous = _position;
         _position = next;
+        _seekCount++;
+        _diagnostics?.Invoke($"seek origin={origin} from={previous} to={next} length={_length}");
         return _position;
+    }
+
+    private void EmitDiagnostic(string message)
+    {
+        try { _diagnostics?.Invoke(message); } catch { }
+    }
+
+    private void RecordRead(long offset, int count)
+    {
+        _bytesRead += count;
+        if (_bytesRead <= 64 * 1024 || _bytesRead - _lastLoggedBytes >= 16 * 1024 * 1024)
+        {
+            _lastLoggedBytes = _bytesRead;
+            _diagnostics?.Invoke($"read offset={offset} bytes={count} totalBytes={_bytesRead}");
+        }
     }
 
     public override void Flush() { }
@@ -120,6 +156,7 @@ internal sealed class SafSeekableStream : Stream
         if (!_disposed)
         {
             _disposed = true;
+            _diagnostics?.Invoke($"close bytesRead={_bytesRead} seeks={_seekCount} knownLength={(_length >= 0 ? _length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown")}");
             if (disposing)
             {
                 try { _pfd.Close(); } catch { }

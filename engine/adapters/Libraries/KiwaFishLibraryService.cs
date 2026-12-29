@@ -62,7 +62,7 @@ public sealed class KiwaFishLibraryService
 
     private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".mkv", ".mp4", ".m4v", ".mov", ".avi", ".webm", ".ts", ".m2ts", ".wmv", ".mpg", ".mpeg",
+        ".mkv", ".mp4", ".m4v", ".mov", ".avi", ".webm", ".ts", ".m2ts", ".mts", ".wmv", ".mpg", ".mpeg", ".vob", ".ogv", ".3gp", ".flv", ".f4v", ".asf", ".divx",
     };
 
     private static readonly HashSet<string> AudioExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -187,47 +187,100 @@ public sealed class KiwaFishLibraryService
             return new KiwaFishScanReport(lib.Id, lib.Name ?? string.Empty, 0, 0, 0, 0, 0, 0, AccessRevoked: false, Warning: ex.Message);
         }
 
-        // Group sidecar entries (NFO & artwork) by directory for quick lookup without extra SAF round-trips.
+        // Walk all nested directories, not only the first child level. A fresh
+        // DirectoryService keeps each scan independent from stale directory entries.
         var fileMap = new Dictionary<string, FileSystemMetadata>(StringComparer.OrdinalIgnoreCase);
         var discoveredMedia = new List<FileSystemMetadata>();
+        var pendingDirectories = new Queue<FileSystemMetadata>();
+        var visitedDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var emptyDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var inaccessibleDirectories = 0;
+
+        void AddFile(FileSystemMetadata file)
+        {
+            fileMap[file.FullName] = file;
+            if (IsSupportedMediaFile(file.Name))
+                discoveredMedia.Add(file);
+        }
 
         foreach (var entry in entries)
         {
             if (entry.IsDirectory)
             {
-                // Single-level recursive scan for POSIX/SAF subfolders.
-                try
-                {
-                    foreach (var child in scanDirectoryService.GetFileSystemEntries(entry.FullName))
-                    {
-                        if (!child.IsDirectory)
-                        {
-                            fileMap[child.FullName] = child;
-                            if (IsSupportedMediaFile(child.Name))
-                            {
-                                discoveredMedia.Add(child);
-                            }
-                        }
-                    }
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    // Skip revoked subfolder without aborting the rest of the library scan.
-                }
-                continue;
+                if (!ShouldSkipDirectory(entry.Name))
+                    pendingDirectories.Enqueue(entry);
             }
-
-            fileMap[entry.FullName] = entry;
-            if (IsSupportedMediaFile(entry.Name))
+            else
             {
-                discoveredMedia.Add(entry);
+                AddFile(entry);
             }
         }
+
+        while (pendingDirectories.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var directory = pendingDirectories.Dequeue();
+            if (!visitedDirectories.Add(directory.FullName))
+                continue;
+
+            try
+            {
+                var childCount = 0;
+                foreach (var child in scanDirectoryService.GetFileSystemEntries(directory.FullName))
+                {
+                    childCount++;
+                    if (child.IsDirectory)
+                    {
+                        if (!ShouldSkipDirectory(child.Name) && !visitedDirectories.Contains(child.FullName))
+                            pendingDirectories.Enqueue(child);
+                    }
+                    else
+                    {
+                        AddFile(child);
+                    }
+                }
+
+                if (childCount == 0)
+                    emptyDirectories.Add(directory.FullName);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                inaccessibleDirectories++;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                inaccessibleDirectories++;
+            }
+            catch (IOException)
+            {
+                inaccessibleDirectories++;
+            }
+        }
+
+
 
         var existingItems = await db.BaseItems
             .Where(b => b.ParentId == lib.Id && !b.IsFolder)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        // Never interpret an empty or partially inaccessible SAF traversal as
+        // mass deletion. Keep the last known catalogue until a complete scan
+        // discovers at least one supported media file.
+        var previouslyPopulatedDirectoryIsNowEmpty = emptyDirectories.Any(directory =>
+            existingItems.Any(item => IsSameOrChildPath(directory, item.Path)));
+        var preserveExistingItems = inaccessibleDirectories > 0 ||
+            (discoveredMedia.Count == 0 && existingItems.Count > 0) ||
+            previouslyPopulatedDirectoryIsNowEmpty;
+
+        var warnings = new List<string>();
+        if (inaccessibleDirectories > 0)
+            warnings.Add($"No se pudieron enumerar {inaccessibleDirectories} directorios; el resto de la biblioteca sí se procesó.");
+        if (discoveredMedia.Count == 0 && existingItems.Count > 0)
+            warnings.Add("El escaneo no encontró archivos multimedia; se conservaron los elementos anteriores para evitar un borrado por una enumeración SAF vacía.");
+        if (previouslyPopulatedDirectoryIsNowEmpty)
+            warnings.Add("Uno o más directorios que antes contenían elementos aparecieron vacíos; se conservaron los elementos anteriores para evitar un borrado por una consulta SAF incompleta.");
+        var scanWarning = warnings.Count == 0 ? null : string.Join(" ", warnings);
 
         var existingByPath = existingItems
             .Where(i => i.Path is not null)
@@ -243,9 +296,21 @@ public sealed class KiwaFishLibraryService
             var itemId = CreateDeterministicGuid($"item:{lib.Id}:{media.FullName}");
             seenIds.Add(itemId);
 
+            var targetModified = GetLatestMetadataTimestamp(media, fileMap);
+            long? currentSize = media.LengthIsKnown ? media.Length : null;
+            if (existingByPath.TryGetValue(media.FullName, out var unchangedEntity) &&
+                unchangedEntity.Size == currentSize &&
+                unchangedEntity.DateModified == targetModified &&
+                !unchangedEntity.IsVirtualItem)
+            {
+                unchanged++;
+                continue;
+            }
+
             var ext = Path.GetExtension(media.Name);
             var isAudio = AudioExtensions.Contains(ext);
-            var resolvedVideo = isAudio ? null : VideoResolver.Resolve(media.FullName, false, _namingOptions);
+            var namingPath = KiwaFishFileSystemAdapter.IsContentUri(media.FullName) ? media.Name : media.FullName;
+            var resolvedVideo = isAudio ? null : VideoResolver.Resolve(namingPath, false, _namingOptions);
             var defaultTitle = resolvedVideo?.Name ?? Path.GetFileNameWithoutExtension(media.Name);
             var defaultYear = resolvedVideo?.Year;
 
@@ -268,8 +333,8 @@ public sealed class KiwaFishLibraryService
             var targetGenres = nfoMeta?.Genres;
             var targetRating = nfoMeta?.Rating;
             var targetExternalId = nfoMeta?.ExternalId;
-            var targetSize = media.Length;
-            var targetModified = media.LastWriteTimeUtc == default ? DateTime.UtcNow : media.LastWriteTimeUtc;
+            long? targetSize = currentSize;
+            targetModified = targetModified == default ? DateTime.UnixEpoch : targetModified;
 
             if (!existingByPath.TryGetValue(media.FullName, out var entity))
             {
@@ -340,16 +405,19 @@ public sealed class KiwaFishLibraryService
 
         // Remove items whose backing file is no longer present in the library root.
         var removed = 0;
-        foreach (var stale in existingItems.Where(i => !seenIds.Contains(i.Id)))
+        if (!preserveExistingItems)
         {
-            db.BaseItems.Remove(stale);
-            removed++;
+            foreach (var stale in existingItems.Where(i => !seenIds.Contains(i.Id)))
+            {
+                db.BaseItems.Remove(stale);
+                removed++;
+            }
         }
 
         lib.DateLastRefreshed = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        return new KiwaFishScanReport(lib.Id, lib.Name ?? string.Empty, added, updated, unchanged, removed, nfoCount, artworkCount, false, null);
+        return new KiwaFishScanReport(lib.Id, lib.Name ?? string.Empty, added, updated, unchanged, removed, nfoCount, artworkCount, false, scanWarning);
     }
 
     public async Task<IReadOnlyList<KiwaFishLibraryItemSummary>> ListItemsAsync(Guid? libraryId = null, CancellationToken cancellationToken = default)
@@ -377,6 +445,50 @@ public sealed class KiwaFishLibraryService
             IsVirtualMissing: i.IsVirtualItem)).ToList();
     }
 
+    public async Task<IReadOnlyList<KiwaFishLibraryItemSummary>> SearchItemsAsync(
+        string queryText,
+        Guid? libraryId = null,
+        int limit = 100,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(queryText);
+        var escaped = queryText.Trim().ToLowerInvariant()
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
+        var pattern = $"%{escaped}%";
+
+        await using var db = _storage.CreateDbContext();
+        var query = db.BaseItems.AsNoTracking().Where(b => !b.IsFolder && b.Type != CollectionFolderType);
+        if (libraryId.HasValue)
+            query = query.Where(b => b.ParentId == libraryId.Value);
+
+        query = query.Where(b =>
+            EF.Functions.Like(b.CleanName ?? string.Empty, pattern, "\\") ||
+            EF.Functions.Like(b.Name ?? string.Empty, pattern, "\\") ||
+            EF.Functions.Like(b.ExternalId ?? string.Empty, pattern, "\\"));
+
+        var items = await query
+            .OrderBy(b => b.SortName)
+            .Take(Math.Clamp(limit, 1, 200))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return items.Select(i => new KiwaFishLibraryItemSummary(
+            Id: i.Id,
+            LibraryId: i.ParentId,
+            Name: i.Name ?? string.Empty,
+            Type: i.Type,
+            Path: i.Path,
+            ProductionYear: i.ProductionYear,
+            Overview: i.Overview,
+            Genres: i.Genres,
+            CommunityRating: i.CommunityRating,
+            ExternalId: i.ExternalId,
+            HasCachedPoster: HasCachedArtwork(i.Id, "poster"),
+            IsVirtualMissing: i.IsVirtualItem)).ToList();
+    }
+
     public string? GetCachedArtworkPath(Guid itemId, string kind = "poster")
     {
         var dir = Path.Combine(_metadataRoot, itemId.ToString("N"));
@@ -389,6 +501,34 @@ public sealed class KiwaFishLibraryService
     }
 
     private bool HasCachedArtwork(Guid itemId, string kind) => GetCachedArtworkPath(itemId, kind) is not null;
+
+    private static DateTime GetLatestMetadataTimestamp(
+        FileSystemMetadata media,
+        IReadOnlyDictionary<string, FileSystemMetadata> fileMap)
+    {
+        var latest = media.LastWriteTimeUtc;
+        var isSaf = KiwaFishFileSystemAdapter.IsContentUri(media.FullName);
+        var candidates = new List<string>
+        {
+            StripExtension(media.FullName) + ".nfo",
+            CombineSibling(media.FullName, "movie.nfo", isSaf)!,
+            CombineSibling(media.FullName, "tvshow.nfo", isSaf)!
+        };
+        candidates.AddRange(PosterCandidates.Select(name => CombineSibling(media.FullName, name, isSaf)!));
+        candidates.AddRange(BackdropCandidates.Select(name => CombineSibling(media.FullName, name, isSaf)!));
+
+        foreach (var candidate in candidates)
+        {
+            if (candidate is not null &&
+                fileMap.TryGetValue(candidate, out var sidecar) &&
+                sidecar.LastWriteTimeUtc > latest)
+            {
+                latest = sidecar.LastWriteTimeUtc;
+            }
+        }
+
+        return latest;
+    }
 
     private NfoMetadata? TryReadSidecarNfo(string mediaPathOrUri, IReadOnlyDictionary<string, FileSystemMetadata> fileMap)
     {
@@ -494,6 +634,22 @@ public sealed class KiwaFishLibraryService
             return null;
         }
     }
+
+    private static bool IsSameOrChildPath(string parentPath, string? childPath)
+    {
+        if (string.IsNullOrWhiteSpace(childPath))
+            return false;
+        var normalizedParent = parentPath.TrimEnd('/', '\\');
+        return string.Equals(normalizedParent, childPath.TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase) ||
+               childPath.StartsWith(normalizedParent + "/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool ShouldSkipDirectory(string name) =>
+        name.Equals("@eaDir", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("#recycle", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("System Volume Information", StringComparison.OrdinalIgnoreCase) ||
+        name.StartsWith(".Trash", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("lost+found", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsSupportedMediaFile(string fileName)
     {

@@ -10,7 +10,12 @@ namespace KiwaFish.Android.Adapters.Storage;
 public interface ISafDocumentProvider
 {
     bool HasPersistentPermission(string uriOrTree);
+    /// <summary>
+    /// Enumerates direct children. Providers must set <see cref="FileSystemMetadata.LengthIsKnown"/>
+    /// to false when a file's exact length is unavailable; zero is a valid empty-file size.
+    /// </summary>
     IReadOnlyList<FileSystemMetadata> EnumerateChildren(string treeUri);
+    /// <summary>Returns metadata with LengthIsKnown=false when a file size is unknown.</summary>
     FileSystemMetadata? GetMetadata(string pathOrUri);
     bool Exists(string pathOrUri);
     Stream OpenReadStream(string documentUri);
@@ -102,7 +107,7 @@ public sealed class KiwaFishFileSystemAdapter : IFileSystem
         if (IsUriPath(path))
         {
             EnsureSafPermission(path);
-            foreach (var entry in _safProvider.EnumerateChildren(path))
+            foreach (var entry in EnumerateSafChildren(path))
             {
                 if (entry.IsDirectory)
                 {
@@ -227,7 +232,7 @@ public sealed class KiwaFishFileSystemAdapter : IFileSystem
         if (IsUriPath(path))
         {
             EnsureSafPermission(path);
-            return _safProvider.GetMetadata(path) ?? new FileSystemMetadata { FullName = path, Name = path, IsDirectory = true, Exists = false };
+            return GetSafMetadata(path) ?? new FileSystemMetadata { FullName = path, Name = path, IsDirectory = true, Exists = false };
         }
 
         var info = new DirectoryInfo(path);
@@ -258,6 +263,7 @@ public sealed class KiwaFishFileSystemAdapter : IFileSystem
             Name = info.Name,
             IsDirectory = false,
             Length = info.Exists ? info.Length : 0,
+            LengthIsKnown = info.Exists,
             LastWriteTimeUtc = info.Exists ? info.LastWriteTimeUtc : DateTime.MinValue,
             CreationTimeUtc = info.Exists ? info.CreationTimeUtc : DateTime.MinValue,
         };
@@ -278,7 +284,7 @@ public sealed class KiwaFishFileSystemAdapter : IFileSystem
     {
         if (IsUriPath(path))
         {
-            return _safProvider.HasPersistentPermission(path) && _safProvider.GetMetadata(path)?.IsDirectory == true;
+            return _safProvider.HasPersistentPermission(path) && GetSafMetadata(path) is { Exists: true, IsDirectory: true };
         }
 
         return Directory.Exists(path);
@@ -288,7 +294,7 @@ public sealed class KiwaFishFileSystemAdapter : IFileSystem
     {
         if (IsUriPath(path))
         {
-            return _safProvider.HasPersistentPermission(path) && _safProvider.GetMetadata(path) is { IsDirectory: false, Exists: true };
+            return _safProvider.HasPersistentPermission(path) && GetSafMetadata(path) is { IsDirectory: false, Exists: true };
         }
 
         return File.Exists(path);
@@ -356,6 +362,29 @@ public sealed class KiwaFishFileSystemAdapter : IFileSystem
         var normalizedParent = parentPath.TrimEnd('/') + "/";
         return path.StartsWith(normalizedParent, StringComparison.Ordinal) ||
                string.Equals(path.TrimEnd('/'), parentPath.TrimEnd('/'), StringComparison.Ordinal);
+    }
+
+    private FileSystemMetadata? GetSafMetadata(string pathOrUri)
+    {
+        var metadata = _safProvider.GetMetadata(pathOrUri);
+        return metadata is null ? null : NormalizeSafMetadata(metadata);
+    }
+
+    private IEnumerable<FileSystemMetadata> EnumerateSafChildren(string pathOrUri)
+    {
+        foreach (var entry in _safProvider.EnumerateChildren(pathOrUri))
+            yield return NormalizeSafMetadata(entry);
+    }
+
+    private static FileSystemMetadata NormalizeSafMetadata(FileSystemMetadata metadata)
+    {
+        if (!metadata.IsDirectory && metadata.Length < 0)
+        {
+            metadata.Length = 0;
+            metadata.LengthIsKnown = false;
+        }
+
+        return metadata;
     }
 
     private void EnsureSafPermission(string pathOrUri)

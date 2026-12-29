@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Android.Content;
 using Android.Provider;
@@ -39,6 +41,27 @@ internal sealed class SafAwareFileSystemProvider
     public void InvalidateCache() => _dirCache.Clear();
 
     public void Log(string message) => KiwaFishDiagnostics.Append(_context, message);
+
+    public bool DirectoryExists(string virtualPath)
+    {
+        if (!SafLibraryRegistry.IsVirtualPath(virtualPath))
+            return false;
+        var normalized = SafLibraryRegistry.NormalizeVirtualPath(virtualPath);
+        if (string.Equals(normalized, SafLibraryRegistry.VirtualRootPrefix, StringComparison.Ordinal))
+            return true;
+        var timer = Stopwatch.StartNew();
+        try
+        {
+            var exists = ResolveDocument(virtualPath).IsDirectory;
+            Log($"SAF PATH validate path='{virtualPath}' exists={exists} elapsedMs={timer.ElapsedMilliseconds}");
+            return exists;
+        }
+        catch (FileNotFoundException ex)
+        {
+            Log($"SAF PATH validate path='{virtualPath}' exists=false elapsedMs={timer.ElapsedMilliseconds} reason={ex.GetType().Name}");
+            return false;
+        }
+    }
 
     public SafDocumentInfo ResolveDocument(string virtualPath)
     {
@@ -117,12 +140,13 @@ internal sealed class SafAwareFileSystemProvider
             DocumentsContract.Document.ColumnDisplayName,
             DocumentsContract.Document.ColumnMimeType,
             DocumentsContract.Document.ColumnSize,
-            DocumentsContract.Document.ColumnLastModified
+            DocumentsContract.Document.ColumnLastModified,
+            DocumentsContract.Document.ColumnFlags
         ];
         var results = new List<SafDocumentInfo>();
         try
         {
-            Log($"SAF ENUM query-start path='{directory.VirtualPath}' documentId='{directory.DocumentId}'");
+            Log($"SAF ENUM query-start path='{directory.VirtualPath}' uriAuthority='{directory.TreeUri.Authority}' documentIdHash={FingerprintDocumentId(directory.DocumentId)}");
             using var cursor = resolver.Query(childrenUri, projection, null, null, null);
             if (cursor is null)
                 throw new SafAvailabilityException(SafRootAvailability.Disconnected, $"El proveedor SAF no devolvió resultados para '{directory.VirtualPath}'.");
@@ -133,6 +157,7 @@ internal sealed class SafAwareFileSystemProvider
                 var mime = cursor.GetString(2) ?? string.Empty;
                 var size = cursor.IsNull(3) ? -1L : cursor.GetLong(3);
                 var modifiedMs = cursor.IsNull(4) ? 0L : cursor.GetLong(4);
+                var flags = cursor.IsNull(5) ? 0L : cursor.GetLong(5);
                 if (string.IsNullOrWhiteSpace(docId) || string.IsNullOrWhiteSpace(name)) continue;
                 var isDir = string.Equals(mime, DocumentsContract.Document.MimeTypeDir, StringComparison.Ordinal);
                 var childDocUri = DocumentsContract.BuildDocumentUriUsingTree(directory.TreeUri, docId);
@@ -144,6 +169,8 @@ internal sealed class SafAwareFileSystemProvider
                 var lastWrite = modifiedMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(modifiedMs).UtcDateTime : DateTime.UnixEpoch;
                 results.Add(new SafDocumentInfo(directory.RootId, docId, childPath, name, mime,
                     isDir ? 0 : size, lastWrite, isDir, directory.TreeUri, childDocUri, rel));
+                var displaySize = isDir ? "0" : size >= 0 ? size.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown";
+                Log($"SAF ENUM entry path='{childPath}' kind={(isDir ? "directory" : "file")} mime='{mime}' size={displaySize} flags={flags} documentIdHash={FingerprintDocumentId(docId)}");
             }
         }
         catch (SafAvailabilityException ex)
@@ -168,6 +195,9 @@ internal sealed class SafAwareFileSystemProvider
         return results;
     }
 
+    private static string FingerprintDocumentId(string documentId) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(documentId)).AsSpan(0, 6)).ToLowerInvariant();
+
     public Stream OpenReadStream(SafDocumentInfo doc)
     {
         var timer = Stopwatch.StartNew();
@@ -178,8 +208,10 @@ internal sealed class SafAwareFileSystemProvider
         {
             var pfd = resolver.OpenFileDescriptor(doc.DocumentUri, "r")
                 ?? throw new SafAvailabilityException(SafRootAvailability.Disconnected, $"El proveedor SAF no pudo abrir '{doc.VirtualPath}'.");
-            var stream = new SafSeekableStream(pfd, doc.Length);
-            Log($"SAF READ open-ok path='{doc.VirtualPath}' elapsedMs={timer.ElapsedMilliseconds} canSeek={stream.CanSeek} length={stream.Length}");
+            var stream = new SafSeekableStream(pfd, doc.Length,
+                message => Log($"SAF READ path='{doc.VirtualPath}' {message}"));
+            var knownLength = stream.KnownLength?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown";
+            Log($"SAF READ open-ok path='{doc.VirtualPath}' elapsedMs={timer.ElapsedMilliseconds} canSeek={stream.CanSeek} length={knownLength}");
             return stream;
         }
         catch (SafAvailabilityException ex)
@@ -224,12 +256,14 @@ internal sealed class SafAwareFileSystem : IFileSystem
     public static void Install(Context context, SafAwareFileSystemProvider provider, SafHttpBridge bridge)
     {
         ExternalStorageHooks.IsVirtualPath = SafLibraryRegistry.IsVirtualPath;
+        ExternalStorageHooks.DirectoryExists = provider.DirectoryExists;
         ExternalStorageHooks.FileSystemDecorator = inner => new SafAwareFileSystem(inner, provider);
         ExternalStorageHooks.ResolveNativeInputUrl = path =>
         {
             if (!SafLibraryRegistry.TryParseVirtualPath(path, out var rootId, out var rel) ||
                 rootId is null || rel.Length == 0)
                 return null;
+            provider.Log($"SAF NATIVE INPUT resolved path='{path}' segments={rel.Length} mode=loopback-range");
             return bridge.BuildPlaybackUrl(rootId, rel);
         };
         ExternalStorageHooks.OpenReadStream = path =>
@@ -277,6 +311,7 @@ internal sealed class SafAwareFileSystem : IFileSystem
         var normalized = SafLibraryRegistry.NormalizeVirtualPath(path);
         if (string.Equals(normalized, SafLibraryRegistry.VirtualRootPrefix, StringComparison.Ordinal))
         {
+            _saf.Log($"SAF FS info path='{normalized}' exists=true isDirectory=true size=0 kind=virtual-root");
             return new FileSystemMetadata
             {
                 Exists = true,
@@ -291,7 +326,10 @@ internal sealed class SafAwareFileSystem : IFileSystem
 
         try
         {
-            return ToMetadata(_saf.ResolveDocument(normalized));
+            var metadata = ToMetadata(_saf.ResolveDocument(normalized));
+            var displaySize = metadata.LengthIsKnown ? metadata.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown";
+            _saf.Log($"SAF FS info path='{normalized}' exists={metadata.Exists} isDirectory={metadata.IsDirectory} size={displaySize}");
+            return metadata;
         }
         catch (FileNotFoundException)
         {
@@ -389,13 +427,17 @@ internal sealed class SafAwareFileSystem : IFileSystem
 
         var regex = BuildWildcardRegex(searchPattern);
         var comparison = enableCaseSensitiveExtensions ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        var normalizedExtensions = extensions?
+            .Select(ext => ext.StartsWith('.') ? ext : "." + ext)
+            .ToArray();
         var files = GetFiles(path, recursive).Where(f =>
         {
             if (regex is not null && !regex.IsMatch(f.Name)) return false;
-            if (extensions is { Count: > 0 } && !extensions.Any(ext => string.Equals(f.Extension, ext, comparison))) return false;
+            if (normalizedExtensions is { Length: > 0 } && !normalizedExtensions.Any(ext => string.Equals(f.Extension, ext, comparison))) return false;
             return true;
         }).ToList();
-        _saf.Log($"SAF FILE FILTER path='{path}' pattern='{searchPattern}' recursive={recursive} extensionCount={extensions?.Count ?? 0} matched={files.Count}");
+        var requestedExtensions = extensions is null ? "any" : string.Join(",", extensions);
+        _saf.Log($"SAF FILE FILTER path='{path}' pattern='{searchPattern}' recursive={recursive} extensions='{requestedExtensions}' matched={files.Count}");
         return files;
     }
 
@@ -410,11 +452,27 @@ internal sealed class SafAwareFileSystem : IFileSystem
             List<FileSystemMetadata> results;
             if (string.Equals(normalized, SafLibraryRegistry.VirtualRootPrefix, StringComparison.Ordinal))
             {
-                results = SafLibraryRegistry.GetAll().Select(r => new FileSystemMetadata
+                var roots = SafLibraryRegistry.GetAll();
+                results = roots.Select(r => new FileSystemMetadata
                 {
                     Exists = true, FullName = r.VirtualPath, Name = r.DisplayName, Extension = string.Empty,
                     IsDirectory = true, CreationTimeUtc = r.AddedAtUtc, LastWriteTimeUtc = r.AddedAtUtc
                 }).ToList();
+
+                if (recursive)
+                {
+                    var queue = new Queue<SafDocumentInfo>(roots.Select(root => _saf.ResolveDocument(root.VirtualPath)));
+                    while (queue.Count > 0)
+                    {
+                        var current = queue.Dequeue();
+                        foreach (var child in _saf.ListChildren(current))
+                        {
+                            results.Add(ToMetadata(child));
+                            if (child.IsDirectory)
+                                queue.Enqueue(child);
+                        }
+                    }
+                }
             }
             else
             {
@@ -501,8 +559,7 @@ internal sealed class SafAwareFileSystem : IFileSystem
     {
         if (!SafLibraryRegistry.IsVirtualPath(path))
             return _inner.DirectoryExists(path);
-        var info = GetDirectoryInfo(path);
-        return info.Exists && info.IsDirectory;
+        return _saf.DirectoryExists(path);
     }
 
     public bool FileExists(string path)
@@ -510,7 +567,10 @@ internal sealed class SafAwareFileSystem : IFileSystem
         if (!SafLibraryRegistry.IsVirtualPath(path))
             return _inner.FileExists(path);
         var info = GetFileInfo(path);
-        return info.Exists && !info.IsDirectory;
+        var exists = info.Exists && !info.IsDirectory;
+        var displaySize = info.LengthIsKnown ? info.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown";
+        _saf.Log($"SAF FS file-exists path='{path}' exists={exists} size={displaySize}");
+        return exists;
     }
 
     private static FileSystemMetadata ToMetadata(SafDocumentInfo doc) => new()
@@ -519,7 +579,10 @@ internal sealed class SafAwareFileSystem : IFileSystem
         FullName = doc.VirtualPath,
         Name = doc.Name,
         Extension = doc.IsDirectory ? string.Empty : Path.GetExtension(doc.Name),
-        Length = doc.IsDirectory ? 0 : Math.Max(0, doc.Length),
+        // Jellyfin's FileSystemMetadata.Length is non-nullable. Keep the numeric
+        // placeholder at zero but mark it unknown so Jellyfin never persists it as item.Size.
+        Length = doc.IsDirectory || doc.Length < 0 ? 0 : doc.Length,
+        LengthIsKnown = doc.IsDirectory || doc.Length >= 0,
         LastWriteTimeUtc = doc.LastWriteTimeUtc,
         CreationTimeUtc = doc.LastWriteTimeUtc,
         IsDirectory = doc.IsDirectory

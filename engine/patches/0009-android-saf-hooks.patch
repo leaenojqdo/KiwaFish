@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000000..0bccfc0b41
 --- /dev/null
 +++ b/MediaBrowser.Model/IO/ExternalStorageHooks.cs
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,39 @@
 +using System;
 +using System.IO;
 +
@@ -20,6 +20,11 @@ index 0000000000..0bccfc0b41
 +        /// Gets or sets a delegate that identifies virtual external storage paths.
 +        /// </summary>
 +        public static Func<string?, bool>? IsVirtualPath { get; set; }
++
++        /// <summary>
++        /// Gets or sets the canonical existence check for a virtual directory.
++        /// </summary>
++        public static Func<string, bool>? DirectoryExists { get; set; }
 +
 +        /// <summary>
 +        /// Gets or sets a delegate that decorates the default <see cref="IFileSystem"/>.
@@ -75,8 +80,8 @@ index 794ca96932..4192a3fe2d 100644
 +            var exists = validatePathDto.IsFile switch
 +            {
 +                true => _fileSystem.FileExists(virtualPath),
-+                false => _fileSystem.DirectoryExists(virtualPath),
-+                null => _fileSystem.FileExists(virtualPath) || _fileSystem.DirectoryExists(virtualPath)
++                false => MediaBrowser.Model.IO.ExternalStorageHooks.DirectoryExists?.Invoke(virtualPath) ?? _fileSystem.DirectoryExists(virtualPath),
++                null => _fileSystem.FileExists(virtualPath) || (MediaBrowser.Model.IO.ExternalStorageHooks.DirectoryExists?.Invoke(virtualPath) ?? _fileSystem.DirectoryExists(virtualPath))
 +            };
 +
 +            return exists ? NoContent() : NotFound();

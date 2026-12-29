@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -88,6 +89,10 @@ internal sealed class SafHttpBridge : IDisposable
     {
         using (client)
         {
+            var requestTimer = Stopwatch.StartNew();
+            long payloadBytes = 0;
+            var safePathForLog = "<unresolved>";
+            var responseStatus = 0;
             client.NoDelay = true;
             using var stream = client.GetStream();
             try
@@ -122,6 +127,8 @@ internal sealed class SafHttpBridge : IDisposable
                 var rootId = Uri.UnescapeDataString(parts[0]);
                 var relSegments = parts[1..].Select(Uri.UnescapeDataString).ToArray();
                 var virtualPath = $"{SafLibraryRegistry.VirtualRootPrefix}/{rootId}/{string.Join('/', relSegments)}";
+                safePathForLog = virtualPath;
+                _provider.Log($"SAF HTTP request method={method} path='{virtualPath}' range='{(headers.TryGetValue("Range", out var requestedRange) ? requestedRange : "none")}'");
 
                 SafDocumentInfo doc;
                 try
@@ -130,6 +137,8 @@ internal sealed class SafHttpBridge : IDisposable
                 }
                 catch (SafAvailabilityException ex)
                 {
+                    responseStatus = 503;
+                    _provider.Log($"SAF HTTP complete method={method} path='{safePathForLog}' status=503 bytes=0 elapsedMs={requestTimer.ElapsedMilliseconds} reason={ex.Availability}");
                     await WriteStatusAsync(
                         stream,
                         503,
@@ -141,30 +150,47 @@ internal sealed class SafHttpBridge : IDisposable
                 }
                 catch (FileNotFoundException)
                 {
+                    responseStatus = 404;
+                    _provider.Log($"SAF HTTP complete method={method} path='{safePathForLog}' status=404 bytes=0 elapsedMs={requestTimer.ElapsedMilliseconds} reason=not-found");
                     await WriteStatusAsync(stream, 404, "Not Found", "Archivo SAF no encontrado.", serverToken).ConfigureAwait(false);
                     return;
                 }
 
                 if (doc.IsDirectory)
                 {
+                    responseStatus = 400;
+                    _provider.Log($"SAF HTTP complete method={method} path='{safePathForLog}' status=400 bytes=0 elapsedMs={requestTimer.ElapsedMilliseconds} reason=is-directory");
                     await WriteStatusAsync(stream, 400, "Bad Request", "La ruta SAF es un directorio.", serverToken).ConfigureAwait(false);
                     return;
                 }
 
                 using var safStream = _provider.OpenReadStream(doc);
-                var totalLength = doc.Length >= 0 ? doc.Length : (safStream.CanSeek ? safStream.Length : -1);
+                var totalLength = doc.Length >= 0
+                    ? doc.Length
+                    : safStream is SafSeekableStream seekable ? seekable.KnownLength ?? -1L : -1L;
                 var contentType = string.IsNullOrWhiteSpace(doc.MimeType) ? "application/octet-stream" : doc.MimeType;
 
                 long start = 0;
                 long end = totalLength >= 0 ? totalLength - 1 : -1;
                 var isPartial = false;
 
-                if (headers.TryGetValue("Range", out var rangeHeader) &&
+                if (headers.TryGetValue("Range", out var rangeHeader) && totalLength < 0)
+                {
+                    responseStatus = 501;
+                    await WriteStatusAsync(stream, 501, "Range Not Implemented",
+                        "El proveedor SAF no informó un tamaño verificable; no se puede garantizar una respuesta Range.", serverToken).ConfigureAwait(false);
+                    _provider.Log($"SAF HTTP complete method={method} path='{safePathForLog}' status=501 bytes=0 total=unknown elapsedMs={requestTimer.ElapsedMilliseconds} reason=unknown-length-range");
+                    return;
+                }
+
+                if (headers.TryGetValue("Range", out rangeHeader) &&
                     totalLength >= 0 &&
                     TryParseRangeHeader(rangeHeader, totalLength, out var parsedStart, out var parsedEnd))
                 {
                     if (parsedStart >= totalLength || parsedStart > parsedEnd)
                     {
+                        responseStatus = 416;
+                        _provider.Log($"SAF HTTP complete method={method} path='{safePathForLog}' status=416 bytes=0 total={totalLength} range={rangeHeader} elapsedMs={requestTimer.ElapsedMilliseconds}");
                         await WriteStatusAsync(
                             stream,
                             416,
@@ -179,6 +205,7 @@ internal sealed class SafHttpBridge : IDisposable
                     isPartial = true;
                 }
 
+                responseStatus = isPartial ? 206 : 200;
                 var sb = new StringBuilder();
                 if (isPartial)
                 {
@@ -203,7 +230,11 @@ internal sealed class SafHttpBridge : IDisposable
                 await stream.WriteAsync(headerBytes, serverToken).ConfigureAwait(false);
 
                 if (isHead)
+                {
+                    var headContentRange = isPartial ? $"{start}-{end}/{totalLength}" : "none";
+                    _provider.Log($"SAF HTTP complete method=HEAD path='{safePathForLog}' status={responseStatus} bytes=0 total={(totalLength >= 0 ? totalLength.ToString(CultureInfo.InvariantCulture) : "unknown")} contentRange={headContentRange} elapsedMs={requestTimer.ElapsedMilliseconds}");
                     return;
+                }
 
                 if (start > 0)
                     safStream.Seek(start, SeekOrigin.Begin);
@@ -217,21 +248,32 @@ internal sealed class SafHttpBridge : IDisposable
                     if (read <= 0)
                         break;
                     await stream.WriteAsync(buffer.AsMemory(0, read), serverToken).ConfigureAwait(false);
+                    payloadBytes += read;
                     if (remaining != long.MaxValue)
                         remaining -= read;
                 }
+
+                var responseContentRange = isPartial ? $"{start}-{end}/{totalLength}" : "none";
+                _provider.Log($"SAF HTTP complete method={method} path='{safePathForLog}' status={responseStatus} bytes={payloadBytes} total={(totalLength >= 0 ? totalLength.ToString(CultureInfo.InvariantCulture) : "unknown")} contentRange={responseContentRange} elapsedMs={requestTimer.ElapsedMilliseconds}");
             }
             catch (SafAvailabilityException ex)
             {
+                responseStatus = 503;
+                _provider.Log($"SAF HTTP failed method=unknown path='{safePathForLog}' status=503 bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}:{ex.Message}");
                 try
                 {
                     await WriteStatusAsync(stream, 503, "Service Unavailable", ex.Message, serverToken).ConfigureAwait(false);
                 }
                 catch { }
             }
-            catch
+            catch (OperationCanceledException ex)
             {
-                // Client disconnected or aborted (normal during FFmpeg probing/seeking).
+                _provider.Log($"SAF HTTP cancelled method={method ?? "?"} path='{safePathForLog}' status={responseStatus} bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}");
+            }
+            catch (Exception ex)
+            {
+                var safeError = ex.Message.Replace(_token, "[REDACTED]", StringComparison.Ordinal);
+                _provider.Log($"SAF HTTP failed method={method ?? "?"} path='{safePathForLog}' status={responseStatus} bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}:{safeError}");
             }
         }
     }

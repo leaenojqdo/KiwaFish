@@ -62,6 +62,9 @@ patches=(
   0008-android-ffprobe-library-prefix.patch
   0009-android-saf-hooks.patch
   0010-saf-library-path-validation.patch
+  0011-android-serilog-assembly-resolution.patch
+  0012-jellyfin-unknown-file-length-contract.patch
+  0013-jellyfin-ffprobe-diagnostics-redaction.patch
 )
 
 for patch in "${patches[@]}"; do
@@ -94,8 +97,16 @@ grep -Fq 'ExternalStorageHooks.FileSystemDecorator' "${UPSTREAM_DIR}/Emby.Server
 grep -Fq 'ExternalStorageHooks.ResolveNativeInputUrl' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs"
 grep -Fq 'ExternalStorageHooks.OpenReadStream' "${UPSTREAM_DIR}/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs"
 grep -Fq 'serv.AddSingleton<IHostLifetime, Jellyfin.Server.EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
-grep -Fq 'mediaPathInfos.FirstOrDefault(i => !_fileSystem.DirectoryExists(i.Path))' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"
-grep -Fq 'if (!_fileSystem.DirectoryExists(path))' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"
+grep -Fq 'ExternalStorageHooks.DirectoryExists?.Invoke(i.Path)' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"
+grep -Fq 'ExternalStorageHooks.DirectoryExists?.Invoke(path)' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"
+grep -Fq 'ExternalStorageHooks.DirectoryExists?.Invoke(virtualPath)' "${UPSTREAM_DIR}/Jellyfin.Api/Controllers/EnvironmentController.cs"
+grep -Fq 'CreateAndroidConfigurationReaderOptions()' "${UPSTREAM_DIR}/Jellyfin.Server/Helpers/StartupHelpers.cs"
+grep -Fq 'new ConfigurationReaderOptions(configurationAssemblies)' "${UPSTREAM_DIR}/Jellyfin.Server/Helpers/StartupHelpers.cs"
+grep -Fq 'public bool LengthIsKnown { get; set; } = true;' "${UPSTREAM_DIR}/MediaBrowser.Model/IO/FileSystemMetadata.cs"
+grep -Fq 'info.LengthIsKnown' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/ResolverHelper.cs"
+grep -Fq 'file.LengthIsKnown' "${UPSTREAM_DIR}/MediaBrowser.Providers/Manager/MetadataService.cs"
+grep -Fq 'RedactSafBridgeToken(args)' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
+grep -Fq 'FFprobe metadata for {PrimaryPath}' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 if grep -Fq 'mediaPathInfos.FirstOrDefault(i => !Directory.Exists(i.Path))' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"; then
   echo "LibraryManager still validates media paths with Directory.Exists()." >&2
   exit 1

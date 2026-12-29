@@ -16,8 +16,15 @@ ALLOWED_FILES=(
   android-dotnet/SafHttpBridge.cs
   android-dotnet/SafLibraryRegistry.cs
   android-dotnet/SafSeekableStream.cs
+  engine/adapters/Libraries/KiwaFishLibraryService.cs
+  engine/adapters/Storage/KiwaFishFileSystemAdapter.cs
   engine/patches/0009-android-saf-hooks.patch
+  engine/patches/0010-saf-library-path-validation.patch
+  engine/patches/0011-android-serilog-assembly-resolution.patch
+  engine/patches/0012-jellyfin-unknown-file-length-contract.patch
+  engine/patches/0013-jellyfin-ffprobe-diagnostics-redaction.patch
   engine/patches/README.md
+  tests/verify_saf_contracts.py
   scripts/apply-jellyfin-android-patches.sh
   kiwafish
 )
@@ -41,6 +48,10 @@ PATCHES=(
   0007-stop-embedded-setup-server.patch
   0008-android-ffprobe-library-prefix.patch
   0009-android-saf-hooks.patch
+  0010-saf-library-path-validation.patch
+  0011-android-serilog-assembly-resolution.patch
+  0012-jellyfin-unknown-file-length-contract.patch
+  0013-jellyfin-ffprobe-diagnostics-redaction.patch
 )
 
 usage() {
@@ -92,6 +103,15 @@ PY
   grep -Fq 'ExternalStorageHooks.OpenReadStream' "${TMP_WORKTREE}/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs"
   grep -Fq 'ExternalStorageHooks.OpenReadStream' "${TMP_WORKTREE}/Jellyfin.Api/Controllers/SubtitleController.cs"
   grep -Fq 'ExternalStorageHooks.IsVirtualPath' "${TMP_WORKTREE}/Jellyfin.Api/Controllers/EnvironmentController.cs"
+  grep -Fq 'ExternalStorageHooks.DirectoryExists' "${TMP_WORKTREE}/Jellyfin.Api/Controllers/EnvironmentController.cs"
+  grep -Fq 'ExternalStorageHooks.DirectoryExists' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/LibraryManager.cs"
+  grep -Fq 'CreateAndroidConfigurationReaderOptions()' "${TMP_WORKTREE}/Jellyfin.Server/Helpers/StartupHelpers.cs"
+  grep -Fq 'new ConfigurationReaderOptions(configurationAssemblies)' "${TMP_WORKTREE}/Jellyfin.Server/Helpers/StartupHelpers.cs"
+  grep -Fq 'public bool LengthIsKnown { get; set; } = true;' "${TMP_WORKTREE}/MediaBrowser.Model/IO/FileSystemMetadata.cs"
+  grep -Fq 'info.LengthIsKnown' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/ResolverHelper.cs"
+  grep -Fq 'file.LengthIsKnown' "${TMP_WORKTREE}/MediaBrowser.Providers/Manager/MetadataService.cs"
+  grep -Fq 'RedactSafBridgeToken(args)' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
+  grep -Fq 'FFprobe metadata for {PrimaryPath}' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
   grep -Fq 'ExternalStorageHooks.OpenReadStream' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs"
   echo "  OK: símbolos verificados"
 
@@ -100,6 +120,9 @@ PY
     test -f "${ROOT_DIR}/${f}" || { echo "ERROR: falta archivo requerido: ${f}" >&2; exit 1; }
   done
   echo "  OK: ${#ALLOWED_FILES[@]} archivos presentes"
+
+  echo "Verificando contratos SAF, tamaños desconocidos, recursión, FFprobe y búsqueda..."
+  python3 "${ROOT_DIR}/tests/verify_saf_contracts.py"
 
   echo "Verificando git diff --check en el repo principal..."
   git -C "${ROOT_DIR}" diff --check -- "${ALLOWED_FILES[@]}"

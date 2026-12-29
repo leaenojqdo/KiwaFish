@@ -1,0 +1,28 @@
+diff --git a/MediaBrowser.Model/IO/FileSystemMetadata.cs b/MediaBrowser.Model/IO/FileSystemMetadata.cs
+--- a/MediaBrowser.Model/IO/FileSystemMetadata.cs
++++ b/MediaBrowser.Model/IO/FileSystemMetadata.cs
+@@ -38,1 +38,6 @@
+         public long Length { get; set; }
++
++        /// <summary>
++        /// Gets or sets whether <see cref="Length"/> is an exact, known value.
++        /// </summary>
++        public bool LengthIsKnown { get; set; } = true;
+diff --git a/Emby.Server.Implementations/Library/ResolverHelper.cs b/Emby.Server.Implementations/Library/ResolverHelper.cs
+--- a/Emby.Server.Implementations/Library/ResolverHelper.cs
++++ b/Emby.Server.Implementations/Library/ResolverHelper.cs
+@@ -156,4 +156,4 @@
+-            if (info is not null && !info.IsDirectory)
++            if (info is not null && !info.IsDirectory && info.LengthIsKnown)
+             {
+                 item.Size = info.Length;
+             }
+diff --git a/MediaBrowser.Providers/Manager/MetadataService.cs b/MediaBrowser.Providers/Manager/MetadataService.cs
+--- a/MediaBrowser.Providers/Manager/MetadataService.cs
++++ b/MediaBrowser.Providers/Manager/MetadataService.cs
+@@ -251,4 +251,4 @@
+-                            if (!file.IsDirectory)
++                            if (!file.IsDirectory && file.LengthIsKnown)
+                             {
+                                 item.Size = file.Length;
+                             }
