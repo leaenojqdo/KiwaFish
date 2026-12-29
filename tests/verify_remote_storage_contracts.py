@@ -43,9 +43,10 @@ checks = {
     ),
     "stopped servers remain known and provider outages abort scans": (
         "bool IsActive" in catalog
-        and "if (active)" in catalog
+        and "if (!server.IsActive)" in catalog
         and "catch (FileNotFoundException) { return false; }" in catalog
         and "catch (IOException)" not in catalog
+        and "MethodGetEndpoint" in catalog
     ),
     "catalog uses KiwaSync IPC instead of Android DocumentsContract": (
         "content://{Authority}" in catalog
