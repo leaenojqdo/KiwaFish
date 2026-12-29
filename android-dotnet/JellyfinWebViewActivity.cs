@@ -143,7 +143,7 @@ public sealed class JellyfinWebViewActivity : Activity
         var pathJson = System.Text.Json.JsonSerializer.Serialize(path);
         var nameJson = System.Text.Json.JsonSerializer.Serialize(name);
 
-        return $"""
+        return $$"""
             (() => {
                 const detail = { path: {{pathJson}}, name: {{nameJson}} };
                 window.dispatchEvent(new CustomEvent('kiwafish-saf-selected', { detail }));
