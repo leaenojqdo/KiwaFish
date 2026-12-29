@@ -50,12 +50,12 @@ fi
 
 test -f "${UPSTREAM_DIR}/LICENSE"
 test -f "${UPSTREAM_DIR}/Jellyfin.sln"
-# The native SAF action targets this exact Jellyfin Web 12.4 directory picker field.
+# The native remote picker targets this exact Jellyfin Web 12.4 directory picker field.
 web_directory_browser="${WEB_DIR}/src/components/directorybrowser/directorybrowser.js"
 grep -Fq 'id="txtDirectoryPickerPath"' "${web_directory_browser}"
 grep -Fq "dlg.classList.add('directoryPicker')" "${web_directory_browser}"
 grep -Fq "txtDirectoryPickerPath.id === 'txtDirectoryPickerPath'" "${web_directory_browser}"
-echo "Verified Jellyfin Server ${actual} and Web ${actual_web} (${actual_web_version}) plus SAF picker DOM contract."
+echo "Verified Jellyfin Server ${actual} and Web ${actual_web} (${actual_web_version}) plus remote picker DOM contract."
 
 patches=(
   0002-embedded-host-lifecycle.patch
@@ -65,11 +65,11 @@ patches=(
   0006-android-host-lifetime.patch
   0007-stop-embedded-setup-server.patch
   0008-android-ffprobe-library-prefix.patch
-  0009-android-saf-hooks.patch
-  0010-saf-library-path-validation.patch
+  0009-android-virtual-filesystem-hooks.patch
+  0010-virtual-library-path-validation.patch
   0011-android-serilog-assembly-resolution.patch
   0012-jellyfin-unknown-file-length-contract.patch
-  0013-jellyfin-ffprobe-diagnostics-redaction.patch
+  0013-jellyfin-remote-media-diagnostics.patch
 )
 
 for patch in "${patches[@]}"; do
@@ -110,14 +110,14 @@ grep -Fq 'new ConfigurationReaderOptions(configurationAssemblies)' "${UPSTREAM_D
 grep -Fq 'public bool LengthIsKnown { get; set; } = true;' "${UPSTREAM_DIR}/MediaBrowser.Model/IO/FileSystemMetadata.cs"
 grep -Fq 'info.LengthIsKnown' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/ResolverHelper.cs"
 grep -Fq 'file.LengthIsKnown' "${UPSTREAM_DIR}/MediaBrowser.Providers/Manager/MetadataService.cs"
-# SAF failures must abort Jellyfin's folder reconciliation before existing children are mutated.
-# SafAvailabilityException derives from IOException, so this upstream guard prevents a
-# temporarily disconnected KiwaSync provider from being interpreted as an empty library.
+# Remote-provider I/O failures must abort Jellyfin's folder reconciliation before existing children are mutated.
+# Remote-provider IOException must abort enumeration before Jellyfin mutates a
+# temporarily unavailable KiwaSync server from being interpreted as an empty library.
 folder_source="${UPSTREAM_DIR}/MediaBrowser.Controller/Entities/Folder.cs"
 grep -Fq 'Finish enumeration before mutating the library' "${folder_source}"
 grep -Fq 'GetNonCachedChildren(directoryService).ToArray()' "${folder_source}"
 grep -Fq 'catch (IOException ex)' "${folder_source}"
-grep -Fq 'RedactSafBridgeToken(args)' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
+grep -Fq 'RedactRemoteBridgeToken(args)' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 grep -Fq 'FFprobe metadata for {PrimaryPath}' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 if grep -Fq 'mediaPathInfos.FirstOrDefault(i => !Directory.Exists(i.Path))' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"; then
   echo "LibraryManager still validates media paths with Directory.Exists()." >&2
