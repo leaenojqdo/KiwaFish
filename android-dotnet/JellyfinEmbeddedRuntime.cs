@@ -214,6 +214,7 @@ internal static class JellyfinEmbeddedRuntime
                 // Never leave the loopback media bridge listening after a failed shutdown.
                 _remoteBridge?.Dispose();
                 _remoteBridge = null;
+                _remoteCatalog?.InvalidateCache();
             }
         }
         finally
