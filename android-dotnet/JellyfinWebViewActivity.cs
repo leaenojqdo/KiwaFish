@@ -98,13 +98,21 @@ public sealed class JellyfinWebViewActivity : Activity
         {
             ContentResolver?.TakePersistableUriPermission(treeUri, ActivityFlags.GrantReadUriPermission);
             var entry = SafLibraryRegistry.Register(this, treeUri);
-            _banner.Text = $"SAF añadido: {entry.VirtualPath}";
-            Toast.MakeText(this, $"Carpeta SAF añadida:\n{entry.VirtualPath}", ToastLength.Long)?.Show();
-
+            _banner.Text = $"SAF registrado: {entry.DisplayName}";
             var clipboard = (ClipboardManager?)GetSystemService(ClipboardService);
             clipboard?.PrimaryClip = ClipData.NewPlainText("KiwaFish SAF Path", entry.VirtualPath);
 
-            _webView.EvaluateJavascript(BuildSafSelectionScript(entry.VirtualPath, entry.DisplayName), null);
+            _webView.EvaluateJavascript(
+                BuildSafSelectionScript(entry.VirtualPath, entry.DisplayName),
+                new SafJavascriptCallback(result =>
+                {
+                    var inserted = string.Equals(result?.Trim('"'), "filled", StringComparison.Ordinal);
+                    var message = inserted
+                        ? "Ruta SAF insertada en el campo activo de Jellyfin y copiada al portapapeles."
+                        : "Carpeta SAF registrada y ruta copiada. Para insertarla, enfoca primero el campo Ruta y vuelve a pulsar + SAF.";
+                    Toast.MakeText(this, message, ToastLength.Long)?.Show();
+                    KiwaFishDiagnostics.Append(this, $"SAF WEBVIEW selection delivered inserted={inserted} result={result ?? "null"} path='{entry.VirtualPath}'");
+                }));
         }
         catch (Exception ex)
         {
@@ -155,6 +163,15 @@ public sealed class JellyfinWebViewActivity : Activity
                 return 'filled';
             })();
             """;
+    }
+
+    private sealed class SafJavascriptCallback : Java.Lang.Object, IValueCallback
+    {
+        private readonly Action<string?> _callback;
+
+        public SafJavascriptCallback(Action<string?> callback) => _callback = callback;
+
+        public void OnReceiveValue(string? value) => _callback(value);
     }
 
     private sealed class SafBridgeInterface : Java.Lang.Object
