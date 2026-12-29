@@ -17,8 +17,8 @@ internal static class JellyfinEmbeddedRuntime
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static Task? _serverTask;
-    private static SafAwareFileSystemProvider? _safProvider;
-    private static SafHttpBridge? _safBridge;
+    private static RemoteServerCatalog? _remoteCatalog;
+    private static RemoteHttpBridge? _remoteBridge;
 
     public static async Task StartAsync(Context context, CancellationToken token)
     {
@@ -47,11 +47,10 @@ internal static class JellyfinEmbeddedRuntime
 
                 EnsureLoopbackNetworkConfig(config);
                 EnsureAndroidLoggingConfig(config);
-                SafLibraryRegistry.Initialize(context);
-                _safProvider ??= new SafAwareFileSystemProvider(context.ApplicationContext ?? context);
-                _safProvider.InvalidateCache();
-                _safBridge ??= new SafHttpBridge(context.ApplicationContext ?? context, _safProvider);
-                SafAwareFileSystem.Install(context.ApplicationContext ?? context, _safProvider, _safBridge);
+                _remoteCatalog ??= new RemoteServerCatalog(context.ApplicationContext ?? context);
+                _remoteCatalog.InvalidateCache();
+                _remoteBridge ??= new RemoteHttpBridge(context.ApplicationContext ?? context, _remoteCatalog);
+                RemoteAwareFileSystem.Install(context.ApplicationContext ?? context, _remoteCatalog, _remoteBridge);
                 var nativeLibraryDirectory = context.ApplicationInfo?.NativeLibraryDir;
                 if (string.IsNullOrWhiteSpace(nativeLibraryDirectory))
                     throw new InvalidOperationException("Android no informó ApplicationInfo.NativeLibraryDir; no se puede localizar FFmpeg.");
@@ -213,8 +212,8 @@ internal static class JellyfinEmbeddedRuntime
             finally
             {
                 // Never leave the loopback media bridge listening after a failed shutdown.
-                _safBridge?.Dispose();
-                _safBridge = null;
+                _remoteBridge?.Dispose();
+                _remoteBridge = null;
             }
         }
         finally
