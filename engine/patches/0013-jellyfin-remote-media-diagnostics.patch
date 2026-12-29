@@ -144,9 +144,24 @@
                  }
              }
  
-@@ -797 +830 @@
+@@ -793,9 +826,9 @@
+                 },
+                 EnableRaisingEvents = true
+             };
+ 
 -            _logger.LogDebug("{ProcessFileName} {ProcessArguments}", process.StartInfo.FileName, process.StartInfo.Arguments);
 +            _logger.LogDebug("{ProcessFileName} {ProcessArguments}", process.StartInfo.FileName, RedactRemoteBridgeToken(process.StartInfo.Arguments));
-@@ -1057 +1090 @@
+ 
+             using (var processWrapper = new ProcessWrapper(process, this))
+             {
+                 using (await _thumbnailResourcePool.LockAsync(cancellationToken).ConfigureAwait(false))
+@@ -1053,8 +1086,8 @@
+                 },
+                 EnableRaisingEvents = true
+             };
+ 
 -            var processDescription = string.Format(CultureInfo.InvariantCulture, "{0} {1}", process.StartInfo.FileName, process.StartInfo.Arguments);
 +            var processDescription = RedactRemoteBridgeToken(string.Format(CultureInfo.InvariantCulture, "{0} {1}", process.StartInfo.FileName, process.StartInfo.Arguments));
+             _logger.LogInformation("Trickplay generation: {ProcessDescription}", processDescription);
+ 
+             using (var processWrapper = new ProcessWrapper(process, this))

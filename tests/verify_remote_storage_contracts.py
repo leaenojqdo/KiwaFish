@@ -25,11 +25,15 @@ workflow = read(".github/workflows/android-integrated-host.yml")
 def valid_unified_patch_hunks(patch: str) -> bool:
     expected_old = expected_new = None
     seen_old = seen_new = 0
+    hunk_has_context = False
     found_hunk = False
 
-    for line in patch.splitlines():
+    patch_lines = patch.splitlines()
+    for index, line in enumerate(patch_lines):
         if line.startswith("@@"):
-            if expected_old is not None and (seen_old != expected_old or seen_new != expected_new):
+            if expected_old is not None and (
+                seen_old != expected_old or seen_new != expected_new or not hunk_has_context
+            ):
                 return False
             match = re.match(r"^@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@", line)
             if match is None:
@@ -37,6 +41,7 @@ def valid_unified_patch_hunks(patch: str) -> bool:
             expected_old = int(match.group(2) or "1")
             expected_new = int(match.group(4) or "1")
             seen_old = seen_new = 0
+            hunk_has_context = False
             found_hunk = True
             continue
 
@@ -45,11 +50,20 @@ def valid_unified_patch_hunks(patch: str) -> bool:
         if line.startswith(" "):
             seen_old += 1
             seen_new += 1
+            hunk_has_context = True
         elif line.startswith("-"):
             seen_old += 1
         elif line.startswith("+"):
             seen_new += 1
         elif line.startswith(chr(92)):
+            continue
+        elif (
+            line == ""
+            and seen_old == expected_old
+            and seen_new == expected_new
+            and index + 1 < len(patch_lines)
+            and patch_lines[index + 1].startswith("@@")
+        ):
             continue
         else:
             return False
@@ -62,6 +76,7 @@ def valid_unified_patch_hunks(patch: str) -> bool:
         and expected_old is not None
         and seen_old == expected_old
         and seen_new == expected_new
+        and hunk_has_context
     )
 
 
