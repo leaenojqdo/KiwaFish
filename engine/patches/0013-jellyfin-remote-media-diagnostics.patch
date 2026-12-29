@@ -144,7 +144,6 @@
                  }
              }
  
-
 @@ -797 +830 @@
 -            _logger.LogDebug("{ProcessFileName} {ProcessArguments}", process.StartInfo.FileName, process.StartInfo.Arguments);
 +            _logger.LogDebug("{ProcessFileName} {ProcessArguments}", process.StartInfo.FileName, RedactRemoteBridgeToken(process.StartInfo.Arguments));
