@@ -1,52 +1,149 @@
 {
-  "baselineJellyfinTag": "v12.0",
-  "baselineJellyfinSha": "6c073e19ddf604b2369c638716164fdab4c952dc",
+  "baselineJellyfinTag": "v12.4",
+  "baselineJellyfinSha": "83d0d0e7f76e23e2e085c8ff67d28b772d35967d",
   "ffmpegFork": {
     "repository": "https://github.com/jellyfin/jellyfin-ffmpeg.git",
     "tag": "v8.1.3-2",
     "commitSha": "7250de8375a4959ac1c25c139ce9789fdac199fb",
-    "license": "GPL-3.0-only (distribution with GPLv3-enabled external libs; LGPL-2.1-or-later core option available)"
+    "license": "GPL-3.0-only (distribution with GPLv3-enabled external libs; LGPL-2.1-or-later core option available)",
+    "status": "not-used-by-current-build-script",
+    "note": "Historical/optional reference only. build-android.sh fetches FFmpeg/FFmpeg n8.1.3 directly; this fork is not the source compiled by the current script."
   },
   "ffmpegUpstream": {
     "repository": "https://github.com/FFmpeg/FFmpeg.git",
     "tag": "n8.1.3",
     "tagObjectSha": "23151b11c75aa44d9ab8db796a53c76acf00f6c0",
     "commitSha": "1041abdc962f4cc4f394aa8de9dc5236c0c3b9e7",
-    "license": "LGPL-2.1-or-later (GPL-2.0-or-later if --enable-gpl)"
+    "license": "LGPL-2.1-or-later by default; GPL-3.0-or-later when --gpl enables --enable-gpl and --enable-version3; --disable-nonfree remains enabled."
   },
   "androidPackaging": {
     "primaryAbi": "arm64-v8a",
-    "plannedAbis": ["arm64-v8a", "armeabi-v7a", "x86_64"],
+    "plannedAbis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86_64"
+    ],
     "minApiLevel": 26,
     "pageSizeAlignmentBytes": 16384,
     "extractNativeLibs": true,
     "outputDirectoryPattern": "android/app/src/main/jniLibs/{abi}/",
-    "packagedBinaries": ["libffmpeg.so", "libffprobe.so"],
+    "packagedBinaries": [
+      "libffmpeg.so",
+      "libffprobe.so"
+    ],
     "note": "Named lib*.so so Android PackageManager extracts them into applicationInfo.nativeLibraryDir with r-x permissions under Android 10+ W^X restrictions."
   },
   "requiredProfile": {
     "mode": "lgpl-default-or-gpl-opt-in",
     "decoders": [
-      "h264", "hevc", "vp8", "vp9", "av1", "mpeg2video", "mpeg4", "msmpeg4", "vc1",
-      "aac", "ac3", "eac3", "dca", "mp3", "flac", "alac", "opus", "vorbis", "truehd", "pcm_*",
-      "srt", "subrip", "ass", "ssa", "webvtt", "mov_text", "hdmv_pgs_subtitle", "dvd_subtitle"
+      "h264",
+      "hevc",
+      "vp8",
+      "vp9",
+      "av1",
+      "mpeg2video",
+      "mpeg4",
+      "msmpeg4",
+      "vc1",
+      "aac",
+      "ac3",
+      "eac3",
+      "dca",
+      "mp3",
+      "flac",
+      "alac",
+      "opus",
+      "vorbis",
+      "truehd",
+      "pcm_*",
+      "srt",
+      "subrip",
+      "ass",
+      "ssa",
+      "webvtt",
+      "mov_text",
+      "hdmv_pgs_subtitle",
+      "dvd_subtitle"
     ],
     "encoders": [
-      "aac", "ac3", "opus", "vorbis", "flac", "mp3_fallback",
-      "srt", "subrip", "ass", "ssa", "webvtt", "mov_text",
-      "mjpeg", "png", "webp",
-      "libx264 (gpl profile only)", "libx265 (gpl profile only)"
+      "aac",
+      "ac3",
+      "opus",
+      "vorbis",
+      "flac",
+      "mp3_fallback",
+      "srt",
+      "subrip",
+      "ass",
+      "ssa",
+      "webvtt",
+      "mov_text",
+      "mjpeg",
+      "png",
+      "webp",
+      "libx264 (gpl profile only)",
+      "libx265 (gpl profile only)"
     ],
     "demuxersMuxers": [
-      "matroska", "webm", "mov", "mp4", "mpegts", "mpegps", "avi", "flv", "ogg", "wav",
-      "flac", "mp3", "hls", "dash", "srt", "ass", "webvtt", "subviewer", "ffmetadata", "image2"
+      "matroska",
+      "webm",
+      "mov",
+      "mp4",
+      "mpegts",
+      "mpegps",
+      "avi",
+      "flv",
+      "ogg",
+      "wav",
+      "flac",
+      "mp3",
+      "hls",
+      "dash",
+      "srt",
+      "ass",
+      "webvtt",
+      "subviewer",
+      "ffmetadata",
+      "image2"
     ],
-    "protocols": ["file", "pipe", "http", "https", "hls", "crypto", "data"],
+    "protocols": [
+      "file",
+      "pipe",
+      "http",
+      "https",
+      "hls",
+      "crypto",
+      "data"
+    ],
     "filters": [
-      "scale", "crop", "pad", "fps", "setpts", "asetpts", "aresample", "volume",
-      "pan", "aformat", "format", "yadif", "bwdif", "transpose", "select", "tile", "thumbnail"
+      "scale",
+      "crop",
+      "pad",
+      "fps",
+      "setpts",
+      "asetpts",
+      "aresample",
+      "volume",
+      "pan",
+      "aformat",
+      "format",
+      "yadif",
+      "bwdif",
+      "transpose",
+      "select",
+      "tile",
+      "thumbnail"
     ],
-    "excludedDesktopHwAccels": ["nvenc", "cuvid", "qsv", "vaapi", "amf", "videotoolbox", "rkmpp", "mfx"]
+    "excludedDesktopHwAccels": [
+      "nvenc",
+      "cuvid",
+      "qsv",
+      "vaapi",
+      "amf",
+      "videotoolbox",
+      "rkmpp",
+      "mfx"
+    ]
   },
   "environmentStatus": {
     "androidBuildStatus": "blocked-no-ndk-in-env",

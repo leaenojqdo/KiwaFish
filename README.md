@@ -58,3 +58,18 @@ El workflow integrado compila Jellyfin Server/Web 12.4 y el host Android ARM64. 
 - [Diseño SAF y selección de bibliotecas](docs/SAF_ANDROID_LIBRARY_SELECTION.md)
 - [Investigación Android](docs/ANDROID_FEASIBILITY.md)
 - [Parches upstream](engine/patches/README.md)
+
+
+## Herramientas y componentes de la compilación
+
+- Host Android: **.NET 10 + Mono**, proyecto `android-dotnet/KiwaFish.AndroidHost.csproj`.
+- Target: Android ARM64, mínimo API 30; compilación Android mediante .NET SDK / workload Android.
+- Servidor y web: Jellyfin upstream **12.4**, fijados por SHA en `upstream/LOCK.json`.
+- Motor multimedia: FFmpeg upstream **n8.1.3**, compilado con Android NDK mediante `native/ffmpeg/build-android.sh`.
+- Parches Android de Jellyfin: `engine/patches/`, aplicados por `scripts/apply-jellyfin-android-patches.sh`.
+- Automatización: GitHub Actions; revisar primero los locks y scripts antes de iniciar una compilación.
+
+## Licencias y código de terceros
+
+KiwaFish integra Jellyfin Server y Jellyfin Web, ambos bajo **GPL-2.0-only** en las revisiones fijadas. Por ello, la distribución integrada de KiwaFish se publica bajo GPL-2.0-only. FFmpeg es un componente separado y conserva su propia licencia según el perfil de compilación: LGPL-2.1-or-later por defecto, o GPL-3.0-or-later al usar `--gpl`. Consulta [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [native/ffmpeg/LICENSES.md](native/ffmpeg/LICENSES.md) y `LICENSES/`.
+
