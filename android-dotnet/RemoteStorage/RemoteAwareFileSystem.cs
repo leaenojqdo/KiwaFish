@@ -302,7 +302,16 @@ internal sealed class RemoteAwareFileSystem : IFileSystem
     public IEnumerable<FileSystemMetadata> GetDrives()
     {
         var list = _inner.GetDrives().ToList();
-        var roots = _remote.GetServers();
+        IReadOnlyList<RemoteServerInfo> roots;
+        try
+        {
+            roots = _remote.GetServers();
+        }
+        catch (IOException ex)
+        {
+            _remote.Log($"remote drives catalog unavailable: {ex.GetType().Name}");
+            return list;
+        }
         if (roots.Count > 0)
         {
             list.Add(new FileSystemMetadata
