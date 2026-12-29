@@ -104,11 +104,7 @@ public sealed class JellyfinWebViewActivity : Activity
             var clipboard = (ClipboardManager?)GetSystemService(ClipboardService);
             clipboard?.PrimaryClip = ClipData.NewPlainText("KiwaFish SAF Path", entry.VirtualPath);
 
-            var escapedPath = System.Text.Json.JsonSerializer.Serialize(entry.VirtualPath);
-            var escapedName = System.Text.Json.JsonSerializer.Serialize(entry.DisplayName);
-            _webView.EvaluateJavascript(
-                $"window.dispatchEvent(new CustomEvent('kiwafish-saf-selected', {{ detail: {{ path: {escapedPath}, name: {escapedName} }} }}));",
-                null);
+            _webView.EvaluateJavascript(BuildSafSelectionScript(entry.VirtualPath, entry.DisplayName), null);
         }
         catch (Exception ex)
         {
@@ -130,6 +126,35 @@ public sealed class JellyfinWebViewActivity : Activity
         _webView.RemoveJavascriptInterface("KiwaFishSaf");
         _webView.Destroy();
         base.OnDestroy();
+    }
+
+    private static string BuildSafSelectionScript(string path, string name)
+    {
+        // Serialize values as JSON literals; never concatenate untrusted SAF names or
+        // paths into executable JavaScript. The user focuses Jellyfin's path input first.
+        var pathJson = System.Text.Json.JsonSerializer.Serialize(path);
+        var nameJson = System.Text.Json.JsonSerializer.Serialize(name);
+
+        return $"""
+            (() => {
+                const detail = { path: {{pathJson}}, name: {{nameJson}} };
+                window.dispatchEvent(new CustomEvent('kiwafish-saf-selected', { detail }));
+                const target = document.activeElement;
+                if (!(target instanceof HTMLInputElement) ||
+                    target.disabled || target.readOnly ||
+                    !['text', 'search', 'url'].includes((target.type || '').toLowerCase())) {
+                    return 'no-focused-input';
+                }
+
+                const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+                if (!setter) return 'value-setter-unavailable';
+
+                setter.call(target, detail.path);
+                target.dispatchEvent(new Event('input', { bubbles: true }));
+                target.dispatchEvent(new Event('change', { bubbles: true }));
+                return 'filled';
+            })();
+            """;
     }
 
     private sealed class SafBridgeInterface : Java.Lang.Object
