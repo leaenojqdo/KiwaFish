@@ -177,16 +177,14 @@ internal sealed class SafHttpBridge : IDisposable
                 long end = totalLength >= 0 ? totalLength - 1 : -1;
                 var isPartial = false;
 
-                if (headers.TryGetValue("Range", out var rangeHeader) && !supportsRanges)
+                if (headers.ContainsKey("Range") && !supportsRanges)
                 {
-                    responseStatus = 501;
-                    await WriteStatusAsync(stream, 501, "Range Not Implemented",
-                        "El descriptor SAF no permite seek aleatorio o no informó un tamaño verificable; no se puede garantizar una respuesta Range.", serverToken).ConfigureAwait(false);
-                    _provider.Log($"SAF HTTP complete method={method} path='{safePathForLog}' status=501 bytes=0 total=unknown elapsedMs={requestTimer.ElapsedMilliseconds} reason=range-not-supported");
-                    return;
+                    // Range is optional in HTTP. Ignore it and return the complete
+                    // representation rather than failing playback for pipe-backed SAF.
+                    _provider.Log($"SAF HTTP range-ignored path='{safePathForLog}' reason=descriptor-not-seekable total={(totalLength >= 0 ? totalLength.ToString(CultureInfo.InvariantCulture) : "unknown")}");
                 }
 
-                if (headers.TryGetValue("Range", out rangeHeader) &&
+                if (headers.TryGetValue("Range", out var rangeHeader) &&
                     supportsRanges &&
                     TryParseRangeHeader(rangeHeader, totalLength, out var parsedStart, out var parsedEnd))
                 {
