@@ -73,7 +73,6 @@ internal sealed class RemoteServerCatalog
                 var id = GetString(item, "id");
                 var protocol = GetString(item, "protocol");
                 var active = item.TryGetProperty("active", out var activeValue) && activeValue.ValueKind == JsonValueKind.True;
-                var baseUrl = GetString(item, "baseUrl");
                 if (string.IsNullOrWhiteSpace(id) ||
                     (protocol != "http" && protocol != "webdav"))
                     continue;
