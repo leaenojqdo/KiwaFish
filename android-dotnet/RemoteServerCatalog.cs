@@ -98,7 +98,15 @@ internal sealed class RemoteServerCatalog
 
     public void InvalidateCache()
     {
-        lock (_sync) _expiresUtc = DateTime.MinValue;
+        lock (_sync)
+        {
+            _servers = _servers.Select(server => server with
+            {
+                BaseUrl = string.Empty,
+                Authorization = null,
+            }).ToArray();
+            _expiresUtc = DateTime.MinValue;
+        }
     }
 
     public void Log(string message) => KiwaFishDiagnostics.Append(_context, message);
