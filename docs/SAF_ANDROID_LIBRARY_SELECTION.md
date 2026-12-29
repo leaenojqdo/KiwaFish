@@ -9,14 +9,17 @@ El selector Android debe ser una opción adicional, no un reemplazo del explorad
 - Solo cuando la interfaz se ejecuta dentro de KiwaFish en el mismo teléfono Android se puede mostrar una acción adicional para abrir `ACTION_OPEN_DOCUMENT_TREE`.
 - La selección Android devuelve una referencia al servidor que corre en ese teléfono. No se debe intentar abrir el selector del teléfono desde una sesión Web remota.
 
-## Flujo esperado
+## Flujo implementado en KiwaFish
 
-1. Jellyfin Web conserva el control normal de selección de rutas.
-2. KiwaFish WebView, solo en el teléfono servidor, expone un puente Android limitado y autenticado.
-3. Una acción secundaria del selector llama a `ACTION_OPEN_DOCUMENT_TREE`.
-4. KiwaFish guarda el permiso de lectura persistente mediante `ContentResolver.TakePersistableUriPermission`.
-5. La referencia se registra en una capa de almacenamiento Android del servidor y puede añadirse como ubicación de biblioteca.
-6. Si el proveedor remoto está desconectado, Jellyfin conserva la referencia y presenta un estado de inaccesibilidad; no debe tratarla como una carpeta vacía ni eliminar elementos.
+1. Jellyfin Web conserva su `DirectoryBrowser` y el botón normal de explorar carpetas.
+2. Solo el WebView local de KiwaFish muestra la acción nativa `+ SAF (KiwaSync)`; no se inyecta en navegadores remotos.
+3. El usuario abre primero el selector normal de carpetas de Jellyfin y, con ese diálogo abierto, pulsa `+ SAF`.
+4. KiwaFish ejecuta `ACTION_OPEN_DOCUMENT_TREE`, conserva el permiso de lectura con `TakePersistableUriPermission` y registra la URI del árbol.
+5. Al volver, KiwaFish localiza el campo real de Jellyfin 12.4 `.directoryPicker #txtDirectoryPickerPath`, inserta la ruta virtual JSON-serializada y dispara los eventos `input` y `change`. Esto activa el propio `DirectoryBrowser` upstream para listar y validar la ruta; el usuario confirma con el botón normal de Jellyfin.
+6. La ruta virtual `/kiwafish-saf/<rootId>/...` pasa por los hooks del filesystem upstream. Las rutas locales siguen usando el comportamiento normal.
+7. Si no está abierto el selector de Jellyfin, KiwaFish deja la ruta en el portapapeles y muestra instrucciones; no afirma que se haya añadido a la biblioteca.
+
+KiwaSync publica mediante su `DocumentsProvider` únicamente servidores HTTP/WebDAV activos. Sus document IDs son estables y sin credenciales; los archivos se abren con `StorageManager.openProxyFileDescriptor` y lecturas HTTP Range. Si el servidor se detiene, la referencia SAF permanece registrada en KiwaFish pero queda inaccesible temporalmente; al reactivarlo, la misma raíz vuelve a resolverse.
 
 ## Requisito de compatibilidad con el pipeline Jellyfin
 
