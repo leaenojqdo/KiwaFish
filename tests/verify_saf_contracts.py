@@ -56,6 +56,11 @@ checks = {
         "var resolver = ContentResolver ?? throw new InvalidOperationException" in webview
         and "SAF WEBVIEW delivery failed; registration retained" in webview
         and "SAF PICK FAILED" in webview,
+    "SAF tree grants are persisted and checked before use":
+        "ActivityFlags.GrantPersistableUriPermission" in webview
+        and "TakePersistableUriPermission(treeUri, ActivityFlags.GrantReadUriPermission)" in webview
+        and "PersistedUriPermissions" in read("android-dotnet/SafLibraryRegistry.cs"),
+
 
     "WebView does not expose an unused JavaScript bridge to embedded frames":
         "AddJavascriptInterface" not in webview
