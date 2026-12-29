@@ -64,6 +64,9 @@ checks = {
         and "ContentResolver ?? throw new InvalidOperationException" in main_activity,
     "SAF virtual paths reject dot segments and embedded NULs":
         "parts.Any(part => part is \".\" or \"..\" || part.IndexOf('\\0') >= 0)" in read("android-dotnet/SafLibraryRegistry.cs"),
+    "virtual path normalization preserves leading and trailing spaces in document names":
+        "var replaced = path.Replace('\\\\', '/');" in read("android-dotnet/SafLibraryRegistry.cs"),
+
 
 
 
