@@ -29,16 +29,33 @@ internal sealed record SafDocumentInfo(
 internal sealed class SafAwareFileSystemProvider
 {
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan AvailabilityCacheTtl = TimeSpan.FromSeconds(1);
 
     private readonly Context _context;
     private readonly ConcurrentDictionary<string, (DateTime ExpiresUtc, List<SafDocumentInfo> Children)> _dirCache = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (DateTime ExpiresUtc, SafRootAvailability Status)> _availabilityCache = new(StringComparer.Ordinal);
 
     public SafAwareFileSystemProvider(Context context)
     {
         _context = context;
     }
 
-    public void InvalidateCache() => _dirCache.Clear();
+    public void InvalidateCache()
+    {
+        _dirCache.Clear();
+        _availabilityCache.Clear();
+    }
+
+    private SafRootAvailability GetAvailability(SafRootEntry root)
+    {
+        var now = DateTime.UtcNow;
+        if (_availabilityCache.TryGetValue(root.Id, out var cached) && cached.ExpiresUtc > now)
+            return cached.Status;
+
+        var status = SafLibraryRegistry.CheckAvailability(_context, root);
+        _availabilityCache[root.Id] = (now.Add(AvailabilityCacheTtl), status);
+        return status;
+    }
 
     public void Log(string message) => KiwaFishDiagnostics.Append(_context, message);
 
@@ -74,7 +91,7 @@ internal sealed class SafAwareFileSystemProvider
         var root = SafLibraryRegistry.FindById(rootId)
             ?? throw new SafAvailabilityException(SafRootAvailability.PermissionRevoked, $"La raíz SAF '{rootId}' no está registrada.");
 
-        var availability = SafLibraryRegistry.CheckAvailability(_context, root);
+        var availability = GetAvailability(root);
         if (availability != SafRootAvailability.Available)
         {
             var reason = availability == SafRootAvailability.PermissionRevoked
