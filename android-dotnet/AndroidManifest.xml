@@ -6,6 +6,9 @@
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <queries>
+    <package android:name="com.aistudio.kiwasync.kwrcln" />
+  </queries>
   <application android:extractNativeLibs="true" android:allowBackup="false" android:label="KiwaFish" android:usesCleartextTraffic="true">
     <activity android:name="kiwafish.androidhost.MainActivity" android:exported="true">
       <intent-filter>
@@ -21,7 +24,4 @@
       android:exported="false"
       android:grantUriPermissions="true" />
   </application>
-  <queries>
-    <package android:name="com.aistudio.kiwasync.kwrcln" />
-  </queries>
 </manifest>
