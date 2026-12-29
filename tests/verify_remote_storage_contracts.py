@@ -73,7 +73,7 @@ checks = {
         and "listServers" in catalog
         and "PageSize = 200" in catalog
         and 'GetBoolean("has_more")' in catalog
-        and "nextOffset <= offset" in catalog
+        and "nextOffset != offset + pageEntries.Length" in catalog
         and "listChildren" in catalog
         and "statEntry" in catalog
         and "getEndpoint" in catalog
