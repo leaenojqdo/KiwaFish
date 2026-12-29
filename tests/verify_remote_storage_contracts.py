@@ -88,6 +88,8 @@ checks = {
         and "UseProxy = false" in stream
         and "HttpStatusCode.PartialContent" in stream
         and "contentRange?.From == _position" in stream
+        and "contentRange.To == _length - 1" in stream
+        and "before el tamaño anunciado." in stream
         and "encodingValid" in stream
     ),
     "range stream reopens on seek and preserves sequential streaming": (
