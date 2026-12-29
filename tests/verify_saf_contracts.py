@@ -62,6 +62,9 @@ checks = {
         and "PersistedUriPermissions" in read("android-dotnet/SafLibraryRegistry.cs")
         and "hasPersistedReadGrant" in read("android-dotnet/SafLibraryRegistry.cs")
         and "ContentResolver ?? throw new InvalidOperationException" in main_activity,
+    "SAF virtual paths reject dot segments and embedded NULs":
+        "parts.Any(part => part is \".\" or \"..\" || part.IndexOf('\\0') >= 0)" in read("android-dotnet/SafLibraryRegistry.cs"),
+
 
 
     "WebView does not expose an unused JavaScript bridge to embedded frames":
