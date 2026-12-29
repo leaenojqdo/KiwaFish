@@ -7,26 +7,25 @@ using Android.Widget;
 namespace KiwaFish.AndroidHost;
 
 /// <summary>
-/// Hosts upstream Jellyfin Web locally inside a restricted WebView (127.0.0.1:8096 only)
-/// and adds a secondary Android SAF picker button without modifying Jellyfin Web upstream
-/// or affecting laptop/remote browser sessions.
+/// Hosts upstream Jellyfin Web locally and offers a native picker for active KiwaSync
+/// HTTP/WebDAV servers. The picker writes a stable virtual filesystem path into Jellyfin's
+/// own directory field; it does not request or retain Android SAF permissions.
 /// </summary>
 [Activity(Name = "kiwafish.androidhost.JellyfinWebViewActivity", Exported = false, Label = "KiwaFish Web")]
 public sealed class JellyfinWebViewActivity : Activity
 {
     public const string AllowedOrigin = "http://127.0.0.1:8096";
-    private const int RequestOpenSafTree = 4101;
-
     private WebView _webView = null!;
     private TextView _banner = null!;
+    private Button _pickRemote = null!;
+    private RemoteServerCatalog _remoteCatalog = null!;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-        SafLibraryRegistry.Initialize(this);
+        _remoteCatalog = new RemoteServerCatalog(this);
 
         var root = new LinearLayout(this) { Orientation = Orientation.Vertical };
-
         var bar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         var pad = (int)(8 * Resources!.DisplayMetrics!.Density);
         bar.SetPadding(pad, pad, pad, pad);
@@ -43,14 +42,13 @@ public sealed class JellyfinWebViewActivity : Activity
         backToApp.Click += (_, _) =>
         {
             _webView.StopLoading();
-            Finish(); // Close only the WebView activity; keep the Jellyfin foreground service running.
+            Finish();
         };
         bar.AddView(backToApp);
 
-        var pickSaf = new Button(this) { Text = "+ SAF (KiwaSync)" };
-        pickSaf.Click += (_, _) => OpenSafPicker();
-        bar.AddView(pickSaf);
-
+        _pickRemote = new Button(this) { Text = "+ Remoto" };
+        _pickRemote.Click += async (_, _) => await OpenRemotePickerAsync();
+        bar.AddView(_pickRemote);
         root.AddView(bar);
 
         _webView = new WebView(this)
@@ -71,63 +69,72 @@ public sealed class JellyfinWebViewActivity : Activity
 
         _webView.SetWebViewClient(new LocalOnlyWebViewClient());
         _webView.LoadUrl(AllowedOrigin + "/");
-
         root.AddView(_webView);
         SetContentView(root);
     }
 
-    internal void OpenSafPicker()
+    private async Task OpenRemotePickerAsync()
     {
-        RunOnUiThread(() =>
-        {
-            var intent = new Intent(Intent.ActionOpenDocumentTree);
-            intent.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantPersistableUriPermission);
-            StartActivityForResult(intent, RequestOpenSafTree);
-        });
-    }
-
-    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
-    {
-        base.OnActivityResult(requestCode, resultCode, data);
-        if (requestCode != RequestOpenSafTree || resultCode != Result.Ok || data?.Data is not { } treeUri)
-            return;
-
-        SafRootEntry entry;
+        _pickRemote.Enabled = false;
         try
         {
-            var resolver = ContentResolver ?? throw new InvalidOperationException("ContentResolver no está disponible.");
-            resolver.TakePersistableUriPermission(treeUri, ActivityFlags.GrantReadUriPermission);
-            entry = SafLibraryRegistry.Register(this, treeUri);
+            var servers = await Task.Run(() => _remoteCatalog.GetServers(forceRefresh: true));
+            if (servers.Count == 0)
+            {
+                Toast.MakeText(this,
+                    "No hay servidores HTTP/WebDAV activos en KiwaSync. Inicia uno y vuelve a intentarlo.",
+                    ToastLength.Long)?.Show();
+                return;
+            }
+
+            var names = servers.Select(server => $"{server.Name} ({server.Protocol.ToUpperInvariant()})").ToArray();
+            new AlertDialog.Builder(this)
+                .SetTitle("Servidores activos de KiwaSync")
+                .SetItems(names, (_, args) =>
+                {
+                    if (args.Which < 0 || args.Which >= servers.Count) return;
+                    var server = servers[args.Which];
+                    var virtualPath = RemoteServerCatalog.BuildVirtualPath(server.Id, string.Empty);
+                    InsertRemotePath(virtualPath, server.Name);
+                })
+                .SetNegativeButton("Cancelar", (_, _) => { })
+                .Show();
         }
         catch (Exception ex)
         {
-            KiwaFishDiagnostics.Append(this, $"SAF PICK FAILED: {ex}");
-            Toast.MakeText(this, $"No se pudo registrar la carpeta SAF: {ex.Message}", ToastLength.Long)?.Show();
-            return;
+            KiwaFishDiagnostics.Append(this, $"REMOTE PICKER failed: {ex.GetType().Name}");
+            Toast.MakeText(this, "No se pudo consultar KiwaSync. Comprueba que esté instalado y que sus servidores estén activos.", ToastLength.Long)?.Show();
         }
+        finally
+        {
+            _pickRemote.Enabled = true;
+        }
+    }
 
-        _banner.Text = $"SAF registrado: {entry.DisplayName}";
+    private void InsertRemotePath(string virtualPath, string displayName)
+    {
+        _banner.Text = $"KiwaSync: {displayName}";
         var clipboard = (ClipboardManager?)GetSystemService(ClipboardService);
-        clipboard?.PrimaryClip = ClipData.NewPlainText("KiwaFish SAF Path", entry.VirtualPath);
+        clipboard?.PrimaryClip = ClipData.NewPlainText("KiwaFish remote path", virtualPath);
 
         try
         {
             _webView.EvaluateJavascript(
-                BuildSafSelectionScript(entry.VirtualPath),
-                new SafJavascriptCallback(result =>
+                BuildRemoteSelectionScript(virtualPath),
+                new RemoteJavascriptCallback(result =>
                 {
                     var inserted = string.Equals(result?.Trim('"'), "filled", StringComparison.Ordinal);
                     var message = inserted
-                        ? "Ruta SAF insertada en el selector de carpetas de Jellyfin y copiada al portapapeles."
-                        : "Carpeta SAF registrada y ruta copiada. Abre el selector de carpetas de Jellyfin y pulsa + SAF con ese selector abierto.";
+                        ? "Ruta remota insertada en el selector de carpetas de Jellyfin."
+                        : "Ruta remota copiada. Abre el selector de carpetas de Jellyfin y vuelve a pulsar + Remoto.";
                     Toast.MakeText(this, message, ToastLength.Long)?.Show();
-                    KiwaFishDiagnostics.Append(this, $"SAF WEBVIEW selection delivered inserted={inserted} result={result ?? "null"} path='{entry.VirtualPath}'");
+                    KiwaFishDiagnostics.Append(this, $"REMOTE WEBVIEW selection delivered inserted={inserted} result={result ?? "null"}");
                 }));
         }
         catch (Exception ex)
         {
-            KiwaFishDiagnostics.Append(this, $"SAF WEBVIEW delivery failed; registration retained path='{entry.VirtualPath}' error={ex}");
-            Toast.MakeText(this, "Carpeta SAF registrada y ruta copiada. Abre el selector de carpetas de Jellyfin y vuelve a pulsar + SAF.", ToastLength.Long)?.Show();
+            KiwaFishDiagnostics.Append(this, $"REMOTE WEBVIEW delivery failed: {ex.GetType().Name}");
+            Toast.MakeText(this, "Ruta remota copiada. Abre el selector de carpetas de Jellyfin y vuelve a pulsar + Remoto.", ToastLength.Long)?.Show();
         }
     }
 
@@ -145,13 +152,9 @@ public sealed class JellyfinWebViewActivity : Activity
         base.OnDestroy();
     }
 
-    private static string BuildSafSelectionScript(string path)
+    private static string BuildRemoteSelectionScript(string path)
     {
-        // Serialize the path as a JSON literal; never concatenate untrusted SAF data
-        // into executable JavaScript. Target Jellyfin 12.4's actual directory picker,
-        // not an arbitrary text field such as the dashboard search box.
         var pathJson = System.Text.Json.JsonSerializer.Serialize(path);
-
         return $$"""
             (() => {
                 const selectedPath = {{pathJson}};
@@ -162,10 +165,8 @@ public sealed class JellyfinWebViewActivity : Activity
                     target.getClientRects().length === 0) {
                     return 'directory-picker-not-open';
                 }
-
                 const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
                 if (!setter) return 'value-setter-unavailable';
-
                 setter.call(target, selectedPath);
                 target.dispatchEvent(new Event('input', { bubbles: true }));
                 target.dispatchEvent(new Event('change', { bubbles: true }));
@@ -174,29 +175,23 @@ public sealed class JellyfinWebViewActivity : Activity
             """;
     }
 
-    private sealed class SafJavascriptCallback : Java.Lang.Object, IValueCallback
+    private sealed class RemoteJavascriptCallback : Java.Lang.Object, IValueCallback
     {
         private readonly Action<string?> _callback;
-
-        public SafJavascriptCallback(Action<string?> callback) => _callback = callback;
-
+        public RemoteJavascriptCallback(Action<string?> callback) => _callback = callback;
         public void OnReceiveValue(Java.Lang.Object? value) => _callback(value?.ToString());
     }
 
-    private static bool IsAllowedOrigin(string? value)
-    {
-        return Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
-               string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
-               string.Equals(uri.Host, "127.0.0.1", StringComparison.OrdinalIgnoreCase) &&
-               uri.Port == 8096 &&
-               string.IsNullOrEmpty(uri.UserInfo);
-    }
+    private static bool IsAllowedOrigin(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+        string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(uri.Host, "127.0.0.1", StringComparison.OrdinalIgnoreCase) &&
+        uri.Port == 8096 &&
+        string.IsNullOrEmpty(uri.UserInfo);
 
     private sealed class LocalOnlyWebViewClient : WebViewClient
     {
-        public override bool ShouldOverrideUrlLoading(WebView? view, IWebResourceRequest? request)
-        {
-            return !IsAllowedOrigin(request?.Url?.ToString());
-        }
+        public override bool ShouldOverrideUrlLoading(WebView? view, IWebResourceRequest? request) =>
+            !IsAllowedOrigin(request?.Url?.ToString());
     }
 }
