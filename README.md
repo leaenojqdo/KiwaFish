@@ -39,13 +39,14 @@ No se debe copiar el prototipo Kotlin al APK ni crear un segundo Jellyfin host. 
 
 ## Almacenamiento Android y KiwaSync
 
-La integración futura se diseña como una opción adicional del cliente KiwaFish ejecutado en Android:
+La integración SAF está implementada como una opción adicional del cliente KiwaFish ejecutado en Android:
 - El explorador de rutas original de Jellyfin permanece disponible para todos los clientes.
-- Solo cuando se abre la Web desde KiwaFish en el mismo teléfono se ofrece una acción adicional para abrir el selector SAF de Android.
+- Solo el WebView local de KiwaFish muestra `+ SAF (KiwaSync)`; la selección se realiza con el selector nativo de Android.
+- La ruta se inserta en el campo real del `DirectoryBrowser` Jellyfin 12.4 y se dejan actuar sus eventos de listado/validación.
 - Si Jellyfin Web se abre desde una laptop u otro dispositivo, no se intenta abrir el selector del teléfono servidor: se mantiene el flujo normal de Jellyfin.
-- KiwaSync podrá publicar servidores remotos activos como raíces de un `DocumentsProvider`. Jellyfin conservará la referencia elegida aunque KiwaSync esté detenido temporalmente.
+- KiwaSync ya publica servidores HTTP/WebDAV activos como raíces de su `DocumentsProvider`. KiwaFish conserva la referencia SAF aunque KiwaSync se detenga temporalmente.
 
-La selección SAF por sí sola no hace que Jellyfin pueda reproducir una URI `content://`. KiwaFish registra la URI persistente y expone una ruta virtual al `IFileSystem` upstream; el WebView local puede insertar esa ruta en el selector de carpetas real de Jellyfin 12.4. El puente de medios usa descriptores SAF y HTTP Range para FFmpeg/FFprobe cuando el proveedor permite tamaño y seek verificables. Los descriptores no seekables se sirven secuencialmente sin anunciar Range. Ver `docs/SAF_ANDROID_LIBRARY_SELECTION.md`.
+KiwaFish registra la URI persistente y expone una ruta virtual al `IFileSystem` upstream. El puente de medios usa descriptores SAF y HTTP Range para FFmpeg/FFprobe cuando el proveedor permite tamaño y seek verificables; si entrega un descriptor no seekable, se transmite secuencialmente y se ignora Range. La integración de código está hecha, pero el escaneo y la reproducción completos aún deben validarse de extremo a extremo en dispositivo. Ver `docs/SAF_ANDROID_LIBRARY_SELECTION.md`.
 
 La integración de biblioteca y reproducción todavía requiere pruebas funcionales de extremo a extremo con KiwaSync activo/detenido, escaneo, FFprobe, Direct Play, seek y transcodificación en dispositivo; no se debe interpretar una compilación correcta como validación de esos escenarios.
 
