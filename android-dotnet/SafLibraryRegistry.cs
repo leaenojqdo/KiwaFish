@@ -143,6 +143,8 @@ internal static class SafLibraryRegistry
 
         var rest = normalized.Substring(prefixWithSlash.Length);
         var parts = rest.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Any(part => part is "." or ".." || part.IndexOf('\\0') >= 0))
+            return false;
         if (parts.Length == 0)
             return true;
 
