@@ -320,7 +320,6 @@ internal sealed class SafAwareFileSystem : IFileSystem
         var normalized = SafLibraryRegistry.NormalizeVirtualPath(path);
         if (string.Equals(normalized, SafLibraryRegistry.VirtualRootPrefix, StringComparison.Ordinal))
         {
-            _saf.Log($"SAF FS info path='{normalized}' exists=true isDirectory=true size=0 kind=virtual-root");
             return new FileSystemMetadata
             {
                 Exists = true,
