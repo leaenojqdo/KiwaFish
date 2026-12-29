@@ -155,7 +155,7 @@ internal sealed class SafAwareFileSystemProvider
         var results = new List<SafDocumentInfo>();
         try
         {
-            Log($"SAF ENUM query-start path='{directory.VirtualPath}' uriAuthority='{directory.TreeUri.Authority}' documentIdHash={FingerprintDocumentId(directory.DocumentId)}");
+
             using var cursor = resolver.Query(childrenUri, projection, null, null, null);
             if (cursor is null)
                 throw new SafAvailabilityException(SafRootAvailability.Disconnected, $"El proveedor SAF no devolvió resultados para '{directory.VirtualPath}'.");
@@ -200,7 +200,8 @@ internal sealed class SafAwareFileSystemProvider
         var sample = string.Join(" | ", results.Take(12).Select(x =>
             $"{(x.IsDirectory ? "DIR" : "FILE")} {x.Name} [{x.MimeType}; {(x.Length >= 0 ? x.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown")} bytes]"));
         var omitted = Math.Max(0, results.Count - 12);
-        Log($"SAF ENUM query-done path='{directory.VirtualPath}' elapsedMs={timer.ElapsedMilliseconds} total={results.Count} dirs={dirs} files={results.Count - dirs} sample=[{sample}] omitted={omitted}");
+        if (timer.ElapsedMilliseconds >= 250 || results.Count >= 500)
+Log($"SAF ENUM query-done path='{directory.VirtualPath}' elapsedMs={timer.ElapsedMilliseconds} total={results.Count} dirs={dirs} files={results.Count - dirs} sample=[{sample}] omitted={omitted}");
         return results;
     }
 
@@ -441,8 +442,7 @@ internal sealed class SafAwareFileSystem : IFileSystem
             if (normalizedExtensions is { Length: > 0 } && !normalizedExtensions.Any(ext => string.Equals(f.Extension, ext, comparison))) return false;
             return true;
         }).ToList();
-        var requestedExtensions = extensions is null ? "any" : string.Join(",", extensions);
-        _saf.Log($"SAF FILE FILTER path='{path}' pattern='{searchPattern}' recursive={recursive} extensions='{requestedExtensions}' matched={files.Count}");
+
         return files;
     }
 
@@ -506,7 +506,8 @@ internal sealed class SafAwareFileSystem : IFileSystem
                 }
             }
             var dirs = results.Count(x => x.IsDirectory);
-            _saf.Log($"SAF FS entries path='{normalized}' recursive={recursive} elapsedMs={timer.ElapsedMilliseconds} total={results.Count} dirs={dirs} files={results.Count - dirs}");
+            if (recursive || timer.ElapsedMilliseconds >= 250 || results.Count >= 500)
+                _saf.Log($"SAF FS entries path='{normalized}' recursive={recursive} elapsedMs={timer.ElapsedMilliseconds} total={results.Count} dirs={dirs} files={results.Count - dirs}");
             return results;
         }
         catch (Exception ex)
