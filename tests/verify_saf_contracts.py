@@ -71,6 +71,13 @@ checks = {
         "AddJavascriptInterface" not in webview
         and "JavascriptInterface" not in webview
         and "KiwaFishSaf" not in webview,
+    "native SAF picker is confined to the non-exported loopback WebView":
+        'Exported = false' in webview
+        and 'AllowedOrigin = "http://127.0.0.1:8096"' in webview
+        and 'uri.Host, "127.0.0.1"' in webview
+        and "uri.Port == 8096" in webview
+        and 'Text = "+ SAF (KiwaSync)"' in webview,
+
 
     "unknown SAF sizes have an explicit known/unknown flag":
         "LengthIsKnown = doc.IsDirectory || doc.Length >= 0" in filesystem
