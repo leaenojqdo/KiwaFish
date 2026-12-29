@@ -87,6 +87,10 @@ checks = {
         "ExternalStorageHooks.DirectoryExists = provider.DirectoryExists" in filesystem
         and "ResolveDocument(virtualPath).IsDirectory" in filesystem
         and "ExternalStorageHooks.DirectoryExists?.Invoke(i.Path)" in read("engine/patches/0010-saf-library-path-validation.patch"),
+    "SAF root availability checks are briefly cached during deep library scans":
+        "AvailabilityCacheTtl = TimeSpan.FromSeconds(1)" in filesystem
+        and "GetAvailability(root)" in filesystem
+        and "_availabilityCache.Clear()" in filesystem,
     "recursive root enumeration traverses each SAF root":
         "new Queue<SafDocumentInfo>(roots.Select(root => _saf.ResolveDocument(root.VirtualPath)))" in filesystem,
     "catalogue scanner traverses nested directories":
