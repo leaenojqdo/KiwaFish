@@ -41,7 +41,8 @@ Por tanto, la implementación debe resolver y probar como mínimo:
 3. **Filesystem Jellyfin:** KiwaFish decora el `IFileSystem` upstream, resuelve `/kiwafish-saf/<rootId>/...`, enumera directorios y mantiene cachés breves de listado y disponibilidad. Los parches upstream conectan la validación de bibliotecas, el pipeline de streams y FFmpeg/FFprobe.
 4. **Puente HTTP local:** loopback IPv4, token aleatorio por proceso, GET/HEAD y Range de un solo segmento. Limita Range a streams con tamaño y seek verificables; recorta el final del rango al tamaño real. Si el descriptor no permite seek, ignora Range y entrega la representación completa secuencialmente.
 5. **Tamaños desconocidos:** Jellyfin recibe el indicador `LengthIsKnown`; no persiste un tamaño desconocido como cero.
-6. **Materialización temporal:** no se usa como ruta normal; el diseño no descarga bibliotecas ni películas completas.
+6. **Diagnósticos:** los listados no registran cada archivo ni repiten cache hits; solo se registra el resumen de operaciones lentas/grandes y una muestra máxima de 12 entradas.
+7. **Materialización temporal:** no se usa como ruta normal; el diseño no descarga bibliotecas ni películas completas.
 
 La implementación está conectada en código, pero aún no hay una validación de extremo a extremo posterior a estos cambios en un dispositivo. No declarar escaneo, Direct Play, seek ni transcodificación como confirmados hasta ejecutar esa prueba.
 
