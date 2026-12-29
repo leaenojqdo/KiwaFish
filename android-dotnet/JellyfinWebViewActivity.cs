@@ -9,7 +9,7 @@ namespace KiwaFish.AndroidHost;
 /// <summary>
 /// Hosts upstream Jellyfin Web locally and offers a native picker for active KiwaSync
 /// HTTP/WebDAV servers. The picker writes a stable virtual filesystem path into Jellyfin's
-/// own directory field; it does not request or retain Android SAF permissions.
+/// own directory field; it does not request or retain Android storage permissions.
 /// </summary>
 [Activity(Name = "kiwafish.androidhost.JellyfinWebViewActivity", Exported = false, Label = "KiwaFish Web")]
 public sealed class JellyfinWebViewActivity : Activity
