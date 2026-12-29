@@ -63,8 +63,11 @@ checks = {
         "RecordRead(readOffset, read)" in stream
         and "seek origin={origin}" in stream
         and "close bytesRead=" in stream,
-    "unknown-length HTTP responses never claim byte-range support":
-        "Range Not Implemented" in bridge
+    "non-seekable SAF streams ignore Range and continue with a full 200 response":
+        "Range is optional in HTTP. Ignore it" in bridge
+        and 'headers.ContainsKey("Range") && !supportsRanges' in bridge
+        and 'sb.Append("HTTP/1.1 200 OK\\r\\n");' in bridge
+        and "if (supportsRanges)" in bridge
         and "KnownLength ?? -1L" in bridge,
     "HTTP bridge logs requests, response ranges and transferred bytes":
         "SAF HTTP request" in bridge
