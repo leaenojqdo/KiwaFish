@@ -1,0 +1,146 @@
+--- a/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
++++ b/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
+@@ -541,107 +541,140 @@
+                 EnableRaisingEvents = true
+             };
+ 
+-            _logger.LogDebug("Starting {ProcessFileName} with args {ProcessArgs}", _ffprobePath, args);
++            _logger.LogDebug("Starting {ProcessFileName} with args {ProcessArgs}", _ffprobePath, RedactRemoteBridgeToken(args));
+ 
+             var memoryStream = new MemoryStream();
+             await using (memoryStream.ConfigureAwait(false))
+             using (var processWrapper = new ProcessWrapper(process, this))
+             {
+                 StartProcess(processWrapper);
+                 using var reader = process.StandardOutput;
+                 await reader.BaseStream.CopyToAsync(memoryStream, cancellationToken).ConfigureAwait(false);
++                _logger.LogDebug("FFprobe returned {JsonBytes} JSON bytes for {PrimaryPath}", memoryStream.Length, primaryPath);
+                 memoryStream.Seek(0, SeekOrigin.Begin);
+                 InternalMediaInfoResult result;
+                 try
+                 {
+                     result = await JsonSerializer.DeserializeAsync<InternalMediaInfoResult>(
+                                         memoryStream,
+                                         _jsonSerializerOptions,
+                                         cancellationToken).ConfigureAwait(false);
+                 }
+-                catch
++                catch (Exception ex)
+                 {
+                     StopProcess(processWrapper, 100);
++                    _logger.LogWarning(ex, "Failed to parse FFprobe JSON for {PrimaryPath}", primaryPath);
+ 
+                     throw;
+                 }
+ 
+                 if (result is null || (result.Streams is null && result.Format is null))
+                 {
++                    _logger.LogWarning("FFprobe returned no streams or format for {PrimaryPath}", primaryPath);
+                     throw new FfmpegException("ffprobe failed - streams and format are both null.");
+                 }
+ 
++                if (primaryPath.StartsWith("/kiwafish-remote/", StringComparison.Ordinal))
++                {
++                    var streamSummary = result.Streams is null
++                        ? "none"
++                        : string.Join(";", result.Streams.Select(stream => $"{stream.CodecType}:{stream.CodecName}:{stream.Width}x{stream.Height}:ch={stream.Channels}:rate={stream.SampleRate}"));
++                    _logger.LogInformation(
++                        "Remote FFprobe metadata for {PrimaryPath}: format={FormatName}, streams={StreamCount}, duration={Duration}, size={Size}, tracks={Tracks}",
++                        primaryPath,
++                        result.Format?.FormatName,
++                        result.Streams?.Count ?? 0,
++                        result.Format?.Duration,
++                        result.Format?.Size,
++                        streamSummary);
++                }
++
+                 if (result.Streams is not null)
+                 {
+                     // Normalize aspect ratio if invalid
+                     foreach (var stream in result.Streams)
+                     {
+                         if (string.Equals(stream.DisplayAspectRatio, "0:1", StringComparison.OrdinalIgnoreCase))
+                         {
+                             stream.DisplayAspectRatio = string.Empty;
+                         }
+ 
+                         if (string.Equals(stream.SampleAspectRatio, "0:1", StringComparison.OrdinalIgnoreCase))
+                         {
+                             stream.SampleAspectRatio = string.Empty;
+                         }
+                     }
+                 }
+ 
+                 return new ProbeResultNormalizer(_logger, _localization).GetMediaInfo(result, videoType, isAudio, primaryPath, protocol);
+             }
+         }
+ 
++        private static string RedactRemoteBridgeToken(string arguments)
++        {
++            const string marker = "/remote/";
++            var markerIndex = arguments.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
++            if (markerIndex < 0)
++                return arguments;
++
++            var tokenStart = markerIndex + marker.Length;
++            var tokenEnd = arguments.IndexOf('/', tokenStart);
++            if (tokenEnd < 0)
++                return arguments;
++
++            return arguments[..tokenStart] + "[REDACTED]" + arguments[tokenEnd..];
++        }
++
+         /// <inheritdoc />
+         public Task<string> ExtractAudioImage(string path, int? imageStreamIndex, CancellationToken cancellationToken)
+         {
+             var mediaSource = new MediaSourceInfo
+             {
+                 Protocol = MediaProtocol.File
+             };
+ 
+             return ExtractImage(path, null, null, imageStreamIndex, mediaSource, true, null, null, ImageFormat.Jpg, cancellationToken);
+         }
+ 
+         /// <inheritdoc />
+         public Task<string> ExtractVideoImage(string inputFile, string container, MediaSourceInfo mediaSource, MediaStream videoStream, Video3DFormat? threedFormat, TimeSpan? offset, CancellationToken cancellationToken)
+         {
+             return ExtractImage(inputFile, container, videoStream, null, mediaSource, false, threedFormat, offset, ImageFormat.Jpg, cancellationToken);
+         }
+ 
+         /// <inheritdoc />
+         public Task<string> ExtractVideoImage(string inputFile, string container, MediaSourceInfo mediaSource, MediaStream imageStream, int? imageStreamIndex, ImageFormat? targetFormat, CancellationToken cancellationToken)
+         {
+             return ExtractImage(inputFile, container, imageStream, imageStreamIndex, mediaSource, false, null, null, targetFormat, cancellationToken);
+         }
+ 
+         private async Task<string> ExtractImage(
+             string inputFile,
+             string container,
+             MediaStream videoStream,
+             int? imageStreamIndex,
+             MediaSourceInfo mediaSource,
+             bool isAudio,
+             Video3DFormat? threedFormat,
+             TimeSpan? offset,
+             ImageFormat? targetFormat,
+             CancellationToken cancellationToken)
+         {
+             var inputArgument = GetInputPathArgument(inputFile, mediaSource);
+ 
+             if (!isAudio)
+             {
+                 try
+                 {
+                     return await ExtractImageInternal(inputArgument, container, videoStream, imageStreamIndex, threedFormat, offset, true, targetFormat, false, cancellationToken).ConfigureAwait(false);
+                 }
+                 catch (ArgumentException)
+                 {
+                     throw;
+                 }
+                 catch (Exception ex)
+                 {
+-                    _logger.LogWarning(ex, "I-frame image extraction failed, will attempt standard way. Input: {Arguments}", inputArgument);
++                    _logger.LogWarning(ex, "I-frame image extraction failed, will attempt standard way. Input: {Arguments}", RedactRemoteBridgeToken(inputArgument));
+                 }
+             }
+ 
