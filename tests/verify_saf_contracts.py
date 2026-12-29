@@ -29,6 +29,7 @@ checks = {
     "SAF picker JavaScript values are JSON-serialized rather than interpolated raw":
         "JsonSerializer.Serialize(path)" in webview
         and "JsonSerializer.Serialize(name)" in webview
+        and 'return $"""' in webview
         and "const detail = { path: {{pathJson}}, name: {{nameJson}} };" in webview,
     "SAF descriptors that are pipes remain readable as sequential streams":
         "_sequentialOnly = !CanUseRandomAccess(_fd)" in stream
@@ -54,10 +55,10 @@ checks = {
         and "file.LengthIsKnown" in read("engine/patches/0012-jellyfin-unknown-file-length-contract.patch"),
     "SAF streams expose exact length only when known":
         "KnownLength => _length >= 0 ? _length : null" in stream
-        and "CanSeek => !_disposed && _length >= 0" in stream,
+        and "CanSeek => !_disposed && _length >= 0 && !_sequentialOnly" in stream,
     "seek semantics cover Begin, Current and End and reject unknown-length seeks":
         all(origin in stream for origin in ("SeekOrigin.Begin", "SeekOrigin.Current", "SeekOrigin.End"))
-        and "No se puede hacer seek en un stream SAF cuyo tamaño es desconocido" in stream,
+        and "El descriptor SAF no admite seek aleatorio" in stream,
     "stream diagnostics aggregate reads, seeks and close without breaking I/O":
         "RecordRead(readOffset, read)" in stream
         and "seek origin={origin}" in stream
