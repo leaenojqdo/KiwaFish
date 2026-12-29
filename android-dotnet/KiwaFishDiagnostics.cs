@@ -16,7 +16,7 @@ internal static class KiwaFishDiagnostics
     private static readonly object AppendLock = new();
 
     private static readonly Regex RelevantLogLine = new(
-        @"\b(EMERGENCY|FATAL|CRITICAL|ERROR|WARN(?:ING)?)\b|SAF|Serilog|MediaLibrary|LibraryManager|LibraryMonitor|FFprobe|FFmpeg|ProbeResult|ValidatePath|Scan media|media scan|scan completed|scanning\s+(?:directory|path|folder)|content root|file system|filesystem|permission denied|access denied",
+        @"\b(EMERGENCY|FATAL|CRITICAL|ERROR|WARN(?:ING)?)\b|RemoteStorage|Remote HTTP|Serilog|MediaLibrary|LibraryManager|LibraryMonitor|FFprobe|FFmpeg|ProbeResult|ValidatePath|Scan media|media scan|scan completed|scanning\s+(?:directory|path|folder)|content root|file system|filesystem|permission denied|access denied",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static readonly Regex SecretPattern = new(
@@ -94,7 +94,7 @@ Persisted service error:
 {Redact(detail)}
 
 Log policy:
-- Includes warnings, errors, fatal events, SAF activity, library scanning and media probing.
+- Includes warnings, errors, fatal events, remote storage activity, library scanning and media probing.
 - Suppresses routine SQL/Entity Framework command output and unrelated informational noise.
 - Credentials and API tokens are redacted before sharing.
 
