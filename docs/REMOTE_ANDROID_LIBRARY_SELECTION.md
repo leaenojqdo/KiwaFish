@@ -17,8 +17,8 @@ KiwaSync conserva su `KiwaDocumentsProvider` para los selectores de Android. Kiw
 - Authority: `com.aistudio.kiwasync.kwrcln.kiwafish`.
 - Métodos: `listActiveServers`, `listChildren`, `statEntry`.
 - El proveedor comprueba `Binder.getCallingUid()` y exige que el único paquete asociado sea `io.github.leaenojqdo.kiwafish`.
-- Solo devuelve servidores HTTP/WebDAV activos y endpoints loopback.
-- Las credenciales se descifran en KiwaSync y se entregan transitoriamente como encabezado Authorization. No se escriben en archivos ni se registran en logs.
+- `listServers` entrega únicamente IDs, nombres, protocolos y estado; conserva también los servidores detenidos para distinguir una caída temporal de una eliminación.
+- `getEndpoint` se invoca solo al abrir un medio seleccionado. KiwaSync descifra entonces sus credenciales y entrega el encabezado Authorization transitoriamente. No se guardan en KiwaFish ni se registran en logs.
 - KiwaFish declara la visibilidad del paquete KiwaSync para Android 11+.
 
 Este IPC no comparte ni modifica el contrato SAF existente.
