@@ -48,7 +48,7 @@ checks = {
     "remote catalog only accepts loopback HTTP and WebDAV endpoints": (
         'protocol != "http" && protocol != "webdav"' in catalog
         and 'endpoint.Scheme != Uri.UriSchemeHttp' in catalog
-        and 'endpoint.Host != "127.0.0.1" && endpoint.Host != "::1"' in catalog
+        and 'endpoint.DnsSafeHost != "127.0.0.1" && endpoint.DnsSafeHost != "::1"' in catalog
     ),
     "remote virtual paths reject traversal, controls and invalid server IDs": (
         'Regex.IsMatch(serverId, "^[ui]_[a-z0-9-]+$")' in catalog
