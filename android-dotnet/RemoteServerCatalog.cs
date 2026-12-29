@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using Android.Content;
 using Android.OS;
@@ -39,7 +37,6 @@ internal sealed class RemoteServerCatalog
 {
     public const string VirtualRootPrefix = "/kiwafish-remote";
     private const string Authority = "com.aistudio.kiwasync.kwrcln.kiwafish";
-    private const string PackageName = "com.aistudio.kiwasync.kwrcln";
     private const string MethodListServers = "listActiveServers";
     private const string MethodListChildren = "listChildren";
     private const string MethodStat = "statEntry";
@@ -61,7 +58,7 @@ internal sealed class RemoteServerCatalog
                 ?? throw new IOException("URI IPC de KiwaSync no válida.");
             var resolver = _context.ContentResolver
                 ?? throw new IOException("ContentResolver no está disponible.");
-            using var result = resolver.Call(uri, MethodListServers, null, null)
+            var result = resolver.Call(uri, MethodListServers, null, null)
                 ?? throw new IOException("KiwaSync no respondió al catálogo remoto.");
             var json = result.GetString("servers_json") ?? "[]";
             using var document = JsonDocument.Parse(json);
@@ -116,7 +113,6 @@ internal sealed class RemoteServerCatalog
     {
         if (!directory.IsDirectory)
             return [];
-        var server = FindServer(directory.ServerId);
         var entries = CallChildren(directory.ServerId, directory.RelativePath);
         return entries.Select(entry => new RemoteDocumentInfo(
             directory.ServerId,
