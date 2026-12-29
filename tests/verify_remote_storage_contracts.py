@@ -124,6 +124,9 @@ checks = {
         and 'const string marker = "/remote/";' in remote_patch
         and 'primaryPath.StartsWith("/kiwafish-remote/"' in remote_patch
         and "Remote FFprobe metadata" in remote_patch
+        and "RedactRemoteBridgeToken(inputArgument)" in remote_patch
+        and "RedactRemoteBridgeToken(process.StartInfo.Arguments)" in remote_patch
+        and "RedactRemoteBridgeToken(string.Format" in remote_patch
         and "RedactSafBridgeToken" not in remote_patch
     ),
     "patch preflight applies the generic virtual filesystem integration": (
