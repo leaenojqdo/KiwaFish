@@ -1,9 +1,14 @@
 diff --git a/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs b/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
 --- a/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
 +++ b/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
-@@ -544,1 +544,1 @@
+@@ -541,7 +541,7 @@
+                 EnableRaisingEvents = true
+             };
+ 
 -            _logger.LogDebug("Starting {ProcessFileName} with args {ProcessArgs}", _ffprobePath, args);
 +            _logger.LogDebug("Starting {ProcessFileName} with args {ProcessArgs}", _ffprobePath, RedactSafBridgeToken(args));
+ 
+             var memoryStream = new MemoryStream();
 @@ -551,3 +551,4 @@
                  using var reader = process.StandardOutput;
                  await reader.BaseStream.CopyToAsync(memoryStream, cancellationToken).ConfigureAwait(false);
@@ -58,6 +63,12 @@ diff --git a/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs b/MediaBrowser.M
 +        }
 +
          /// <inheritdoc />
-@@ -644,1 +677,1 @@
+@@ -641,7 +674,7 @@
+                 {
+                     throw;
+                 }
 -                    _logger.LogWarning(ex, "I-frame image extraction failed, will attempt standard way. Input: {Arguments}", inputArgument);
 +                    _logger.LogWarning(ex, "I-frame image extraction failed, will attempt standard way. Input: {Arguments}", RedactSafBridgeToken(inputArgument));
+                 }
+             }
+
