@@ -313,7 +313,7 @@ internal sealed class RemoteServerCatalog
         }
     }
 
-    private Bundle Call(string method, string serverId, string relativePath)
+    private Bundle Call(string method, string serverId, string relativePath, int? offset = null, int? limit = null)
     {
         if (!ValidateRelativePath(relativePath))
             throw new FileNotFoundException("La ruta remota contiene segmentos no permitidos.");
@@ -322,6 +322,8 @@ internal sealed class RemoteServerCatalog
         var extras = new Bundle();
         extras.PutString("server_id", serverId);
         extras.PutString("relative_path", relativePath);
+        if (offset.HasValue) extras.PutInt("offset", offset.Value);
+        if (limit.HasValue) extras.PutInt("limit", limit.Value);
         var resolver = _context.ContentResolver
             ?? throw new IOException("ContentResolver no está disponible.");
         try
