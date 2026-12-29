@@ -20,9 +20,11 @@ workflow = read(".github/workflows/android-integrated-host.yml")
 apply_script = read("scripts/apply-jellyfin-android-patches.sh")
 
 checks = {
-    "SAF picker writes the selected virtual path into a focused Jellyfin path input":
+    "SAF picker writes only into Jellyfin 12.4 directory picker":
         "BuildSafSelectionScript(entry.VirtualPath, entry.DisplayName)" in webview
         and ".directoryPicker #txtDirectoryPickerPath" in webview
+        and "target.getClientRects().length === 0" in webview
+        and "target.readOnly" in webview
         and "HTMLInputElement.prototype, 'value'" in webview
         and "new Event('input', { bubbles: true })" in webview
         and "new Event('change', { bubbles: true })" in webview,
@@ -47,6 +49,11 @@ checks = {
     "WebView result callback matches the Android Java Object binding":
         "OnReceiveValue(Java.Lang.Object? value)" in webview
         and "_callback(value?.ToString())" in webview,
+    "SAF registration survives a WebView delivery failure without a false registration error":
+        "var resolver = ContentResolver ?? throw new InvalidOperationException" in webview
+        and "SAF WEBVIEW delivery failed; registration retained" in webview
+        and "SAF PICK FAILED" in webview,
+
     "WebView does not expose an unused JavaScript bridge to embedded frames":
         "AddJavascriptInterface" not in webview
         and "JavascriptInterface" not in webview
