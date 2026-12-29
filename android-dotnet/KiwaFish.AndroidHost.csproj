@@ -4,8 +4,8 @@
     <OutputType>Exe</OutputType>
     <UseMonoRuntime>true</UseMonoRuntime>
     <ApplicationId>io.github.leaenojqdo.kiwafish</ApplicationId>
-    <ApplicationVersion>103500</ApplicationVersion>
-    <ApplicationDisplayVersion>0.3.0</ApplicationDisplayVersion>
+    <ApplicationVersion>103600</ApplicationVersion>
+    <ApplicationDisplayVersion>0.3.1</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>30</SupportedOSPlatformVersion>
     <TargetSdkVersion>33</TargetSdkVersion>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
