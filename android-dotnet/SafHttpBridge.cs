@@ -181,8 +181,8 @@ internal sealed class SafHttpBridge : IDisposable
                 {
                     responseStatus = 501;
                     await WriteStatusAsync(stream, 501, "Range Not Implemented",
-                        "El proveedor SAF no informó un tamaño verificable; no se puede garantizar una respuesta Range.", serverToken).ConfigureAwait(false);
-                    _provider.Log($"SAF HTTP complete method={method} path='{safePathForLog}' status=501 bytes=0 total=unknown elapsedMs={requestTimer.ElapsedMilliseconds} reason=unknown-length-range");
+                        "El descriptor SAF no permite seek aleatorio o no informó un tamaño verificable; no se puede garantizar una respuesta Range.", serverToken).ConfigureAwait(false);
+                    _provider.Log($"SAF HTTP complete method={method} path='{safePathForLog}' status=501 bytes=0 total=unknown elapsedMs={requestTimer.ElapsedMilliseconds} reason=range-not-supported");
                     return;
                 }
 
