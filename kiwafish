@@ -9,6 +9,8 @@ ALLOWED_FILES=(
   README.md
   android-dotnet/AndroidManifest.xml
   docs/REMOTE_ANDROID_LIBRARY_SELECTION.md
+  docs/ANDROID_DOTNET_HOST_BRIDGE.md
+  docs/INTEGRATED_HOST_BUILD_STATUS.md
   .github/workflows/android-integrated-host.yml
   android-dotnet/KiwaFish.AndroidHost.csproj
   android-dotnet/KiwaFishServerService.cs
