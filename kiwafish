@@ -6,6 +6,9 @@ UPSTREAM_DIR="${ROOT_DIR}/upstream/jellyfin"
 LOCK_FILE="${ROOT_DIR}/upstream/LOCK.json"
 
 ALLOWED_FILES=(
+  README.md
+  android-dotnet/AndroidManifest.xml
+  docs/REMOTE_ANDROID_LIBRARY_SELECTION.md
   .github/workflows/android-integrated-host.yml
   android-dotnet/KiwaFish.AndroidHost.csproj
   android-dotnet/KiwaFishServerService.cs
