@@ -41,7 +41,7 @@ internal sealed class RemoteAwareFileSystem : IFileSystem
             var doc = provider.ResolveDocument(path);
             if (doc.IsDirectory)
                 return null;
-            return provider.OpenReadStream(doc);
+            return new RemoteHttpRangeStream(provider.FindServer(doc.ServerId), doc.RelativePath, doc.Length);
         };
         KiwaFishDiagnostics.Append(context, "remote ExternalStorageHooks installed.");
     }
