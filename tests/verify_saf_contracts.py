@@ -120,6 +120,16 @@ checks = {
         "AvailabilityCacheTtl = TimeSpan.FromSeconds(1)" in filesystem
         and "GetAvailability(root)" in filesystem
         and "_availabilityCache.Clear()" in filesystem,
+    "SAF enumeration diagnostics are bounded for large directories":
+        "results.Take(12)" in filesystem
+        and "omitted={omitted}" in filesystem
+        and "SAF ENUM entry" not in filesystem
+        and "SAF ENUM cache-hit" not in filesystem
+        and "var listing = string.Join" not in filesystem,
+    "successful per-file existence and metadata checks do not flood diagnostics":
+        "SAF FS file-exists" not in filesystem
+        and "SAF FS info path='{normalized}' exists=" not in filesystem,
+
     "recursive root enumeration traverses each SAF root":
         "new Queue<SafDocumentInfo>(roots.Select(root => _saf.ResolveDocument(root.VirtualPath)))" in filesystem,
     "Serilog uses explicit sink/enricher assemblies":
