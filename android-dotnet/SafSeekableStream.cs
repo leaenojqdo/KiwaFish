@@ -26,8 +26,9 @@ internal sealed class SafSeekableStream : Stream
         _pfd = pfd ?? throw new ArgumentNullException(nameof(pfd));
         _fd = pfd.FileDescriptor ?? throw new IOException("El descriptor SAF no contiene un FileDescriptor válido.");
         _length = knownLength >= 0 ? knownLength : TryDetermineLength(pfd);
+        _sequentialOnly = !CanUseRandomAccess(_fd);
         _diagnostics = diagnostics;
-        EmitDiagnostic($"open knownLength={(_length >= 0 ? _length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown")} canSeek={_length >= 0}");
+        EmitDiagnostic($"open knownLength={(_length >= 0 ? _length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown")} canSeek={_length >= 0 && !_sequentialOnly}");
     }
 
     public override bool CanRead => !_disposed;
@@ -159,7 +160,7 @@ internal sealed class SafSeekableStream : Stream
         var previous = _position;
         _position = next;
         _seekCount++;
-        _diagnostics?.Invoke($"seek origin={origin} from={previous} to={next} length={_length}");
+        EmitDiagnostic($"seek origin={origin} from={previous} to={next} length={_length}");
         return _position;
     }
 
@@ -174,7 +175,7 @@ internal sealed class SafSeekableStream : Stream
         if (_bytesRead <= 64 * 1024 || _bytesRead - _lastLoggedBytes >= 16 * 1024 * 1024)
         {
             _lastLoggedBytes = _bytesRead;
-            _diagnostics?.Invoke($"read offset={offset} bytes={count} totalBytes={_bytesRead}");
+            EmitDiagnostic($"read offset={offset} bytes={count} totalBytes={_bytesRead}");
         }
     }
 
@@ -187,7 +188,7 @@ internal sealed class SafSeekableStream : Stream
         if (!_disposed)
         {
             _disposed = true;
-            _diagnostics?.Invoke($"close bytesRead={_bytesRead} seeks={_seekCount} knownLength={(_length >= 0 ? _length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown")}");
+            EmitDiagnostic($"close bytesRead={_bytesRead} seeks={_seekCount} knownLength={(_length >= 0 ? _length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown")}");
             if (disposing)
             {
                 try { _pfd.Close(); } catch { }
@@ -195,6 +196,21 @@ internal sealed class SafSeekableStream : Stream
             }
         }
         base.Dispose(disposing);
+    }
+
+    private static bool CanUseRandomAccess(Java.IO.FileDescriptor descriptor)
+    {
+        try
+        {
+            // Probe without changing the descriptor position. Pipes and sockets reject
+            // lseek with ESPIPE; they must be exposed as sequential HTTP streams.
+            _ = Os.Lseek(descriptor, 0, OsConstants.SeekCur);
+            return true;
+        }
+        catch (ErrnoException ex) when (ex.Errno == OsConstants.Espipe || ex.Errno == OsConstants.Einval)
+        {
+            return false;
+        }
     }
 
     private static long TryDetermineLength(ParcelFileDescriptor pfd)
