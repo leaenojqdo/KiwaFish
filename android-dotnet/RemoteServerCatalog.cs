@@ -41,7 +41,7 @@ internal sealed class RemoteServerCatalog
 {
     public const string VirtualRootPrefix = "/kiwafish-remote";
     private const string Authority = "com.aistudio.kiwasync.kwrcln.kiwafish";
-    private const string MethodListServers = "listActiveServers";
+    private const string MethodListServers = "listServers";
     private const string MethodListChildren = "listChildren";
     private const string MethodStat = "statEntry";
 
