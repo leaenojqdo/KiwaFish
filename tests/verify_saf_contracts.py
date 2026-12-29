@@ -22,7 +22,7 @@ apply_script = read("scripts/apply-jellyfin-android-patches.sh")
 checks = {
     "SAF picker writes the selected virtual path into a focused Jellyfin path input":
         "BuildSafSelectionScript(entry.VirtualPath, entry.DisplayName)" in webview
-        and "document.activeElement" in webview
+        and ".directoryPicker #txtDirectoryPickerPath" in webview
         and "HTMLInputElement.prototype, 'value'" in webview
         and "new Event('input', { bubbles: true })" in webview
         and "new Event('change', { bubbles: true })" in webview,
