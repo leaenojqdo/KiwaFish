@@ -46,7 +46,7 @@ KiwaFish ya no depende de Android Storage Access Framework, DocumentsProvider, U
 - KiwaSync conserva su `DocumentsProvider` para el resto de Android, pero KiwaFish no lo consume.
 - Un `ContentProvider.call()` separado entrega a KiwaFish los servidores HTTP/WebDAV configurados y su estado de actividad, sin credenciales. Valida el UID y el paquete llamante; las credenciales solo se solicitan al abrir un medio y se transfieren en memoria, nunca se registran ni se persisten en KiwaFish.
 - KiwaFish presenta los servidores como rutas estables `/kiwafish-remote/<serverId>/...` mediante su adaptador `IFileSystem` de Jellyfin.
-- El listado y los metadatos se consultan a través de la lógica HTTP/WebDAV ya probada en KiwaSync. Las lecturas de medios usan HTTP Range hacia el endpoint loopback de rclone.
+- El listado (paginado para respetar el límite Binder de Android) y los metadatos se consultan a través de la lógica HTTP/WebDAV ya probada en KiwaSync. Las lecturas de medios usan HTTP Range hacia el endpoint loopback de rclone.
 - FFmpeg/FFprobe acceden a un puente HTTP loopback con token aleatorio por proceso; las credenciales Basic Auth nunca aparecen en rutas ni argumentos de procesos.
 - El selector nativo `+ Remoto` muestra los servidores activos y escribe la ruta virtual en el campo real del selector de carpetas Jellyfin 12.4. No altera el explorador normal ni las sesiones web remotas.
 - WebDAV y HTTP usan HTTP claro en esta etapa; HTTPS queda fuera del alcance actual.
