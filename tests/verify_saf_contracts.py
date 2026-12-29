@@ -105,6 +105,11 @@ checks = {
         "internal sealed class SafAvailabilityException : IOException" in read("android-dotnet/SafLibraryRegistry.cs")
         and "throw;" in filesystem
         and "catch (Exception ex)" in filesystem,
+    "pinned upstream folder refresh must abort before mutating children on I/O errors":
+        "Finish enumeration before mutating the library" in apply_script
+        and "GetNonCachedChildren(directoryService).ToArray()" in apply_script
+        and "catch (IOException ex)" in apply_script,
+
 
     "SAF root availability checks are briefly cached during deep library scans":
         "AvailabilityCacheTtl = TimeSpan.FromSeconds(1)" in filesystem
