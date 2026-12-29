@@ -89,6 +89,26 @@ internal sealed class RemoteServerCatalog
         }
     }
 
+    public void Log(string message) => KiwaFishDiagnostics.Append(_context, message);
+
+    public bool DirectoryExists(string virtualPath)
+    {
+        if (!IsVirtualPath(virtualPath)) return false;
+        if (NormalizeVirtualPath(virtualPath) == VirtualRootPrefix)
+            return GetServers().Count > 0;
+        try { return ResolveDocument(virtualPath).IsDirectory; }
+        catch (FileNotFoundException) { return false; }
+        catch (IOException) { return false; }
+    }
+
+    public static string NormalizeVirtualPath(string path)
+    {
+        var normalized = path.Replace('\\\\', '/');
+        while (normalized.Contains("//", StringComparison.Ordinal))
+            normalized = normalized.Replace("//", "/", StringComparison.Ordinal);
+        return normalized.Length > 1 ? normalized.TrimEnd('/') : normalized;
+    }
+
     public RemoteDocumentInfo ResolveDocument(string virtualPath)
     {
         if (!TryParseVirtualPath(virtualPath, out var serverId, out var relativePath))
