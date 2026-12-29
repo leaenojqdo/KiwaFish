@@ -147,8 +147,8 @@ public sealed class JellyfinWebViewActivity : Activity
 
     private static string BuildSafSelectionScript(string path)
     {
-        // Serialize values as JSON literals; never concatenate untrusted SAF names or
-        // paths into executable JavaScript. Target Jellyfin 12.4's actual directory picker,
+        // Serialize the path as a JSON literal; never concatenate untrusted SAF data
+        // into executable JavaScript. Target Jellyfin 12.4's actual directory picker,
         // not an arbitrary text field such as the dashboard search box.
         var pathJson = System.Text.Json.JsonSerializer.Serialize(path);
 
