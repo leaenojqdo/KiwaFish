@@ -5,7 +5,7 @@
              };
  
 -            _logger.LogDebug("Starting {ProcessFileName} with args {ProcessArgs}", _ffprobePath, args);
-+            _logger.LogDebug("Starting {ProcessFileName} with args {ProcessArgs}", _ffprobePath, RedactSafBridgeToken(args));
++            _logger.LogDebug("Starting {ProcessFileName} with args {ProcessArgs}", _ffprobePath, RedactRemoteBridgeToken(args));
  
              var memoryStream = new MemoryStream();
              await using (memoryStream.ConfigureAwait(false))
@@ -39,13 +39,13 @@
                      throw new FfmpegException("ffprobe failed - streams and format are both null.");
                  }
  
-+                if (primaryPath.StartsWith("/kiwafish-saf/", StringComparison.Ordinal))
++                if (primaryPath.StartsWith("/kiwafish-remote/", StringComparison.Ordinal))
 +                {
 +                    var streamSummary = result.Streams is null
 +                        ? "none"
 +                        : string.Join(";", result.Streams.Select(stream => $"{stream.CodecType}:{stream.CodecName}:{stream.Width}x{stream.Height}:ch={stream.Channels}:rate={stream.SampleRate}"));
 +                    _logger.LogInformation(
-+                        "SAF FFprobe metadata for {PrimaryPath}: format={FormatName}, streams={StreamCount}, duration={Duration}, size={Size}, tracks={Tracks}",
++                        "Remote FFprobe metadata for {PrimaryPath}: format={FormatName}, streams={StreamCount}, duration={Duration}, size={Size}, tracks={Tracks}",
 +                        primaryPath,
 +                        result.Format?.FormatName,
 +                        result.Streams?.Count ?? 0,
@@ -75,9 +75,9 @@
              }
          }
  
-+        private static string RedactSafBridgeToken(string arguments)
++        private static string RedactRemoteBridgeToken(string arguments)
 +        {
-+            const string marker = "/saf/";
++            const string marker = "/remote/";
 +            var markerIndex = arguments.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
 +            if (markerIndex < 0)
 +                return arguments;
@@ -140,7 +140,7 @@
                  catch (Exception ex)
                  {
 -                    _logger.LogWarning(ex, "I-frame image extraction failed, will attempt standard way. Input: {Arguments}", inputArgument);
-+                    _logger.LogWarning(ex, "I-frame image extraction failed, will attempt standard way. Input: {Arguments}", RedactSafBridgeToken(inputArgument));
++                    _logger.LogWarning(ex, "I-frame image extraction failed, will attempt standard way. Input: {Arguments}", RedactRemoteBridgeToken(inputArgument));
                  }
              }
  
