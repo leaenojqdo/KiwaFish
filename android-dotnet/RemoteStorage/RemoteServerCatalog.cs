@@ -280,8 +280,8 @@ internal sealed class RemoteServerCatalog
             {
                 using var document = JsonDocument.Parse(result.GetString("entries_json") ?? "[]");
                 pageEntries = document.RootElement.EnumerateArray().Select(ParseEntry).ToArray();
-                if (pageEntries.Length > PageSize)
-                    throw new IOException("KiwaSync excedió el tamaño máximo de página remota.");
+                if (pageEntries.Length > PageSize || pageEntries.Any(entry => entry.RelativePath.Length == 0))
+                    throw new IOException("KiwaSync devolvió una página remota no válida.");
                 entries.AddRange(pageEntries);
             }
             catch (Exception ex) when (ex is not IOException)
@@ -347,13 +347,25 @@ internal sealed class RemoteServerCatalog
         }
     }
 
-    private static RemoteEntry ParseEntry(JsonElement item) => new(
-        GetString(item, "name"),
-        GetString(item, "relativePath"),
-        item.TryGetProperty("isDirectory", out var dir) && dir.ValueKind == JsonValueKind.True,
-        GetLong(item, "size"),
-        GetLong(item, "lastModified"),
-        GetString(item, "mimeType"));
+    private static RemoteEntry ParseEntry(JsonElement item)
+    {
+        var name = GetString(item, "name");
+        var relativePath = GetString(item, "relativePath");
+        if (name.Length == 0 ||
+            name.Contains('/') ||
+            name.Contains('\\\\') ||
+            name.Any(ch => ch < 0x20 || ch == 0x7f) ||
+            !ValidateRelativePath(relativePath))
+            throw new IOException("KiwaSync devolvió una entrada remota con una ruta no válida.");
+
+        return new RemoteEntry(
+            name,
+            relativePath,
+            item.TryGetProperty("isDirectory", out var dir) && dir.ValueKind == JsonValueKind.True,
+            GetLong(item, "size"),
+            GetLong(item, "lastModified"),
+            GetString(item, "mimeType"));
+    }
 
     private static string GetString(JsonElement item, string name) =>
         item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
