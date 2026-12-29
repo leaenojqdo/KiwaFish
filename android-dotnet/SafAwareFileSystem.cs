@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 using Android.Content;
 using Android.Provider;
@@ -205,8 +203,6 @@ internal sealed class SafAwareFileSystemProvider
         return results;
     }
 
-    private static string FingerprintDocumentId(string documentId) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(documentId)).AsSpan(0, 6)).ToLowerInvariant();
 
     public Stream OpenReadStream(SafDocumentInfo doc)
     {
