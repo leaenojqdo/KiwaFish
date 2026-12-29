@@ -79,7 +79,7 @@ internal sealed class SafSeekableStream : Stream
             RecordRead(readOffset, read);
             return read;
         }
-        catch (ErrnoException ex) when (ex.Errno == OsConstants.Espipe || ex.Errno == OsConstants.Einval)
+        catch (ErrnoException ex) when (IsRandomAccessUnsupported(ex))
         {
             // Fallback for descriptors that require lseek + read.
             try
@@ -93,7 +93,7 @@ internal sealed class SafSeekableStream : Stream
                 RecordRead(readOffset, read);
                 return read;
             }
-            catch (ErrnoException seekEx) when (seekEx.Errno == OsConstants.Espipe || seekEx.Errno == OsConstants.Einval)
+            catch (ErrnoException seekEx) when (IsRandomAccessUnsupported(seekEx))
             {
                 // Some SAF providers expose a pipe rather than a seekable descriptor.
                 // It can still be streamed from offset zero, but must never advertise Range.
@@ -196,6 +196,13 @@ internal sealed class SafSeekableStream : Stream
         }
         base.Dispose(disposing);
     }
+
+    private static bool IsRandomAccessUnsupported(ErrnoException ex) =>
+        ex.Errno == OsConstants.Espipe ||
+        ex.Errno == OsConstants.Einval ||
+        ex.Errno == OsConstants.Enotsup ||
+        ex.Errno == OsConstants.Eopnotsupp ||
+        ex.Errno == OsConstants.Enosys;
 
     private static bool CanUseRandomAccess(Java.IO.FileDescriptor descriptor)
     {
