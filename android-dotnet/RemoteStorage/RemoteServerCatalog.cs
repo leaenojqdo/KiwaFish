@@ -196,7 +196,11 @@ internal sealed class RemoteServerCatalog
             var baseUrl = GetString(item, "baseUrl");
             if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpoint) ||
                 endpoint.Scheme != Uri.UriSchemeHttp ||
-                (endpoint.Host != "127.0.0.1" && endpoint.Host != "::1"))
+                (endpoint.Host != "127.0.0.1" && endpoint.Host != "::1") ||
+                !string.IsNullOrEmpty(endpoint.UserInfo) ||
+                !string.IsNullOrEmpty(endpoint.Query) ||
+                !string.IsNullOrEmpty(endpoint.Fragment) ||
+                endpoint.Port <= 0)
                 throw new IOException("KiwaSync devolvió un endpoint remoto no válido.");
 
             resolved = server with
