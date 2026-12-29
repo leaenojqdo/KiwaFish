@@ -45,7 +45,9 @@ La integración futura se diseña como una opción adicional del cliente KiwaFis
 - Si Jellyfin Web se abre desde una laptop u otro dispositivo, no se intenta abrir el selector del teléfono servidor: se mantiene el flujo normal de Jellyfin.
 - KiwaSync podrá publicar servidores remotos activos como raíces de un `DocumentsProvider`. Jellyfin conservará la referencia elegida aunque KiwaSync esté detenido temporalmente.
 
-La selección SAF por sí sola no hace que Jellyfin pueda reproducir una URI `content://`. Se requiere una integración real del acceso a archivos con el pipeline upstream, incluyendo lecturas aleatorias para FFmpeg/FFprobe. Ver `docs/SAF_ANDROID_LIBRARY_SELECTION.md`.
+La selección SAF por sí sola no hace que Jellyfin pueda reproducir una URI `content://`. KiwaFish registra la URI persistente y expone una ruta virtual al `IFileSystem` upstream; el WebView local puede insertar esa ruta en el selector de carpetas real de Jellyfin 12.4. El puente de medios usa descriptores SAF y HTTP Range para FFmpeg/FFprobe cuando el proveedor permite tamaño y seek verificables. Los descriptores no seekables se sirven secuencialmente sin anunciar Range. Ver `docs/SAF_ANDROID_LIBRARY_SELECTION.md`.
+
+La integración de biblioteca y reproducción todavía requiere pruebas funcionales de extremo a extremo con KiwaSync activo/detenido, escaneo, FFprobe, Direct Play, seek y transcodificación en dispositivo; no se debe interpretar una compilación correcta como validación de esos escenarios.
 
 ## Construcción
 
