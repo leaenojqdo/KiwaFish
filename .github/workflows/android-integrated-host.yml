@@ -20,11 +20,11 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Validate pinned Jellyfin patches before expensive setup
+      - name: Validate remote filesystem integration before expensive setup
         shell: bash
         run: |
           set -euo pipefail
-          bash ./kiwafish saf-check
+          bash ./kiwafish remote-check
 
       - name: Generate unique Android version
         id: version
