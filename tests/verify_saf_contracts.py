@@ -153,6 +153,9 @@ checks = {
         "SAF FS file-exists" not in filesystem
         and "SAF FS info path='{normalized}' exists=" not in filesystem,
 
+    "virtual SAF root timestamps remain stable across scans":
+        "LastWriteTimeUtc = DateTime.UnixEpoch" in filesystem
+        and "LastWriteTimeUtc = DateTime.UtcNow" not in filesystem,
     "recursive root enumeration traverses each SAF root":
         "new Queue<SafDocumentInfo>(roots.Select(root => _saf.ResolveDocument(root.VirtualPath)))" in filesystem,
     "Serilog uses explicit sink/enricher assemblies":
