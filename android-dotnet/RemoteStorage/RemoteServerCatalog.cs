@@ -84,7 +84,7 @@ internal sealed class RemoteServerCatalog
                     var id = GetString(item, "id");
                     var protocol = GetString(item, "protocol");
                     var active = item.TryGetProperty("active", out var activeValue) && activeValue.ValueKind == JsonValueKind.True;
-                    if (string.IsNullOrWhiteSpace(id) ||
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[ui]_[a-z0-9-]+$") ||
                         (protocol != "http" && protocol != "webdav"))
                         continue;
 
