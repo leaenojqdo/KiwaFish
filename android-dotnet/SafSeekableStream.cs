@@ -15,6 +15,7 @@ internal sealed class SafSeekableStream : Stream
     private readonly long _length;
     private long _position;
     private bool _disposed;
+    private bool _sequentialOnly;
     private readonly Action<string>? _diagnostics;
     private long _bytesRead;
     private long _lastLoggedBytes;
@@ -33,7 +34,7 @@ internal sealed class SafSeekableStream : Stream
     // Stream.Length and range-capable consumers require a verified length.
     // Unknown-length descriptors remain sequential streams; the HTTP bridge will
     // not advertise byte ranges until an exact size is available.
-    public override bool CanSeek => !_disposed && _length >= 0;
+    public override bool CanSeek => !_disposed && _length >= 0 && !_sequentialOnly;
     public override bool CanWrite => false;
     public long? KnownLength => _length >= 0 ? _length : null;
     public override long Length => _length >= 0 ? _length : throw new NotSupportedException("El proveedor SAF no informó el tamaño del archivo.");
@@ -44,8 +45,8 @@ internal sealed class SafSeekableStream : Stream
         set
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_length < 0)
-                throw new NotSupportedException("No se puede posicionar un stream SAF cuyo tamaño es desconocido.");
+            if (!CanSeek)
+                throw new NotSupportedException("El descriptor SAF no admite posicionamiento aleatorio.");
             if (value < 0)
                 throw new ArgumentOutOfRangeException(nameof(value));
             _position = value;
@@ -65,6 +66,9 @@ internal sealed class SafSeekableStream : Stream
             return 0;
 
         var toRead = _length >= 0 ? (int)Math.Min(count, _length - _position) : count;
+        if (_sequentialOnly)
+            return ReadSequential(buffer, offset, toRead);
+
         try
         {
             var readOffset = _position;
@@ -89,6 +93,15 @@ internal sealed class SafSeekableStream : Stream
                 RecordRead(readOffset, read);
                 return read;
             }
+            catch (ErrnoException seekEx) when (seekEx.Errno == OsConstants.Espipe || seekEx.Errno == OsConstants.Einval)
+            {
+                // Some SAF providers expose a pipe rather than a seekable descriptor.
+                // It can still be streamed from offset zero, but must never advertise Range.
+                if (_position != 0)
+                    throw new IOException($"El descriptor SAF no permite seek hasta el offset {_position}.", seekEx);
+                _sequentialOnly = true;
+                return ReadSequential(buffer, offset, toRead);
+            }
             catch (Exception fallbackEx)
             {
                 throw new IOException($"Error leyendo descriptor SAF en offset {_position}: {fallbackEx.Message}", fallbackEx);
@@ -111,11 +124,29 @@ internal sealed class SafSeekableStream : Stream
         }, cancellationToken);
     }
 
+    private int ReadSequential(byte[] buffer, int offset, int count)
+    {
+        var readOffset = _position;
+        try
+        {
+            var read = Os.Read(_fd, buffer, offset, count);
+            if (read <= 0)
+                return 0;
+            _position += read;
+            RecordRead(readOffset, read);
+            return read;
+        }
+        catch (ErrnoException ex)
+        {
+            throw new IOException($"Error leyendo secuencialmente el descriptor SAF en offset {readOffset} (errno={ex.Errno}): {ex.Message}", ex);
+        }
+    }
+
     public override long Seek(long offset, SeekOrigin origin)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_length < 0)
-            throw new NotSupportedException("No se puede hacer seek en un stream SAF cuyo tamaño es desconocido.");
+        if (!CanSeek)
+            throw new NotSupportedException("El descriptor SAF no admite seek aleatorio.");
         var next = origin switch
         {
             SeekOrigin.Begin => offset,
