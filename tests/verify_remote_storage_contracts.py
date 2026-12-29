@@ -1,0 +1,129 @@
+"""Static contract checks for KiwaFish's KiwaSync HTTP/WebDAV virtual filesystem."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+catalog = read("android-dotnet/RemoteServerCatalog.cs")
+stream = read("android-dotnet/RemoteHttpRangeStream.cs")
+bridge = read("android-dotnet/RemoteHttpBridge.cs")
+filesystem = read("android-dotnet/RemoteAwareFileSystem.cs")
+webview = read("android-dotnet/JellyfinWebViewActivity.cs")
+runtime = read("android-dotnet/JellyfinEmbeddedRuntime.cs")
+manifest = read("android-dotnet/AndroidManifest.xml")
+patch_script = read("scripts/apply-jellyfin-android-patches.sh")
+remote_patch = read("engine/patches/0013-jellyfin-remote-media-diagnostics.patch")
+workflow = read(".github/workflows/android-integrated-host.yml")
+
+checks = {
+    "runtime installs the remote virtual filesystem and bridge": (
+        "_remoteCatalog ??= new RemoteServerCatalog" in runtime
+        and "_remoteBridge ??= new RemoteHttpBridge" in runtime
+        and "RemoteAwareFileSystem.Install" in runtime
+        and "SafLibraryRegistry" not in runtime
+        and "SafAwareFileSystem" not in runtime
+        and "SafHttpBridge" not in runtime
+    ),
+    "remote catalog only accepts loopback HTTP and WebDAV endpoints": (
+        'protocol != "http" && protocol != "webdav"' in catalog
+        and 'endpoint.Scheme != Uri.UriSchemeHttp' in catalog
+        and 'endpoint.Host != "127.0.0.1" && endpoint.Host != "::1"' in catalog
+    ),
+    "remote virtual paths reject traversal, controls and invalid server IDs": (
+        'Regex.IsMatch(serverId, "^[ui]_[a-z0-9-]+$")' in catalog
+        and 'part != "." && part != ".."' in catalog
+        and "ch < 0x20 || ch == 0x7f" in catalog
+        and "path.Contains('\\\\')" in catalog
+        and "path.Contains('\\0')" in catalog
+    ),
+    "catalog uses KiwaSync IPC instead of Android DocumentsContract": (
+        "content://{Authority}" in catalog
+        and "listActiveServers" in catalog
+        and "listChildren" in catalog
+        and "statEntry" in catalog
+        and "DocumentsContract" not in catalog
+        and "PersistedUriPermissions" not in catalog
+    ),
+    "range stream sends authorization only to the loopback endpoint": (
+        'TryAddWithoutValidation("Authorization", authorization)' in stream
+        and "new RangeHeaderValue(_position, null)" in stream
+        and "AllowAutoRedirect = false" in stream
+        and "UseCookies = false" in stream
+        and "HttpStatusCode.PartialContent" in stream
+    ),
+    "range stream reopens on seek and preserves sequential streaming": (
+        "CloseResponse();" in stream
+        and "Position = target;" in stream
+        and "ReadAsync(buffer[..count]" in stream
+        and "CanSeek => !_disposed && _length >= 0" in stream
+    ),
+    "native bridge is loopback-only and token-protected": (
+        "new TcpListener(IPAddress.Loopback, 0)" in bridge
+        and "RandomNumberGenerator.GetBytes(16)" in bridge
+        and 'var prefix = $"/remote/{_token}/"' in bridge
+        and "TryParseRangeHeader" in bridge
+        and "Accept-Ranges: bytes" in bridge
+    ),
+    "native bridge never logs Authorization values or credentials": (
+        "Authorization" not in bridge
+        and 'Replace(_token, "[REDACTED]"' in bridge
+        and "safePathForLog" in bridge
+    ),
+    "Jellyfin IFileSystem delegates virtual paths to remote catalog": (
+        "ExternalStorageHooks.IsVirtualPath = RemoteServerCatalog.IsVirtualPath" in filesystem
+        and "ExternalStorageHooks.DirectoryExists = provider.DirectoryExists" in filesystem
+        and "ExternalStorageHooks.FileSystemDecorator = inner => new RemoteAwareFileSystem" in filesystem
+        and "ExternalStorageHooks.ResolveNativeInputUrl" in filesystem
+        and "ExternalStorageHooks.OpenReadStream" in filesystem
+    ),
+    "remote picker selects active KiwaSync roots without SAF intents or grants": (
+        "GetServers(forceRefresh: true)" in webview
+        and "BuildVirtualPath(server.Id, string.Empty)" in webview
+        and "BuildRemoteSelectionScript" in webview
+        and "ACTION_OPEN_DOCUMENT_TREE" not in webview
+        and "TakePersistableUriPermission" not in webview
+        and "SafLibraryRegistry" not in webview
+    ),
+    "picker writes only into the actual Jellyfin 12.4 directory browser": (
+        ".directoryPicker #txtDirectoryPickerPath" in webview
+        and "target.getClientRects().length === 0" in webview
+        and "target.readOnly" in webview
+        and "HTMLInputElement.prototype, 'value'" in webview
+        and "new Event('input', { bubbles: true })" in webview
+        and "new Event('change', { bubbles: true })" in webview
+    ),
+    "KiwaSync package visibility is declared for Android 11+": (
+        'android:name="com.aistudio.kiwasync.kwrcln"' in manifest
+    ),
+    "FFprobe patch redacts the remote bridge token and labels remote metadata": (
+        "RedactRemoteBridgeToken(args)" in remote_patch
+        and 'const string marker = "/remote/";' in remote_patch
+        and 'primaryPath.StartsWith("/kiwafish-remote/"' in remote_patch
+        and "Remote FFprobe metadata" in remote_patch
+        and "RedactSafBridgeToken" not in remote_patch
+    ),
+    "patch preflight applies the generic virtual filesystem integration": (
+        "0009-android-virtual-filesystem-hooks.patch" in patch_script
+        and "0010-virtual-library-path-validation.patch" in patch_script
+        and "0013-jellyfin-remote-media-diagnostics.patch" in patch_script
+        and "RedactRemoteBridgeToken(args)" in patch_script
+    ),
+    "build remains manual-only and remote preflight runs before expensive setup": (
+        "workflow_dispatch:" in workflow
+        and "bash ./kiwafish remote-check" in workflow
+        and "on:\\n  push:" not in workflow
+    ),
+}
+
+failed = 0
+for description, passed in checks.items():
+    print(f"[{'PASS' if passed else 'FAIL'}] {description}")
+    failed += not passed
+
+print(f"Remote storage contract checks: {len(checks) - failed}/{len(checks)} passed")
+raise SystemExit(1 if failed else 0)
