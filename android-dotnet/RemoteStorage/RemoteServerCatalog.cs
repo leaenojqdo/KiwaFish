@@ -45,6 +45,7 @@ internal sealed class RemoteServerCatalog
     private const string MethodListChildren = "listChildren";
     private const string MethodStat = "statEntry";
     private const string MethodGetEndpoint = "getEndpoint";
+    private const int PageSize = 200;
 
     private readonly Context _context;
     private readonly object _sync = new();
@@ -251,16 +252,29 @@ internal sealed class RemoteServerCatalog
 
     private IReadOnlyList<RemoteEntry> CallChildren(string serverId, string relativePath)
     {
-        var result = Call(MethodListChildren, serverId, relativePath);
-        try
+        var entries = new List<RemoteEntry>();
+        var offset = 0;
+        while (true)
         {
-            using var document = JsonDocument.Parse(result.GetString("entries_json") ?? "[]");
-            return document.RootElement.EnumerateArray().Select(ParseEntry).ToArray();
+            var result = Call(MethodListChildren, serverId, relativePath, offset, PageSize);
+            try
+            {
+                using var document = JsonDocument.Parse(result.GetString("entries_json") ?? "[]");
+                entries.AddRange(document.RootElement.EnumerateArray().Select(ParseEntry));
+            }
+            catch (Exception ex)
+            {
+                throw new IOException("KiwaSync devolvió un listado remoto no válido.", ex);
+            }
+
+            if (!result.GetBoolean("has_more"))
+                break;
+            var nextOffset = result.GetInt("next_offset");
+            if (nextOffset <= offset || nextOffset - offset > PageSize)
+                throw new IOException("KiwaSync devolvió un cursor de listado remoto no válido.");
+            offset = nextOffset;
         }
-        catch (Exception ex)
-        {
-            throw new IOException("KiwaSync devolvió un listado remoto no válido.", ex);
-        }
+        return entries;
     }
 
     private RemoteEntry CallEntryMethod(string serverId, string relativePath, string method)
