@@ -91,7 +91,7 @@ internal sealed class RemoteHttpBridge : IDisposable
         {
             var requestTimer = Stopwatch.StartNew();
             long payloadBytes = 0;
-            var remoteePathForLog = "<unresolved>";
+            var safePathForLog = "<unresolved>";
             var responseStatus = 0;
             string? requestMethod = null;
             client.NoDelay = true;
@@ -129,7 +129,7 @@ internal sealed class RemoteHttpBridge : IDisposable
                 var rootId = Uri.UnescapeDataString(parts[0]);
                 var relSegments = parts[1..].Select(Uri.UnescapeDataString).ToArray();
                 var virtualPath = $"{RemoteServerCatalog.VirtualRootPrefix}/{rootId}/{string.Join('/', relSegments)}";
-                remoteePathForLog = virtualPath;
+                safePathForLog = virtualPath;
                 _provider.Log($"REMOTE HTTP request method={method} path='{virtualPath}' range='{(headers.TryGetValue("Range", out var requestedRange) ? requestedRange : "none")}'");
 
                 RemoteDocumentInfo doc;
@@ -137,23 +137,10 @@ internal sealed class RemoteHttpBridge : IDisposable
                 {
                     doc = _provider.ResolveDocument(virtualPath);
                 }
-                catch (RemoteAvailabilityException ex)
-                {
-                    responseStatus = 503;
-                    _provider.Log($"REMOTE HTTP complete method={method} path='{remoteePathForLog}' status=503 bytes=0 elapsedMs={requestTimer.ElapsedMilliseconds} reason={ex.Availability}");
-                    await WriteStatusAsync(
-                        stream,
-                        503,
-                        "Service Unavailable",
-                        ex.Message,
-                        serverToken,
-                        $"X-KiwaFish-Remote-State: {ex.Availability}\r\n").ConfigureAwait(false);
-                    return;
-                }
                 catch (FileNotFoundException)
                 {
                     responseStatus = 404;
-                    _provider.Log($"REMOTE HTTP complete method={method} path='{remoteePathForLog}' status=404 bytes=0 elapsedMs={requestTimer.ElapsedMilliseconds} reason=not-found");
+                    _provider.Log($"REMOTE HTTP complete method={method} path='{safePathForLog}' status=404 bytes=0 elapsedMs={requestTimer.ElapsedMilliseconds} reason=not-found");
                     await WriteStatusAsync(stream, 404, "Not Found", "Archivo remoto no encontrado.", serverToken).ConfigureAwait(false);
                     return;
                 }
@@ -168,7 +155,7 @@ internal sealed class RemoteHttpBridge : IDisposable
                 if (doc.IsDirectory)
                 {
                     responseStatus = 400;
-                    _provider.Log($"REMOTE HTTP complete method={method} path='{remoteePathForLog}' status=400 bytes=0 elapsedMs={requestTimer.ElapsedMilliseconds} reason=is-directory");
+                    _provider.Log($"REMOTE HTTP complete method={method} path='{safePathForLog}' status=400 bytes=0 elapsedMs={requestTimer.ElapsedMilliseconds} reason=is-directory");
                     await WriteStatusAsync(stream, 400, "Bad Request", "La ruta REMOTE es un directorio.", serverToken).ConfigureAwait(false);
                     return;
                 }
@@ -186,7 +173,7 @@ internal sealed class RemoteHttpBridge : IDisposable
                 {
                     // Range is optional in HTTP. Ignore it and return the complete
                     // representation rather than failing playback for pipe-backed REMOTE.
-                    _provider.Log($"REMOTE HTTP range-ignored path='{remoteePathForLog}' reason=descriptor-not-seekable total={(totalLength >= 0 ? totalLength.ToString(CultureInfo.InvariantCulture) : "unknown")}");
+                    _provider.Log($"REMOTE HTTP range-ignored path='{safePathForLog}' reason=descriptor-not-seekable total={(totalLength >= 0 ? totalLength.ToString(CultureInfo.InvariantCulture) : "unknown")}");
                 }
 
                 if (headers.TryGetValue("Range", out var rangeHeader) &&
@@ -196,7 +183,7 @@ internal sealed class RemoteHttpBridge : IDisposable
                     if (parsedStart >= totalLength || parsedStart > parsedEnd)
                     {
                         responseStatus = 416;
-                        _provider.Log($"REMOTE HTTP complete method={method} path='{remoteePathForLog}' status=416 bytes=0 total={totalLength} range={rangeHeader} elapsedMs={requestTimer.ElapsedMilliseconds}");
+                        _provider.Log($"REMOTE HTTP complete method={method} path='{safePathForLog}' status=416 bytes=0 total={totalLength} range={rangeHeader} elapsedMs={requestTimer.ElapsedMilliseconds}");
                         await WriteStatusAsync(
                             stream,
                             416,
@@ -238,7 +225,7 @@ internal sealed class RemoteHttpBridge : IDisposable
                 if (isHead)
                 {
                     var headContentRange = isPartial ? $"{start}-{end}/{totalLength}" : "none";
-                    _provider.Log($"REMOTE HTTP complete method=HEAD path='{remoteePathForLog}' status={responseStatus} bytes=0 total={(totalLength >= 0 ? totalLength.ToString(CultureInfo.InvariantCulture) : "unknown")} contentRange={headContentRange} elapsedMs={requestTimer.ElapsedMilliseconds}");
+                    _provider.Log($"REMOTE HTTP complete method=HEAD path='{safePathForLog}' status={responseStatus} bytes=0 total={(totalLength >= 0 ? totalLength.ToString(CultureInfo.InvariantCulture) : "unknown")} contentRange={headContentRange} elapsedMs={requestTimer.ElapsedMilliseconds}");
                     return;
                 }
 
@@ -260,12 +247,12 @@ internal sealed class RemoteHttpBridge : IDisposable
                 }
 
                 var responseContentRange = isPartial ? $"{start}-{end}/{totalLength}" : "none";
-                _provider.Log($"REMOTE HTTP complete method={method} path='{remoteePathForLog}' status={responseStatus} bytes={payloadBytes} total={(totalLength >= 0 ? totalLength.ToString(CultureInfo.InvariantCulture) : "unknown")} contentRange={responseContentRange} elapsedMs={requestTimer.ElapsedMilliseconds}");
+                _provider.Log($"REMOTE HTTP complete method={method} path='{safePathForLog}' status={responseStatus} bytes={payloadBytes} total={(totalLength >= 0 ? totalLength.ToString(CultureInfo.InvariantCulture) : "unknown")} contentRange={responseContentRange} elapsedMs={requestTimer.ElapsedMilliseconds}");
             }
             catch (RemoteAvailabilityException ex)
             {
                 responseStatus = 503;
-                _provider.Log($"REMOTE HTTP failed method=unknown path='{remoteePathForLog}' status=503 bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}:{ex.Message}");
+                _provider.Log($"REMOTE HTTP failed method=unknown path='{safePathForLog}' status=503 bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}:{ex.Message}");
                 try
                 {
                     await WriteStatusAsync(stream, 503, "Service Unavailable", ex.Message, serverToken).ConfigureAwait(false);
@@ -275,7 +262,7 @@ internal sealed class RemoteHttpBridge : IDisposable
             catch (FileNotFoundException ex)
             {
                 responseStatus = 404;
-                _provider.Log($"REMOTE HTTP failed method={requestMethod ?? "?"} path='{remoteePathForLog}' status=404 bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}");
+                _provider.Log($"REMOTE HTTP failed method={requestMethod ?? "?"} path='{safePathForLog}' status=404 bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}");
                 try
                 {
                     await WriteStatusAsync(stream, 404, "Not Found", "Archivo remoto no encontrado.", serverToken).ConfigureAwait(false);
@@ -290,12 +277,12 @@ internal sealed class RemoteHttpBridge : IDisposable
             }
             catch (OperationCanceledException ex)
             {
-                _provider.Log($"REMOTE HTTP cancelled method={requestMethod ?? "?"} path='{remoteePathForLog}' status={responseStatus} bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}");
+                _provider.Log($"REMOTE HTTP cancelled method={requestMethod ?? "?"} path='{safePathForLog}' status={responseStatus} bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}");
             }
             catch (Exception ex)
             {
-                var remoteeError = ex.Message.Replace(_token, "[REDACTED]", StringComparison.Ordinal);
-                _provider.Log($"REMOTE HTTP failed method={requestMethod ?? "?"} path='{remoteePathForLog}' status={responseStatus} bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}:{remoteeError}");
+                var safeError = ex.Message.Replace(_token, "[REDACTED]", StringComparison.Ordinal);
+                _provider.Log($"REMOTE HTTP failed method={requestMethod ?? "?"} path='{safePathForLog}' status={responseStatus} bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}:{safeError}");
             }
         }
     }
