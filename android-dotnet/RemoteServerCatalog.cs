@@ -8,6 +8,7 @@ internal sealed record RemoteServerInfo(
     string Id,
     string Name,
     string Protocol,
+    bool IsActive,
     string BaseUrl,
     string? Authorization)
 {
@@ -70,21 +71,38 @@ internal sealed class RemoteServerCatalog
             {
                 var id = GetString(item, "id");
                 var protocol = GetString(item, "protocol");
+                var active = item.TryGetProperty("active", out var activeValue) && activeValue.ValueKind == JsonValueKind.True;
                 var baseUrl = GetString(item, "baseUrl");
                 if (string.IsNullOrWhiteSpace(id) ||
-                    (protocol != "http" && protocol != "webdav") ||
-                    !Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpoint) ||
-                    endpoint.Scheme != Uri.UriSchemeHttp ||
-                    (endpoint.Host != "127.0.0.1" && endpoint.Host != "::1"))
+                    (protocol != "http" && protocol != "webdav"))
                     continue;
+
+                string normalizedBaseUrl;
+                string? authorization;
+                if (active)
+                {
+                    if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpoint) ||
+                        endpoint.Scheme != Uri.UriSchemeHttp ||
+                        (endpoint.Host != "127.0.0.1" && endpoint.Host != "::1"))
+                        continue;
+                    normalizedBaseUrl = endpoint.ToString().TrimEnd('/') + "/";
+                    authorization = item.TryGetProperty("authorization", out var auth) && auth.ValueKind == JsonValueKind.String
+                        ? auth.GetString()
+                        : null;
+                }
+                else
+                {
+                    normalizedBaseUrl = string.Empty;
+                    authorization = null;
+                }
+
                 parsed.Add(new RemoteServerInfo(
                     id,
                     GetString(item, "name"),
                     protocol,
-                    endpoint.ToString().TrimEnd('/') + "/",
-                    item.TryGetProperty("authorization", out var auth) && auth.ValueKind == JsonValueKind.String
-                        ? auth.GetString()
-                        : null));
+                    active,
+                    normalizedBaseUrl,
+                    authorization));
             }
             _servers = parsed;
             _expiresUtc = DateTime.UtcNow.AddSeconds(2);
@@ -106,7 +124,6 @@ internal sealed class RemoteServerCatalog
             return GetServers().Count > 0;
         try { return ResolveDocument(virtualPath).IsDirectory; }
         catch (FileNotFoundException) { return false; }
-        catch (IOException) { return false; }
     }
 
     public static string NormalizeVirtualPath(string path)
