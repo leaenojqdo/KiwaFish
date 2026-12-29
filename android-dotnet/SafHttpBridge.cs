@@ -267,6 +267,16 @@ internal sealed class SafHttpBridge : IDisposable
                 }
                 catch { }
             }
+            catch (FileNotFoundException ex)
+            {
+                responseStatus = 404;
+                _provider.Log($"SAF HTTP failed method={requestMethod ?? "?"} path='{safePathForLog}' status=404 bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}");
+                try
+                {
+                    await WriteStatusAsync(stream, 404, "Not Found", "Archivo SAF no encontrado.", serverToken).ConfigureAwait(false);
+                }
+                catch { }
+            }
             catch (OperationCanceledException ex)
             {
                 _provider.Log($"SAF HTTP cancelled method={requestMethod ?? "?"} path='{safePathForLog}' status={responseStatus} bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}");
