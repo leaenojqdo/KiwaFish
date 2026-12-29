@@ -65,6 +65,7 @@ checks = {
         and "new RangeHeaderValue(_position, null)" in stream
         and "AllowAutoRedirect = false" in stream
         and "UseCookies = false" in stream
+        and "UseProxy = false" in stream
         and "HttpStatusCode.PartialContent" in stream
         and "contentRange?.From == _position" in stream
         and "encodingValid" in stream
