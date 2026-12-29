@@ -30,11 +30,13 @@ Pendiente de una matriz de aceptación: alta de usuario, creación y persistenci
 
 El runtime actual fuerza deliberadamente loopback en `EnsureLoopbackNetworkConfig`: desactiva acceso remoto y descubrimiento y fija `127.0.0.1`. La opción LAN del prototipo Kotlin no controla este host y no debe presentarse como funcional. La futura configuración LAN debe modificar el runtime real sin duplicar la lógica de red de Jellyfin.
 
-## Almacenamiento
+## Almacenamiento remoto
 
-El SAF del prototipo Kotlin no está conectado al servidor upstream que ejecuta el APK. No se debe afirmar que las bibliotecas SAF están soportadas.
+KiwaFish ya no contiene el adaptador SAF ni consume `DocumentsProvider`. El host activo instala `RemoteAwareFileSystem`, que expone las carpetas HTTP/WebDAV de KiwaSync como rutas virtuales estables. KiwaSync conserva su proveedor SAF para otros selectores Android, pero la comunicación con KiwaFish se realiza mediante un `ContentProvider.call()` independiente, validado por UID y paquete.
 
-Además, el contrato upstream `MediaBrowser.Model.IO.IFileSystem` cubre metadatos, enumeración y operaciones de filesystem, pero no es por sí solo un proveedor de streams de contenido. La reproducción requiere que todas las rutas de apertura/lectura y los procesos FFmpeg/FFprobe puedan acceder al archivo y realizar lecturas aleatorias. Véase [SAF Android library selection](SAF_ANDROID_LIBRARY_SELECTION.md).
+El listado/metadatos se resuelven dentro de KiwaSync. Las credenciales se solicitan solo al abrir un medio, en memoria. Las lecturas usan HTTP Range al endpoint loopback; FFmpeg/FFprobe acceden a través de `RemoteHttpBridge`, también loopback y protegido con token aleatorio. La capa HTTP/IPC está separada de los hooks de Jellyfin para limitar futuras adaptaciones upstream. Véase [Remote Android library selection](REMOTE_ANDROID_LIBRARY_SELECTION.md).
+
+La implementación fuente está conectada, pero requiere compilación y pruebas en dispositivo. No declarar todavía escaneo, FFprobe, Direct Play, seek ni transcodificación como validados.
 
 ## Workflow
 
