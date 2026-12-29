@@ -189,6 +189,13 @@ checks = {
         and "ExternalStorageHooks.ResolveNativeInputUrl" in filesystem
         and "ExternalStorageHooks.OpenReadStream" in filesystem
     ),
+    "remote server picker and dashboard use array Length after materializing server lists": (
+        "servers.Length == 0" in webview
+        and "args.Which >= servers.Length" in webview
+        and "servers.Length == 0" in read("android-dotnet/MainActivity.cs")
+        and "servers.Count" not in webview
+        and "servers.Count" not in read("android-dotnet/MainActivity.cs")
+    ),
     "remote picker selects active KiwaSync roots without SAF intents or grants": (
         "GetServers(forceRefresh: true)" in webview
         and ".Where(server => server.IsActive)" in webview

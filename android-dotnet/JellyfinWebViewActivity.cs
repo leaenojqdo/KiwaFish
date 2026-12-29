@@ -80,7 +80,7 @@ public sealed class JellyfinWebViewActivity : Activity
         {
             var servers = (await Task.Run(() => _remoteCatalog.GetServers(forceRefresh: true)))
                 .Where(server => server.IsActive).ToArray();
-            if (servers.Count == 0)
+            if (servers.Length == 0)
             {
                 Toast.MakeText(this,
                     "No hay servidores HTTP/WebDAV activos en KiwaSync. Inicia uno y vuelve a intentarlo.",
@@ -93,7 +93,7 @@ public sealed class JellyfinWebViewActivity : Activity
                 .SetTitle("Servidores activos de KiwaSync")
                 .SetItems(names, (_, args) =>
                 {
-                    if (args.Which < 0 || args.Which >= servers.Count) return;
+                    if (args.Which < 0 || args.Which >= servers.Length) return;
                     var server = servers[args.Which];
                     var virtualPath = RemoteServerCatalog.BuildVirtualPath(server.Id, string.Empty);
                     InsertRemotePath(virtualPath, server.Name);
