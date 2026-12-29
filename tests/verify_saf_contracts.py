@@ -29,7 +29,7 @@ checks = {
     "SAF picker JavaScript values are JSON-serialized rather than interpolated raw":
         "JsonSerializer.Serialize(path)" in webview
         and "JsonSerializer.Serialize(name)" in webview
-        and ("return " + "$" * 2 + '""") in webview
+        and ("return " + "$" * 2 + '"""') in webview
         and "const detail = { path: {{pathJson}}, name: {{nameJson}} };" in webview,
     "SAF descriptors that are pipes remain readable as sequential streams":
         "_sequentialOnly = !CanUseRandomAccess(_fd)" in stream
