@@ -20,7 +20,7 @@ apply_script = read("scripts/apply-jellyfin-android-patches.sh")
 
 checks = {
     "SAF picker writes only into Jellyfin 12.4 directory picker":
-        "BuildSafSelectionScript(entry.VirtualPath, entry.DisplayName)" in webview
+        "BuildSafSelectionScript(entry.VirtualPath)" in webview
         and ".directoryPicker #txtDirectoryPickerPath" in webview
         and "target.getClientRects().length === 0" in webview
         and "target.readOnly" in webview
@@ -34,9 +34,8 @@ checks = {
 
     "SAF picker JavaScript values are JSON-serialized rather than interpolated raw":
         "JsonSerializer.Serialize(path)" in webview
-        and "JsonSerializer.Serialize(name)" in webview
         and ("return " + "$" * 2 + '"""') in webview
-        and "const detail = { path: {{pathJson}}, name: {{nameJson}} };" in webview,
+        and "const selectedPath = {{pathJson}};" in webview,
     "SAF descriptors that are pipes remain readable as sequential streams":
         "_sequentialOnly = !CanUseRandomAccess(_fd)" in stream
         and "if (_sequentialOnly)\n            return ReadSequential(buffer, offset, toRead);" in stream
