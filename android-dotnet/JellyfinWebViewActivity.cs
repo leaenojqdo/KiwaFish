@@ -171,7 +171,7 @@ public sealed class JellyfinWebViewActivity : Activity
 
         public SafJavascriptCallback(Action<string?> callback) => _callback = callback;
 
-        public void OnReceiveValue(string? value) => _callback(value);
+        public void OnReceiveValue(Java.Lang.Object? value) => _callback(value?.ToString());
     }
 
     private sealed class SafBridgeInterface : Java.Lang.Object
