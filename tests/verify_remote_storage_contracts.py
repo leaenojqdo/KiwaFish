@@ -93,6 +93,11 @@ checks = {
         and "Remote HTTP" in diagnostics
         and "SAF" not in diagnostics
     ),
+    "local Jellyfin drives remain available when KiwaSync is absent": (
+        "catch (IOException ex)" in filesystem
+        and "remote drives catalog unavailable" in filesystem
+        and "return list;" in filesystem
+    ),
     "Jellyfin IFileSystem delegates virtual paths to remote catalog": (
         "ExternalStorageHooks.IsVirtualPath = RemoteServerCatalog.IsVirtualPath" in filesystem
         and "ExternalStorageHooks.DirectoryExists = provider.DirectoryExists" in filesystem
