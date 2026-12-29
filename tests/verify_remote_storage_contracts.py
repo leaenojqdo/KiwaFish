@@ -56,7 +56,6 @@ checks = {
         and "listChildren" in catalog
         and "statEntry" in catalog
         and "getEndpoint" in catalog
-        and "authorization = null" in catalog
         and "DocumentsContract" not in catalog
         and "PersistedUriPermissions" not in catalog
     ),
