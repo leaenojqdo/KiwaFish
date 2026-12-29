@@ -15,5 +15,10 @@
     </activity>
     <service android:name="kiwafish.androidhost.KiwaFishServerService"
              android:exported="false" />
+    <provider
+      android:name="kiwafish.androidhost.KiwaFishDiagnosticProvider"
+      android:authorities="${applicationId}.diagnostics"
+      android:exported="false"
+      android:grantUriPermissions="true" />
   </application>
 </manifest>

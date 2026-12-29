@@ -88,11 +88,33 @@ public sealed class MainActivity : Activity
         var shareDiagnostics = new Button(this) { Text = "Compartir diagnóstico" };
         shareDiagnostics.Click += (_, _) =>
         {
-            var send = new Intent(Intent.ActionSend);
-            send.SetType("text/plain");
-            send.PutExtra(Intent.ExtraSubject, "KiwaFish - diagnóstico Android");
-            send.PutExtra(Intent.ExtraText, KiwaFishDiagnostics.BuildReport(this));
-            StartActivity(Intent.CreateChooser(send, "Compartir diagnóstico de KiwaFish"));
+            try
+            {
+                shareDiagnostics.Enabled = false;
+                var reportDirectory = Path.Combine(CacheDir!.AbsolutePath, "diagnostics");
+                Directory.CreateDirectory(reportDirectory);
+                var reportPath = Path.Combine(reportDirectory, "kiwafish-diagnostic.txt");
+                File.WriteAllText(reportPath, KiwaFishDiagnostics.BuildReport(this), new System.Text.UTF8Encoding(false));
+
+                var reportUri = Android.Net.Uri.Parse("content://" + PackageName + ".diagnostics/diagnostic");
+                var send = new Intent(Intent.ActionSend);
+                send.SetType("text/plain");
+                send.PutExtra(Intent.ExtraSubject, "KiwaFish - diagnóstico Android");
+                send.PutExtra(Intent.ExtraText, "Adjunto el informe de diagnóstico completo de KiwaFish.");
+                send.PutExtra(Intent.ExtraStream, reportUri);
+                send.SetClipData(ClipData.NewUri(ContentResolver, "Diagnóstico KiwaFish", reportUri));
+                send.AddFlags(ActivityFlags.GrantReadUriPermission);
+                StartActivity(Intent.CreateChooser(send, "Compartir diagnóstico de KiwaFish"));
+            }
+            catch (Exception ex)
+            {
+                KiwaFishDiagnostics.Append(this, $"DIAGNOSTIC SHARE FAILED: {ex}");
+                Toast.MakeText(this, $"No se pudo preparar el diagnóstico: {ex.Message}", ToastLength.Long)?.Show();
+            }
+            finally
+            {
+                shareDiagnostics.Enabled = true;
+            }
         };
         layout.AddView(shareDiagnostics);
 
