@@ -13,6 +13,7 @@ filesystem = read("android-dotnet/SafAwareFileSystem.cs")
 stream = read("android-dotnet/SafSeekableStream.cs")
 bridge = read("android-dotnet/SafHttpBridge.cs")
 webview = read("android-dotnet/JellyfinWebViewActivity.cs")
+main_activity = read("android-dotnet/MainActivity.cs")
 runtime = read("android-dotnet/JellyfinEmbeddedRuntime.cs")
 workflow = read(".github/workflows/android-integrated-host.yml")
 apply_script = read("scripts/apply-jellyfin-android-patches.sh")
@@ -59,7 +60,9 @@ checks = {
     "SAF tree grants are persisted and checked before use":
         "ActivityFlags.GrantPersistableUriPermission" in webview
         and "TakePersistableUriPermission(treeUri, ActivityFlags.GrantReadUriPermission)" in webview
-        and "PersistedUriPermissions" in read("android-dotnet/SafLibraryRegistry.cs"),
+        and "PersistedUriPermissions" in read("android-dotnet/SafLibraryRegistry.cs")
+        and "hasPersistedReadGrant" in read("android-dotnet/SafLibraryRegistry.cs")
+        and "ContentResolver ?? throw new InvalidOperationException" in main_activity,
 
 
     "WebView does not expose an unused JavaScript bridge to embedded frames":
