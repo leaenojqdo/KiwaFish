@@ -82,6 +82,8 @@ checks = {
         and 'var prefix = $"/remote/{_token}/"' in bridge
         and "TryParseRangeHeader" in bridge
         and "Accept-Ranges: bytes" in bridge
+        and "El servidor rclone terminó la respuesta antes del tamaño anunciado." in bridge
+        and "responseStatus == 0" in bridge
     ),
     "native bridge never logs Authorization values or credentials": (
         "Authorization" not in bridge
