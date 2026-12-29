@@ -14,6 +14,7 @@ stream = read("android-dotnet/RemoteStorage/RemoteHttpRangeStream.cs")
 bridge = read("android-dotnet/RemoteStorage/RemoteHttpBridge.cs")
 filesystem = read("android-dotnet/RemoteStorage/RemoteAwareFileSystem.cs")
 webview = read("android-dotnet/JellyfinWebViewActivity.cs")
+diagnostics = read("android-dotnet/KiwaFishDiagnostics.cs")
 runtime = read("android-dotnet/JellyfinEmbeddedRuntime.cs")
 manifest = read("android-dotnet/AndroidManifest.xml")
 patch_script = read("scripts/apply-jellyfin-android-patches.sh")
@@ -85,6 +86,11 @@ checks = {
         "Authorization" not in bridge
         and 'Replace(_token, "[REDACTED]"' in bridge
         and "safePathForLog" in bridge
+    ),
+    "diagnostics classify remote storage events without SAF-specific code": (
+        "RemoteStorage" in diagnostics
+        and "Remote HTTP" in diagnostics
+        and "SAF" not in diagnostics
     ),
     "Jellyfin IFileSystem delegates virtual paths to remote catalog": (
         "ExternalStorageHooks.IsVirtualPath = RemoteServerCatalog.IsVirtualPath" in filesystem
