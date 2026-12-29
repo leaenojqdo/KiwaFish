@@ -34,7 +34,7 @@ internal sealed record RemoteDocumentInfo(
     bool IsDirectory);
 
 /// <summary>
-/// Discovers KiwaSync's active rclone HTTP/WebDAV servers through its private
+/// Discovers KiwaSync's configured rclone HTTP/WebDAV servers through its private
 /// ContentProvider IPC contract. No document URI or storage permission grant is involved.
 /// </summary>
 internal sealed class RemoteServerCatalog
