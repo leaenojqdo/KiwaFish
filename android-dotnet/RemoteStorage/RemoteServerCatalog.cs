@@ -353,7 +353,7 @@ internal sealed class RemoteServerCatalog
         var relativePath = GetString(item, "relativePath");
         if (name.Length == 0 ||
             name.Contains('/') ||
-            name.Contains('\\\\') ||
+            name.Contains('\\') ||
             name.Any(ch => ch < 0x20 || ch == 0x7f) ||
             !ValidateRelativePath(relativePath))
             throw new IOException("KiwaSync devolvió una entrada remota con una ruta no válida.");
