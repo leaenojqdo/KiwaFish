@@ -21,4 +21,7 @@
       android:exported="false"
       android:grantUriPermissions="true" />
   </application>
+  <queries>
+    <package android:name="com.aistudio.kiwasync.kwrcln" />
+  </queries>
 </manifest>
