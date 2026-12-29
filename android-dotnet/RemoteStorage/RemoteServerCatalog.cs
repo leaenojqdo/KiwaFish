@@ -63,32 +63,45 @@ internal sealed class RemoteServerCatalog
                 ?? throw new IOException("URI IPC de KiwaSync no válida.");
             var resolver = _context.ContentResolver
                 ?? throw new IOException("ContentResolver no está disponible.");
-            var result = resolver.Call(uri, MethodListServers, null, null)
-                ?? throw new IOException("KiwaSync no respondió al catálogo remoto.");
-            var json = result.GetString("servers_json") ?? "[]";
-            using var document = JsonDocument.Parse(json);
-            var parsed = new List<RemoteServerInfo>();
-            foreach (var item in document.RootElement.EnumerateArray())
+            Bundle result;
+            try
             {
-                var id = GetString(item, "id");
-                var protocol = GetString(item, "protocol");
-                var active = item.TryGetProperty("active", out var activeValue) && activeValue.ValueKind == JsonValueKind.True;
-                if (string.IsNullOrWhiteSpace(id) ||
-                    (protocol != "http" && protocol != "webdav"))
-                    continue;
+                result = resolver.Call(uri, MethodListServers, null, null)
+                    ?? throw new IOException("KiwaSync no respondió al catálogo remoto.");
+            }
+            catch (Exception ex) when (ex is not IOException)
+            {
+                throw new IOException("No se pudo contactar el proveedor IPC de KiwaSync.", ex);
+            }
 
-                // The catalog contains no credentials or endpoint URLs. Those are
-                // requested from KiwaSync only when a selected file is actually opened.
-                var normalizedBaseUrl = string.Empty;
-                string? authorization = null;
+            var json = result.GetString("servers_json") ?? "[]";
+            var parsed = new List<RemoteServerInfo>();
+            try
+            {
+                using var document = JsonDocument.Parse(json);
+                foreach (var item in document.RootElement.EnumerateArray())
+                {
+                    var id = GetString(item, "id");
+                    var protocol = GetString(item, "protocol");
+                    var active = item.TryGetProperty("active", out var activeValue) && activeValue.ValueKind == JsonValueKind.True;
+                    if (string.IsNullOrWhiteSpace(id) ||
+                        (protocol != "http" && protocol != "webdav"))
+                        continue;
 
-                parsed.Add(new RemoteServerInfo(
-                    id,
-                    GetString(item, "name"),
-                    protocol,
-                    active,
-                    normalizedBaseUrl,
-                    authorization));
+                    // The catalog contains no credentials or endpoint URLs. Those are
+                    // requested from KiwaSync only when a selected file is actually opened.
+                    parsed.Add(new RemoteServerInfo(
+                        id,
+                        GetString(item, "name"),
+                        protocol,
+                        active,
+                        string.Empty,
+                        null));
+                }
+            }
+            catch (Exception ex)
+            {
+                throw new IOException("KiwaSync devolvió un catálogo remoto no válido.", ex);
             }
             _servers = parsed;
             _expiresUtc = DateTime.UtcNow.AddSeconds(2);
@@ -226,15 +239,29 @@ internal sealed class RemoteServerCatalog
     private IReadOnlyList<RemoteEntry> CallChildren(string serverId, string relativePath)
     {
         var result = Call(MethodListChildren, serverId, relativePath);
-        using var document = JsonDocument.Parse(result.GetString("entries_json") ?? "[]");
-        return document.RootElement.EnumerateArray().Select(ParseEntry).ToArray();
+        try
+        {
+            using var document = JsonDocument.Parse(result.GetString("entries_json") ?? "[]");
+            return document.RootElement.EnumerateArray().Select(ParseEntry).ToArray();
+        }
+        catch (Exception ex)
+        {
+            throw new IOException("KiwaSync devolvió un listado remoto no válido.", ex);
+        }
     }
 
     private RemoteEntry CallEntryMethod(string serverId, string relativePath, string method)
     {
         var result = Call(method, serverId, relativePath);
-        using var document = JsonDocument.Parse(result.GetString("entry_json") ?? "{}");
-        return ParseEntry(document.RootElement);
+        try
+        {
+            using var document = JsonDocument.Parse(result.GetString("entry_json") ?? "{}");
+            return ParseEntry(document.RootElement);
+        }
+        catch (Exception ex)
+        {
+            throw new IOException("KiwaSync devolvió metadatos remotos no válidos.", ex);
+        }
     }
 
     private Bundle Call(string method, string serverId, string relativePath)
@@ -248,8 +275,15 @@ internal sealed class RemoteServerCatalog
         extras.PutString("relative_path", relativePath);
         var resolver = _context.ContentResolver
             ?? throw new IOException("ContentResolver no está disponible.");
-        return resolver.Call(uri, method, null, extras)
-            ?? throw new IOException("KiwaSync no respondió a la consulta remota.");
+        try
+        {
+            return resolver.Call(uri, method, null, extras)
+                ?? throw new IOException("KiwaSync no respondió a la consulta remota.");
+        }
+        catch (Exception ex) when (ex is not IOException)
+        {
+            throw new IOException("No se pudo contactar el proveedor IPC de KiwaSync.", ex);
+        }
     }
 
     private static RemoteEntry ParseEntry(JsonElement item) => new(
