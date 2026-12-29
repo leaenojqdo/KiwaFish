@@ -41,9 +41,15 @@ checks = {
         and "path.Contains('\\\\')" in catalog
         and "path.Contains('\\0')" in catalog
     ),
+    "stopped servers remain known and provider outages abort scans": (
+        "bool IsActive" in catalog
+        and "if (active)" in catalog
+        and "catch (FileNotFoundException) { return false; }" in catalog
+        and "catch (IOException)" not in catalog
+    ),
     "catalog uses KiwaSync IPC instead of Android DocumentsContract": (
         "content://{Authority}" in catalog
-        and "listActiveServers" in catalog
+        and "listServers" in catalog
         and "listChildren" in catalog
         and "statEntry" in catalog
         and "DocumentsContract" not in catalog
