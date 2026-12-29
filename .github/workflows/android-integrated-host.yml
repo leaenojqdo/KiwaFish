@@ -3,7 +3,7 @@ name: Build integrated KiwaFish Android host
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: kiwafish-integrated-android-host-${{ github.ref }}
@@ -327,6 +327,7 @@ jobs:
           Signing: persistent PKCS12 release key
           Certificate SHA-256: $APK_CERT_SHA256
           EOF
+          (cd artifacts/release && sha256sum *.apk > SHA256SUMS)
 
       - name: Upload signed versioned Android APK
         uses: actions/upload-artifact@v4
@@ -335,6 +336,19 @@ jobs:
           path: artifacts/release/*
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish verified APK as a GitHub prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.name }}
+          name: KiwaFish ${{ steps.version.outputs.name }}
+          prerelease: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            artifacts/release/*.apk
+            artifacts/release/release-info.txt
+            artifacts/release/SHA256SUMS
 
       - name: Remove temporary signing key
         if: always()
