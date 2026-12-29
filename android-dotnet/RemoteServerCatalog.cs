@@ -92,6 +92,11 @@ internal sealed class RemoteServerCatalog
         }
     }
 
+    public void InvalidateCache()
+    {
+        lock (_sync) _expiresUtc = DateTime.MinValue;
+    }
+
     public void Log(string message) => KiwaFishDiagnostics.Append(_context, message);
 
     public bool DirectoryExists(string virtualPath)
