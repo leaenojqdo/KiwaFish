@@ -162,7 +162,9 @@ internal sealed class RemoteHttpBridge : IDisposable
 
                 using var remoteStream = new RemoteHttpRangeStream(_provider.FindServer(doc.ServerId), doc.RelativePath, doc.Length);
                 var totalLength = doc.Length;
-                var contentType = string.IsNullOrWhiteSpace(doc.MimeType) ? "application/octet-stream" : doc.MimeType;
+                var contentType = string.IsNullOrWhiteSpace(doc.MimeType) || doc.MimeType.Any(ch => ch is '\r' or '\n')
+                    ? "application/octet-stream"
+                    : doc.MimeType;
                 var supportsRanges = totalLength >= 0 && remoteStream.CanSeek;
 
                 long start = 0;
