@@ -134,7 +134,8 @@ public sealed class MainActivity : Activity
         _remoteSummary.Text = "Consultando servidores activos de KiwaSync…";
         try
         {
-            var servers = await Task.Run(() => _remoteCatalog.GetServers(forceRefresh: true));
+            var servers = (await Task.Run(() => _remoteCatalog.GetServers(forceRefresh: true)))
+                .Where(server => server.IsActive).ToArray();
             if (IsFinishing || IsDestroyed) return;
             RunOnUiThread(() =>
             {
