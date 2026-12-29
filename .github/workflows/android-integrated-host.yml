@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./kiwafish saf-check
+          bash ./kiwafish saf-check
 
       - name: Generate unique Android version
         id: version
