@@ -91,6 +91,10 @@ checks = {
         "SAF HTTP request" in bridge
         and "responseContentRange" in bridge
         and "bytes={payloadBytes}" in bridge,
+    "HTTP bridge returns a real 404 if a SAF document disappears between resolve and open":
+        "catch (FileNotFoundException ex)" in bridge
+        and 'WriteStatusAsync(stream, 404, "Not Found"' in bridge,
+
     "HTTP bridge keeps request method in scope for exception diagnostics":
         "string? requestMethod = null;" in bridge
         and "requestMethod = method;" in bridge
