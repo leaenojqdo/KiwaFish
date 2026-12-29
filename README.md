@@ -53,7 +53,7 @@ KiwaFish ya no depende de Android Storage Access Framework, DocumentsProvider, U
 
 La arquitectura se separa en `RemoteServerCatalog`, `RemoteHttpRangeStream`, `RemoteHttpBridge` y `RemoteAwareFileSystem`. La comunicación con KiwaSync se mantiene fuera de los hooks Jellyfin para que, si cambia el servidor upstream, solo haya que adaptar la capa `IFileSystem`/hooks y no reescribir los clientes HTTP ni el catálogo IPC.
 
-La integración de código aún necesita una compilación y pruebas en dispositivo. No declarar escaneo, FFprobe, Direct Play, seek ni transcodificación como confirmados hasta probarlos de extremo a extremo con KiwaSync activo, detenido y reactivado.
+La integración de código aún necesita una compilación y pruebas en dispositivo. Para usarla también hay que instalar una compilación actualizada de KiwaSync que incluya el nuevo proveedor IPC; la versión antigua de KiwaSync no expone ese puente. No declarar escaneo, FFprobe, Direct Play, seek ni transcodificación como confirmados hasta probarlos de extremo a extremo con KiwaSync activo, detenido y reactivado.
 ## Construcción
 
 El workflow integrado compila Jellyfin Server/Web 12.4 y el host Android ARM64. Los submódulos deben estar fijados según `upstream/LOCK.json`. No se debe lanzar una Actions run para probar hipótesis pequeñas: primero revisar el código y los gates previsibles, y luego realizar una única compilación deliberada.
