@@ -44,6 +44,7 @@ internal sealed class RemoteServerCatalog
     private const string MethodListServers = "listServers";
     private const string MethodListChildren = "listChildren";
     private const string MethodStat = "statEntry";
+    private const string MethodGetEndpoint = "getEndpoint";
 
     private readonly Context _context;
     private readonly object _sync = new();
@@ -77,24 +78,10 @@ internal sealed class RemoteServerCatalog
                     (protocol != "http" && protocol != "webdav"))
                     continue;
 
-                string normalizedBaseUrl;
-                string? authorization;
-                if (active)
-                {
-                    if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpoint) ||
-                        endpoint.Scheme != Uri.UriSchemeHttp ||
-                        (endpoint.Host != "127.0.0.1" && endpoint.Host != "::1"))
-                        continue;
-                    normalizedBaseUrl = endpoint.ToString().TrimEnd('/') + "/";
-                    authorization = item.TryGetProperty("authorization", out var auth) && auth.ValueKind == JsonValueKind.String
-                        ? auth.GetString()
-                        : null;
-                }
-                else
-                {
-                    normalizedBaseUrl = string.Empty;
-                    authorization = null;
-                }
+                // The catalog contains no credentials or endpoint URLs. Those are
+                // requested from KiwaSync only when a selected file is actually opened.
+                var normalizedBaseUrl = string.Empty;
+                string? authorization = null;
 
                 parsed.Add(new RemoteServerInfo(
                     id,
@@ -170,10 +157,38 @@ internal sealed class RemoteServerCatalog
             entry.IsDirectory)).ToArray();
     }
 
-    public RemoteServerInfo FindServer(string serverId) =>
-        GetServers().FirstOrDefault(s => s.Id == serverId)
-        ?? GetServers(forceRefresh: true).FirstOrDefault(s => s.Id == serverId)
-        ?? throw new FileNotFoundException("El servidor remoto ya no está activo en KiwaSync.");
+    public RemoteServerInfo FindServer(string serverId)
+    {
+        var server = GetServers().FirstOrDefault(s => s.Id == serverId)
+            ?? GetServers(forceRefresh: true).FirstOrDefault(s => s.Id == serverId)
+            ?? throw new FileNotFoundException("El servidor remoto ya no existe en KiwaSync.");
+        if (!server.IsActive)
+            throw new IOException("El servidor remoto está detenido o no disponible en KiwaSync.");
+        if (!string.IsNullOrEmpty(server.BaseUrl))
+            return server;
+
+        var result = Call(MethodGetEndpoint, serverId, string.Empty);
+        using var document = JsonDocument.Parse(result.GetString("endpoint_json") ?? "{}");
+        var item = document.RootElement;
+        var baseUrl = GetString(item, "baseUrl");
+        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpoint) ||
+            endpoint.Scheme != Uri.UriSchemeHttp ||
+            (endpoint.Host != "127.0.0.1" && endpoint.Host != "::1"))
+            throw new IOException("KiwaSync devolvió un endpoint remoto no válido.");
+
+        var resolved = server with
+        {
+            BaseUrl = endpoint.ToString().TrimEnd('/') + "/",
+            Authorization = item.TryGetProperty("authorization", out var auth) && auth.ValueKind == JsonValueKind.String
+                ? auth.GetString()
+                : null,
+        };
+        lock (_sync)
+        {
+            _servers = _servers.Select(existing => existing.Id == serverId ? resolved : existing).ToArray();
+        }
+        return resolved;
+    }
 
     public static bool IsVirtualPath(string? path) =>
         TryParseVirtualPath(path, out _, out _);
