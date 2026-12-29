@@ -95,7 +95,8 @@ public sealed class JellyfinWebViewActivity : Activity
         SafRootEntry entry;
         try
         {
-            ContentResolver?.TakePersistableUriPermission(treeUri, ActivityFlags.GrantReadUriPermission);
+            var resolver = ContentResolver ?? throw new InvalidOperationException("ContentResolver no está disponible.");
+            resolver.TakePersistableUriPermission(treeUri, ActivityFlags.GrantReadUriPermission);
             entry = SafLibraryRegistry.Register(this, treeUri);
         }
         catch (Exception ex)
