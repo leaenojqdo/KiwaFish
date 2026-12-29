@@ -9,7 +9,10 @@ internal sealed record RemoteServerInfo(
     string Name,
     string Protocol,
     string BaseUrl,
-    string? Authorization);
+    string? Authorization)
+{
+    public string VirtualPath => RemoteServerCatalog.BuildVirtualPath(Id, string.Empty);
+}
 
 internal sealed record RemoteEntry(
     string Name,
