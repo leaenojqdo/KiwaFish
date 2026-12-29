@@ -96,7 +96,15 @@ internal sealed class RemoteHttpRangeStream : Stream
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+        HttpResponseMessage response;
+        try
+        {
+            response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new IOException("No se pudo conectar con el servidor rclone local.", ex);
+        }
         var valid = CanSeek ? response.StatusCode == HttpStatusCode.PartialContent
             : response.StatusCode == HttpStatusCode.OK;
         var contentEncoding = response.Content.Headers.ContentEncoding;
