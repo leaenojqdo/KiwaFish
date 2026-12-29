@@ -105,6 +105,13 @@ grep -Fq 'new ConfigurationReaderOptions(configurationAssemblies)' "${UPSTREAM_D
 grep -Fq 'public bool LengthIsKnown { get; set; } = true;' "${UPSTREAM_DIR}/MediaBrowser.Model/IO/FileSystemMetadata.cs"
 grep -Fq 'info.LengthIsKnown' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/ResolverHelper.cs"
 grep -Fq 'file.LengthIsKnown' "${UPSTREAM_DIR}/MediaBrowser.Providers/Manager/MetadataService.cs"
+# SAF failures must abort Jellyfin's folder reconciliation before existing children are mutated.
+# SafAvailabilityException derives from IOException, so this upstream guard prevents a
+# temporarily disconnected KiwaSync provider from being interpreted as an empty library.
+folder_source="${UPSTREAM_DIR}/MediaBrowser.Controller/Entities/Folder.cs"
+grep -Fq 'Finish enumeration before mutating the library' "${folder_source}"
+grep -Fq 'GetNonCachedChildren(directoryService).ToArray()' "${folder_source}"
+grep -Fq 'catch (IOException ex)' "${folder_source}"
 grep -Fq 'RedactSafBridgeToken(args)' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 grep -Fq 'FFprobe metadata for {PrimaryPath}' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 if grep -Fq 'mediaPathInfos.FirstOrDefault(i => !Directory.Exists(i.Path))' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"; then
