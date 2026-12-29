@@ -89,6 +89,7 @@ checks = {
     ),
     "remote picker selects active KiwaSync roots without SAF intents or grants": (
         "GetServers(forceRefresh: true)" in webview
+        and ".Where(server => server.IsActive)" in webview
         and "BuildVirtualPath(server.Id, string.Empty)" in webview
         and "BuildRemoteSelectionScript" in webview
         and "ACTION_OPEN_DOCUMENT_TREE" not in webview
