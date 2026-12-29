@@ -2,21 +2,6 @@ name: Build integrated KiwaFish Android host
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - .github/workflows/android-integrated-host.yml
-      - android-dotnet/BUILD_TRIGGER
-      - engine/patches/**
-      - scripts/apply-jellyfin-android-patches.sh
-      - android-dotnet/AndroidManifest.xml
-      - android-dotnet/JellyfinEmbeddedRuntime.cs
-      - native/ffmpeg/**
-      - android-dotnet/KiwaFish.AndroidHost.csproj
-      - 'android-dotnet/**/*.cs'
-      - scripts/collect-android-native-libs.py
-
 permissions:
   contents: read
 
