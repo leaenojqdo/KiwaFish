@@ -69,9 +69,7 @@ internal sealed class SafAwareFileSystemProvider
         var timer = Stopwatch.StartNew();
         try
         {
-            var exists = ResolveDocument(virtualPath).IsDirectory;
-            Log($"SAF PATH validate path='{virtualPath}' exists={exists} elapsedMs={timer.ElapsedMilliseconds}");
-            return exists;
+            return ResolveDocument(virtualPath).IsDirectory;
         }
         catch (FileNotFoundException ex)
         {
@@ -142,10 +140,7 @@ internal sealed class SafAwareFileSystemProvider
         if (!directory.IsDirectory) return [];
         var cacheKey = directory.VirtualPath;
         if (_dirCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresUtc > DateTime.UtcNow)
-        {
-            Log($"SAF ENUM cache-hit path='{directory.VirtualPath}' children={cached.Children.Count}");
             return cached.Children;
-        }
         var timer = Stopwatch.StartNew();
         var resolver = _context.ContentResolver
             ?? throw new SafAvailabilityException(SafRootAvailability.Disconnected, "ContentResolver no está disponible.");
@@ -186,8 +181,7 @@ internal sealed class SafAwareFileSystemProvider
                 var lastWrite = modifiedMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(modifiedMs).UtcDateTime : DateTime.UnixEpoch;
                 results.Add(new SafDocumentInfo(directory.RootId, docId, childPath, name, mime,
                     isDir ? 0 : size, lastWrite, isDir, directory.TreeUri, childDocUri, rel));
-                var displaySize = isDir ? "0" : size >= 0 ? size.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown";
-                Log($"SAF ENUM entry path='{childPath}' kind={(isDir ? "directory" : "file")} mime='{mime}' size={displaySize} flags={flags} documentIdHash={FingerprintDocumentId(docId)}");
+
             }
         }
         catch (SafAvailabilityException ex)
@@ -207,8 +201,10 @@ internal sealed class SafAwareFileSystemProvider
         }
         _dirCache[cacheKey] = (DateTime.UtcNow.Add(CacheTtl), results);
         var dirs = results.Count(x => x.IsDirectory);
-        var listing = string.Join(" | ", results.Select(x => $"{(x.IsDirectory ? "DIR" : "FILE")} {x.Name} [{x.MimeType}; {x.Length} bytes]"));
-        Log($"SAF ENUM query-done path='{directory.VirtualPath}' elapsedMs={timer.ElapsedMilliseconds} total={results.Count} dirs={dirs} files={results.Count - dirs} entries=[{listing}]");
+        var sample = string.Join(" | ", results.Take(12).Select(x =>
+            $"{(x.IsDirectory ? "DIR" : "FILE")} {x.Name} [{x.MimeType}; {(x.Length >= 0 ? x.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown")} bytes]"));
+        var omitted = Math.Max(0, results.Count - 12);
+        Log($"SAF ENUM query-done path='{directory.VirtualPath}' elapsedMs={timer.ElapsedMilliseconds} total={results.Count} dirs={dirs} files={results.Count - dirs} sample=[{sample}] omitted={omitted}");
         return results;
     }
 
@@ -343,10 +339,7 @@ internal sealed class SafAwareFileSystem : IFileSystem
 
         try
         {
-            var metadata = ToMetadata(_saf.ResolveDocument(normalized));
-            var displaySize = metadata.LengthIsKnown ? metadata.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown";
-            _saf.Log($"SAF FS info path='{normalized}' exists={metadata.Exists} isDirectory={metadata.IsDirectory} size={displaySize}");
-            return metadata;
+            return ToMetadata(_saf.ResolveDocument(normalized));
         }
         catch (FileNotFoundException)
         {
@@ -584,10 +577,7 @@ internal sealed class SafAwareFileSystem : IFileSystem
         if (!SafLibraryRegistry.IsVirtualPath(path))
             return _inner.FileExists(path);
         var info = GetFileInfo(path);
-        var exists = info.Exists && !info.IsDirectory;
-        var displaySize = info.LengthIsKnown ? info.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown";
-        _saf.Log($"SAF FS file-exists path='{path}' exists={exists} size={displaySize}");
-        return exists;
+        return info.Exists && !info.IsDirectory;
     }
 
     private static FileSystemMetadata ToMetadata(SafDocumentInfo doc) => new()
