@@ -12,6 +12,7 @@ def read(path: str) -> str:
 filesystem = read("android-dotnet/SafAwareFileSystem.cs")
 stream = read("android-dotnet/SafSeekableStream.cs")
 bridge = read("android-dotnet/SafHttpBridge.cs")
+webview = read("android-dotnet/JellyfinWebViewActivity.cs")
 catalog = read("engine/adapters/Libraries/KiwaFishLibraryService.cs")
 adapter = read("engine/adapters/Storage/KiwaFishFileSystemAdapter.cs")
 runtime = read("android-dotnet/JellyfinEmbeddedRuntime.cs")
@@ -19,6 +20,16 @@ workflow = read(".github/workflows/android-integrated-host.yml")
 apply_script = read("scripts/apply-jellyfin-android-patches.sh")
 
 checks = {
+    "SAF picker writes the selected virtual path into a focused Jellyfin path input":
+        "BuildSafSelectionScript(entry.VirtualPath, entry.DisplayName)" in webview
+        and "document.activeElement" in webview
+        and "HTMLInputElement.prototype, 'value'" in webview
+        and "new Event('input', { bubbles: true })" in webview
+        and "new Event('change', { bubbles: true })" in webview,
+    "SAF picker JavaScript values are JSON-serialized rather than interpolated raw":
+        "JsonSerializer.Serialize(path)" in webview
+        and "JsonSerializer.Serialize(name)" in webview
+        and "const detail = { path: {{pathJson}}, name: {{nameJson}} };" in webview,
     "unknown SAF sizes have an explicit known/unknown flag":
         "LengthIsKnown = doc.IsDirectory || doc.Length >= 0" in filesystem
         and "Math.Max(0, doc.Length)" not in filesystem,
