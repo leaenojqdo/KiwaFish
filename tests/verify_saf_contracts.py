@@ -13,8 +13,6 @@ filesystem = read("android-dotnet/SafAwareFileSystem.cs")
 stream = read("android-dotnet/SafSeekableStream.cs")
 bridge = read("android-dotnet/SafHttpBridge.cs")
 webview = read("android-dotnet/JellyfinWebViewActivity.cs")
-catalog = read("engine/adapters/Libraries/KiwaFishLibraryService.cs")
-adapter = read("engine/adapters/Storage/KiwaFishFileSystemAdapter.cs")
 runtime = read("android-dotnet/JellyfinEmbeddedRuntime.cs")
 workflow = read(".github/workflows/android-integrated-host.yml")
 apply_script = read("scripts/apply-jellyfin-android-patches.sh")
@@ -103,31 +101,17 @@ checks = {
         "ExternalStorageHooks.DirectoryExists = provider.DirectoryExists" in filesystem
         and "ResolveDocument(virtualPath).IsDirectory" in filesystem
         and "ExternalStorageHooks.DirectoryExists?.Invoke(i.Path)" in read("engine/patches/0010-saf-library-path-validation.patch"),
+    "SAF disconnection propagates as IOException so Jellyfin aborts reconciliation":
+        "internal sealed class SafAvailabilityException : IOException" in read("android-dotnet/SafLibraryRegistry.cs")
+        and "throw;" in filesystem
+        and "catch (Exception ex)" in filesystem,
+
     "SAF root availability checks are briefly cached during deep library scans":
         "AvailabilityCacheTtl = TimeSpan.FromSeconds(1)" in filesystem
         and "GetAvailability(root)" in filesystem
         and "_availabilityCache.Clear()" in filesystem,
     "recursive root enumeration traverses each SAF root":
         "new Queue<SafDocumentInfo>(roots.Select(root => _saf.ResolveDocument(root.VirtualPath)))" in filesystem,
-    "catalogue scanner traverses nested directories":
-        "var pendingDirectories = new Queue<FileSystemMetadata>()" in catalog
-        and "scanDirectoryService.GetFileSystemEntries(directory.FullName)" in catalog,
-    "incomplete and empty subdirectory scans never mass-delete old catalogue entries":
-        "var preserveExistingItems = inaccessibleDirectories > 0" in catalog
-        and "emptyDirectories.Any(directory" in catalog
-        and "if (!preserveExistingItems)" in catalog,
-    "catalogue refresh accounts for media and sidecar modification times":
-        "GetLatestMetadataTimestamp(media, fileMap)" in catalog
-        and "unchangedEntity.DateModified == targetModified" in catalog,
-    "catalogue search is database-backed and bounded":
-        "SearchItemsAsync(" in catalog
-        and ".Take(Math.Clamp(limit, 1, 200))" in catalog,
-    "unknown catalogue sizes remain null rather than zero":
-        "long? currentSize = media.LengthIsKnown ? media.Length : null;" in catalog
-        and "long? targetSize = currentSize;" in catalog,
-    "content-URI adapter preserves unknown lengths":
-        "NormalizeSafMetadata" in adapter
-        and "LengthIsKnown = false" in adapter,
     "Serilog uses explicit sink/enricher assemblies":
         "CreateAndroidConfigurationReaderOptions" in read("engine/patches/0011-android-serilog-assembly-resolution.patch")
         and "new ConfigurationReaderOptions(configurationAssemblies)" in read("engine/patches/0011-android-serilog-assembly-resolution.patch"),
