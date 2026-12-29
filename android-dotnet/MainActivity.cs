@@ -9,16 +9,16 @@ namespace KiwaFish.AndroidHost;
 [Activity(Name = "kiwafish.androidhost.MainActivity", MainLauncher = true, Exported = true, Label = "KiwaFish")]
 public sealed class MainActivity : Activity
 {
-    private const int RequestOpenSafTree = 4100;
     private TextView _status = null!;
     private TextView _url = null!;
-    private TextView _safSummary = null!;
+    private TextView _remoteSummary = null!;
+    private RemoteServerCatalog _remoteCatalog = null!;
     private Handler _handler = null!;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-        SafLibraryRegistry.Initialize(this);
+        _remoteCatalog = new RemoteServerCatalog(this);
         if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu &&
             CheckSelfPermission("android.permission.POST_NOTIFICATIONS") != Android.Content.PM.Permission.Granted)
         {
@@ -73,17 +73,12 @@ public sealed class MainActivity : Activity
         };
         layout.AddView(open);
 
-        var addSaf = new Button(this) { Text = "Añadir carpeta SAF (KiwaSync)" };
-        addSaf.Click += (_, _) =>
-        {
-            var intent = new Intent(Intent.ActionOpenDocumentTree);
-            intent.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantPersistableUriPermission);
-            StartActivityForResult(intent, RequestOpenSafTree);
-        };
-        layout.AddView(addSaf);
+        var refreshRemote = new Button(this) { Text = "Actualizar servidores KiwaSync" };
+        refreshRemote.Click += (_, _) => RefreshRemoteSummary();
+        layout.AddView(refreshRemote);
 
-        _safSummary = new TextView(this) { Text = "Carpetas SAF: ninguna registrada", TextSize = 13 };
-        layout.AddView(_safSummary);
+        _remoteSummary = new TextView(this) { Text = "Servidores HTTP/WebDAV de KiwaSync: consultando…", TextSize = 13 };
+        layout.AddView(_remoteSummary);
 
         var shareDiagnostics = new Button(this) { Text = "Compartir diagnóstico" };
         shareDiagnostics.Click += (_, _) =>
@@ -130,51 +125,32 @@ public sealed class MainActivity : Activity
     {
         base.OnResume();
         RefreshStatus();
-        RefreshSafSummary();
+        RefreshRemoteSummary();
     }
 
-    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    private async void RefreshRemoteSummary()
     {
-        base.OnActivityResult(requestCode, resultCode, data);
-        if (requestCode != RequestOpenSafTree || resultCode != Result.Ok || data?.Data is not { } treeUri)
-            return;
-
+        if (_remoteSummary is null || _remoteCatalog is null) return;
+        _remoteSummary.Text = "Consultando servidores activos de KiwaSync…";
         try
         {
-            var resolver = ContentResolver ?? throw new InvalidOperationException("ContentResolver no está disponible.");
-            resolver.TakePersistableUriPermission(treeUri, ActivityFlags.GrantReadUriPermission);
-            var entry = SafLibraryRegistry.Register(this, treeUri);
-            var clipboard = (ClipboardManager?)GetSystemService(ClipboardService);
-            clipboard?.PrimaryClip = ClipData.NewPlainText("KiwaFish SAF Path", entry.VirtualPath);
-            Toast.MakeText(this, $"Carpeta SAF registrada:\n{entry.VirtualPath}", ToastLength.Long)?.Show();
-            RefreshSafSummary();
+            var servers = await Task.Run(() => _remoteCatalog.GetServers(forceRefresh: true));
+            if (IsFinishing || IsDestroyed) return;
+            RunOnUiThread(() =>
+            {
+                _remoteSummary.Text = servers.Count == 0
+                    ? "No hay servidores HTTP/WebDAV activos. Inicia uno en KiwaSync para añadir una biblioteca."
+                    : "Servidores remotos disponibles:\n" + string.Join("\n", servers.Select(s =>
+                        $"• {s.Name} [{s.Protocol.ToUpperInvariant()}]\n  {s.VirtualPath}"));
+            });
         }
         catch (Exception ex)
         {
-            KiwaFishDiagnostics.Append(this, $"SAF REGISTER FAILED: {ex}");
-            Toast.MakeText(this, $"Error SAF: {ex.Message}", ToastLength.Long)?.Show();
+            KiwaFishDiagnostics.Append(this, $"REMOTE CATALOG refresh failed: {ex.GetType().Name}");
+            if (!IsFinishing && !IsDestroyed)
+                RunOnUiThread(() => _remoteSummary.Text =
+                    "KiwaSync no está disponible. Comprueba que esté instalado y que tenga servidores activos.");
         }
-    }
-
-    private void RefreshSafSummary()
-    {
-        var roots = SafLibraryRegistry.GetAll();
-        if (roots.Count == 0)
-        {
-            _safSummary.Text = "Carpetas SAF: ninguna registrada";
-            return;
-        }
-        var lines = roots.Select(r =>
-        {
-            var state = SafLibraryRegistry.CheckAvailability(this, r) switch
-            {
-                SafRootAvailability.Available => "Disponible",
-                SafRootAvailability.PermissionRevoked => "Permiso revocado",
-                _ => "Desconectado"
-            };
-            return $"• {r.DisplayName} [{state}]\n  {r.VirtualPath}";
-        });
-        _safSummary.Text = "Carpetas SAF registradas:\n" + string.Join("\n", lines);
     }
 
     protected override void OnDestroy()
