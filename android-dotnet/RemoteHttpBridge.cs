@@ -249,16 +249,6 @@ internal sealed class RemoteHttpBridge : IDisposable
                 var responseContentRange = isPartial ? $"{start}-{end}/{totalLength}" : "none";
                 _provider.Log($"REMOTE HTTP complete method={method} path='{safePathForLog}' status={responseStatus} bytes={payloadBytes} total={(totalLength >= 0 ? totalLength.ToString(CultureInfo.InvariantCulture) : "unknown")} contentRange={responseContentRange} elapsedMs={requestTimer.ElapsedMilliseconds}");
             }
-            catch (RemoteAvailabilityException ex)
-            {
-                responseStatus = 503;
-                _provider.Log($"REMOTE HTTP failed method=unknown path='{safePathForLog}' status=503 bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}:{ex.Message}");
-                try
-                {
-                    await WriteStatusAsync(stream, 503, "Service Unavailable", ex.Message, serverToken).ConfigureAwait(false);
-                }
-                catch { }
-            }
             catch (FileNotFoundException ex)
             {
                 responseStatus = 404;
