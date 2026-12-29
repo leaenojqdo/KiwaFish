@@ -16,8 +16,7 @@
 | FFmpeg / FFprobe Android | Ejecución comprobada | Ambos binarios ARM64 ejecutaron `-version` en Android 11. |
 | Persistencia y apagado | Parcial | Se observó cierre ordenado; falta matriz de reinicio/recuperación. |
 | Bibliotecas locales normales | Pendiente de aceptación | No declarar completas sin crear, escanear y reproducir bibliotecas. |
-| SAF Android | No integrado en host activo | El código Kotlin es prototipo separado. |
-| KiwaSync WebDAV/HTTP como carpetas | No implementado | Requiere DocumentsProvider y backend de lectura aleatoria conectado a Jellyfin. |
+| KiwaSync HTTP/WebDAV | Integración fuente conectada; build pendiente | IPC privado desde KiwaSync, catálogo virtual, metadatos, Range y puente loopback. Requiere APK actualizado de KiwaSync y validación real. |
 | LAN | Deshabilitado intencionalmente | El runtime fuerza loopback en cada inicio. |
 | Plugins / Direct Play / transcodificación | Pendiente de validación | No inferir compatibilidad completa por el hecho de arrancar. |
 
@@ -29,9 +28,10 @@ La aplicación que genera el workflow es `android-dotnet/`. La antigua aplicaci�
 
 1. Probar creación, persistencia, edición y escaneo de bibliotecas con rutas normales de Jellyfin.
 2. Validar reproducción Direct Play y el comportamiento de FFmpeg/FFprobe con archivos locales.
-3. Implementar SAF como fuente opcional del cliente Android, conservando el explorador original.
-4. Resolver la lectura por offset/range y la integración con el pipeline multimedia antes de declarar bibliotecas remotas soportadas.
-5. Habilitar LAN mediante configuración del runtime upstream, no mediante el prototipo Kotlin.
-6. Validar plugins, subtítulos, transcodificación y reinicio.
+3. Compilar e instalar también la versión actualizada de KiwaSync, que incorpora el proveedor IPC privado.
+4. Probar bibliotecas remotas HTTP y WebDAV con autenticación, subcarpetas, nombres Unicode, FFprobe, Direct Play y seek.
+5. Detener/reactivar KiwaSync y comprobar que las bibliotecas no se interpretan como vacías ni se pierden.
+6. Habilitar LAN mediante configuración del runtime upstream, no mediante el prototipo Kotlin.
+7. Validar plugins, subtítulos, transcodificación y reinicio.
 
 Una compilación correcta o un endpoint `/health` disponible no equivalen a Jellyfin completamente funcional.
