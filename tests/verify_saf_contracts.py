@@ -42,6 +42,10 @@ checks = {
         "SAF HTTP request" in bridge
         and "responseContentRange" in bridge
         and "bytes={payloadBytes}" in bridge,
+    "HTTP bridge keeps request method in scope for exception diagnostics":
+        "string? requestMethod = null;" in bridge
+        and "requestMethod = method;" in bridge
+        and bridge.count('method={requestMethod ?? "?"}') == 2,
     "path validation and IFileSystem use the same real SAF directory check":
         "ExternalStorageHooks.DirectoryExists = provider.DirectoryExists" in filesystem
         and "ResolveDocument(virtualPath).IsDirectory" in filesystem
