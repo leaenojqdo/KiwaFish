@@ -50,7 +50,7 @@ Para evitar borrar una biblioteca cuando KiwaSync se desconecta, `SafAvailabilit
 
 ## Integración con Jellyfin Web
 
-La acción Android debe aparecer junto al selector normal de carpetas como segunda opción, no sustituirlo. Se debe añadir solo al cliente local de KiwaFish, mediante un WebView/bridge nativo con origen restringido a `http://127.0.0.1:8096`. No se debe inyectar una dependencia Android en la Web upstream servida a clientes remotos.
+La acción Android aparece en la barra nativa del WebView local de KiwaFish como segunda opción, sin sustituir el selector normal de Jellyfin. El WebView se limita al origen `http://127.0.0.1:8096`; la página no recibe un `addJavascriptInterface` ni una dependencia Android. No se modifica la Web upstream servida a clientes remotos.
 
 La integración actual no expone un `addJavascriptInterface` a la página ni a iframes. La acción SAF vive en la barra nativa del WebView. Al volver del selector Android, KiwaFish usa un script pequeño y con valores JSON-serializados que apunta únicamente a `.directoryPicker #txtDirectoryPickerPath` de Jellyfin Web 12.4; comprueba que el campo esté visible y no sea de solo lectura, establece el valor con el setter nativo y dispara `input`/`change` para que Jellyfin ejecute su listado y validación normales. Si el diálogo no está abierto, la ruta se copia al portapapeles y no se afirma que se haya añadido.
 
