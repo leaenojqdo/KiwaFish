@@ -12,19 +12,19 @@ ALLOWED_FILES=(
   android-dotnet/JellyfinEmbeddedRuntime.cs
   android-dotnet/JellyfinWebViewActivity.cs
   android-dotnet/MainActivity.cs
-  android-dotnet/SafAwareFileSystem.cs
-  android-dotnet/SafHttpBridge.cs
-  android-dotnet/SafLibraryRegistry.cs
-  android-dotnet/SafSeekableStream.cs
+  android-dotnet/RemoteAwareFileSystem.cs
+  android-dotnet/RemoteHttpBridge.cs
+  android-dotnet/RemoteServerCatalog.cs
+  android-dotnet/RemoteHttpRangeStream.cs
   engine/adapters/Libraries/KiwaFishLibraryService.cs
   engine/adapters/Storage/KiwaFishFileSystemAdapter.cs
-  engine/patches/0009-android-saf-hooks.patch
-  engine/patches/0010-saf-library-path-validation.patch
+  engine/patches/0009-android-virtual-filesystem-hooks.patch
+  engine/patches/0010-virtual-library-path-validation.patch
   engine/patches/0011-android-serilog-assembly-resolution.patch
   engine/patches/0012-jellyfin-unknown-file-length-contract.patch
-  engine/patches/0013-jellyfin-ffprobe-diagnostics-redaction.patch
+  engine/patches/0013-jellyfin-remote-media-diagnostics.patch
   engine/patches/README.md
-  tests/verify_saf_contracts.py
+  tests/verify_remote_storage_contracts.py
   scripts/apply-jellyfin-android-patches.sh
   kiwafish
 )
@@ -47,11 +47,11 @@ PATCHES=(
   0006-android-host-lifetime.patch
   0007-stop-embedded-setup-server.patch
   0008-android-ffprobe-library-prefix.patch
-  0009-android-saf-hooks.patch
-  0010-saf-library-path-validation.patch
+  0009-android-virtual-filesystem-hooks.patch
+  0010-virtual-library-path-validation.patch
   0011-android-serilog-assembly-resolution.patch
   0012-jellyfin-unknown-file-length-contract.patch
-  0013-jellyfin-ffprobe-diagnostics-redaction.patch
+  0013-jellyfin-remote-media-diagnostics.patch
 )
 
 usage() {
@@ -59,15 +59,15 @@ usage() {
 Uso: ./kiwafish <comando>
 
 Comandos:
-  saf-check     Verifica la secuencia de parches Jellyfin y los archivos fuente
+  remote-check     Verifica la secuencia de parches Jellyfin y los archivos fuente
                 de integración Android sin tocar upstream/jellyfin.
-  saf-publish   Ejecuta saf-check, muestra la allowlist (sin binarios, assets ni
+  remote-publish   Ejecuta remote-check, muestra la allowlist (sin binarios, assets ni
                 submódulos) y pide confirmación antes de publicar en main.
 EOF
 }
 
 cmd_saf_check() {
-  echo "=== KiwaFish SAF Check ==="
+  echo "=== KiwaFish Remote Check ==="
   test -f "${LOCK_FILE}"
   test -e "${UPSTREAM_DIR}/.git"
 
@@ -79,7 +79,7 @@ PY
 )"
   echo "Pinned Jellyfin SHA: ${expected_sha}"
 
-  TMP_WORKTREE="$(mktemp -d "${TMPDIR:-/tmp}/kiwafish-saf-check.XXXXXX")"
+  TMP_WORKTREE="$(mktemp -d "${TMPDIR:-/tmp}/kiwafish-remote-check.XXXXXX")"
 
   git -C "${UPSTREAM_DIR}" archive "${expected_sha}" | tar -x -C "${TMP_WORKTREE}"
   git -C "${TMP_WORKTREE}" init -q
@@ -121,14 +121,14 @@ PY
   done
   echo "  OK: ${#ALLOWED_FILES[@]} archivos presentes"
 
-  echo "Verificando contratos SAF, tamaños desconocidos, recursión, FFprobe y búsqueda..."
-  python3 "${ROOT_DIR}/tests/verify_saf_contracts.py"
+  echo "Verificando contratos de almacenamiento remoto, tamaños desconocidos, recursión, FFprobe y búsqueda..."
+  python3 "${ROOT_DIR}/tests/verify_remote_storage_contracts.py"
 
   echo "Verificando git diff --check en el repo principal..."
   git -C "${ROOT_DIR}" diff --check -- "${ALLOWED_FILES[@]}"
   echo "  OK: sin errores de formato/whitespace"
 
-  echo "=== SAF Check OK: todos los parches aplican limpiamente desde ${expected_sha} ==="
+  echo "=== Remote Check OK: todos los parches aplican limpiamente desde ${expected_sha} ==="
 }
 
 cmd_saf_publish() {
@@ -162,13 +162,13 @@ cmd_saf_publish() {
     echo "No hay cambios en los archivos permitidos; no se creó ningún commit."
     exit 0
   fi
-  git -C "${ROOT_DIR}" commit -m "fix(android): harden SAF and release pipeline"
+  git -C "${ROOT_DIR}" commit -m "fix(android): harden remote storage and release pipeline"
   git -C "${ROOT_DIR}" push origin main
   echo "Publicado en origin/main."
 }
 
 case "${1:-}" in
-  saf-check) cmd_saf_check ;;
-  saf-publish) cmd_saf_publish ;;
+  remote-check) cmd_saf_check ;;
+  remote-publish) cmd_saf_publish ;;
   *) usage; exit 1 ;;
 esac
