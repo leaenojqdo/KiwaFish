@@ -171,12 +171,13 @@ internal sealed class SafHttpBridge : IDisposable
                     ? doc.Length
                     : safStream is SafSeekableStream seekable ? seekable.KnownLength ?? -1L : -1L;
                 var contentType = string.IsNullOrWhiteSpace(doc.MimeType) ? "application/octet-stream" : doc.MimeType;
+                var supportsRanges = totalLength >= 0 && safStream.CanSeek;
 
                 long start = 0;
                 long end = totalLength >= 0 ? totalLength - 1 : -1;
                 var isPartial = false;
 
-                if (headers.TryGetValue("Range", out var rangeHeader) && totalLength < 0)
+                if (headers.TryGetValue("Range", out var rangeHeader) && !supportsRanges)
                 {
                     responseStatus = 501;
                     await WriteStatusAsync(stream, 501, "Range Not Implemented",
@@ -186,7 +187,7 @@ internal sealed class SafHttpBridge : IDisposable
                 }
 
                 if (headers.TryGetValue("Range", out rangeHeader) &&
-                    totalLength >= 0 &&
+                    supportsRanges &&
                     TryParseRangeHeader(rangeHeader, totalLength, out var parsedStart, out var parsedEnd))
                 {
                     if (parsedStart >= totalLength || parsedStart > parsedEnd)
@@ -224,7 +225,7 @@ internal sealed class SafHttpBridge : IDisposable
                 }
 
                 sb.Append($"Content-Type: {contentType}\r\n");
-                if (totalLength >= 0)
+                if (supportsRanges)
                     sb.Append("Accept-Ranges: bytes\r\n");
                 sb.Append("Connection: close\r\n\r\n");
 
