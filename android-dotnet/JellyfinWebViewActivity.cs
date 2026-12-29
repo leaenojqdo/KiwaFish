@@ -106,7 +106,7 @@ public sealed class JellyfinWebViewActivity : Activity
                 {
                     var inserted = string.Equals(result?.Trim('"'), "filled", StringComparison.Ordinal);
                     var message = inserted
-                        ? "Ruta SAF insertada en el campo activo de Jellyfin y copiada al portapapeles."
+                        ? "Ruta SAF insertada en el selector de carpetas de Jellyfin y copiada al portapapeles."
                         : "Carpeta SAF registrada y ruta copiada. Abre el selector de carpetas de Jellyfin y pulsa + SAF con ese selector abierto.";
                     Toast.MakeText(this, message, ToastLength.Long)?.Show();
                     KiwaFishDiagnostics.Append(this, $"SAF WEBVIEW selection delivered inserted={inserted} result={result ?? "null"} path='{entry.VirtualPath}'");
@@ -144,7 +144,6 @@ public sealed class JellyfinWebViewActivity : Activity
         return $$"""
             (() => {
                 const detail = { path: {{pathJson}}, name: {{nameJson}} };
-                window.dispatchEvent(new CustomEvent('kiwafish-saf-selected', { detail }));
                 const target = document.querySelector('.directoryPicker #txtDirectoryPickerPath');
                 if (!(target instanceof HTMLInputElement) ||
                     target.disabled || target.readOnly ||
