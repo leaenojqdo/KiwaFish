@@ -44,7 +44,6 @@ diff --git a/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs b/MediaBrowser.M
 +                        result.Format?.Size,
 +                        streamSummary);
 +                }
-
 @@ -593,3 +611,18 @@
          }
  
