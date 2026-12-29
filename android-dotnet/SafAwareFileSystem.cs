@@ -120,7 +120,6 @@ internal sealed class SafAwareFileSystemProvider
         if (relSegments.Length == 0)
             return current;
 
-        var walked = new List<string>(relSegments.Length);
         foreach (var segment in relSegments)
         {
             var children = ListChildren(current);
@@ -128,7 +127,6 @@ internal sealed class SafAwareFileSystemProvider
                         ?? children.FirstOrDefault(c => string.Equals(c.Name, segment, StringComparison.OrdinalIgnoreCase));
             if (match is null)
                 throw new FileNotFoundException($"No se encontró '{segment}' en '{current.VirtualPath}'.");
-            walked.Add(match.Name);
             current = match;
         }
 
@@ -152,8 +150,7 @@ internal sealed class SafAwareFileSystemProvider
             DocumentsContract.Document.ColumnDisplayName,
             DocumentsContract.Document.ColumnMimeType,
             DocumentsContract.Document.ColumnSize,
-            DocumentsContract.Document.ColumnLastModified,
-            DocumentsContract.Document.ColumnFlags
+            DocumentsContract.Document.ColumnLastModified
         ];
         var results = new List<SafDocumentInfo>();
         try
@@ -169,7 +166,6 @@ internal sealed class SafAwareFileSystemProvider
                 var mime = cursor.GetString(2) ?? string.Empty;
                 var size = cursor.IsNull(3) ? -1L : cursor.GetLong(3);
                 var modifiedMs = cursor.IsNull(4) ? 0L : cursor.GetLong(4);
-                var flags = cursor.IsNull(5) ? 0L : cursor.GetLong(5);
                 if (string.IsNullOrWhiteSpace(docId) || string.IsNullOrWhiteSpace(name)) continue;
                 var isDir = string.Equals(mime, DocumentsContract.Document.MimeTypeDir, StringComparison.Ordinal);
                 var childDocUri = DocumentsContract.BuildDocumentUriUsingTree(directory.TreeUri, docId);
