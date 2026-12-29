@@ -3,7 +3,6 @@ using Android.Content;
 using Android.OS;
 using Android.Webkit;
 using Android.Widget;
-using Java.Interop;
 
 namespace KiwaFish.AndroidHost;
 
@@ -70,7 +69,6 @@ public sealed class JellyfinWebViewActivity : Activity
         settings.AllowFileAccess = false;
         settings.AllowContentAccess = false;
 
-        _webView.AddJavascriptInterface(new SafBridgeInterface(this), "KiwaFishSaf");
         _webView.SetWebViewClient(new LocalOnlyWebViewClient());
         _webView.LoadUrl(AllowedOrigin + "/");
 
@@ -131,7 +129,6 @@ public sealed class JellyfinWebViewActivity : Activity
 
     protected override void OnDestroy()
     {
-        _webView.RemoveJavascriptInterface("KiwaFishSaf");
         _webView.Destroy();
         base.OnDestroy();
     }
@@ -174,41 +171,6 @@ public sealed class JellyfinWebViewActivity : Activity
         public SafJavascriptCallback(Action<string?> callback) => _callback = callback;
 
         public void OnReceiveValue(Java.Lang.Object? value) => _callback(value?.ToString());
-    }
-
-    private sealed class SafBridgeInterface : Java.Lang.Object
-    {
-        private readonly JellyfinWebViewActivity _activity;
-
-        public SafBridgeInterface(JellyfinWebViewActivity activity) => _activity = activity;
-
-        [JavascriptInterface]
-        [Export("openDocumentTree")]
-        public void OpenDocumentTree()
-        {
-            var currentUrl = _activity._webView.Url ?? string.Empty;
-            if (!IsAllowedOrigin(currentUrl))
-                return;
-            _activity.OpenSafPicker();
-        }
-
-        [JavascriptInterface]
-        [Export("listRootsJson")]
-        public string ListRootsJson()
-        {
-            var currentUrl = _activity._webView.Url ?? string.Empty;
-            if (!IsAllowedOrigin(currentUrl))
-                return "[]";
-            var roots = SafLibraryRegistry.GetAll().Select(r => new
-            {
-                id = r.Id,
-                name = r.DisplayName,
-                path = r.VirtualPath,
-                authority = r.Authority,
-                status = SafLibraryRegistry.CheckAvailability(_activity, r).ToString()
-            });
-            return System.Text.Json.JsonSerializer.Serialize(roots);
-        }
     }
 
     private static bool IsAllowedOrigin(string? value)
