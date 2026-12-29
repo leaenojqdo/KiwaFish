@@ -37,7 +37,7 @@ checks = {
         and "private int ReadSequential(" in stream,
     "SAF bridge advertises byte ranges only when the opened descriptor can seek":
         "var supportsRanges = totalLength >= 0 && safStream.CanSeek;" in bridge
-        and "headers.TryGetValue(\"Range\", out var rangeHeader) && !supportsRanges" in bridge
+        and 'headers.ContainsKey("Range") && !supportsRanges' in bridge
         and "if (supportsRanges)\n                    sb.Append(\"Accept-Ranges: bytes\\r\\n\");" in bridge,
     "diagnostic callbacks cannot break SAF stream reads, seeks or disposal":
         'EmitDiagnostic($"read offset={offset}' in stream
