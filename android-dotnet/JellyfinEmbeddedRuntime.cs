@@ -1,6 +1,8 @@
 using System.Net.Http;
 using System.Diagnostics;
 using System.Xml.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Android.Content;
 using Android.Content.Res;
 using Jellyfin.Server;
@@ -44,6 +46,7 @@ internal static class JellyfinEmbeddedRuntime
                     $"JELLYFIN PATHS data='{data}' config='{config}' cache='{cache}' logs='{logs}' plugins='{plugins}' pluginDirectoryExists={Directory.Exists(plugins)}");
 
                 EnsureLoopbackNetworkConfig(config);
+                EnsureAndroidLoggingConfig(config);
                 SafLibraryRegistry.Initialize(context);
                 _safProvider ??= new SafAwareFileSystemProvider(context.ApplicationContext ?? context);
                 _safProvider.InvalidateCache();
@@ -275,6 +278,63 @@ internal static class JellyfinEmbeddedRuntime
         Directory.CreateDirectory(destination);
         foreach (var child in children)
             await CopyAssetTreeAsync(assets, assetPath + "/" + child, Path.Combine(destination, child), token).ConfigureAwait(false);
+    }
+
+    private static void EnsureAndroidLoggingConfig(string configDirectory)
+    {
+        // Jellyfin's bundled logging.default.json uses named Serilog sinks. Android's
+        // packaged runtime does not reliably expose dependency metadata for automatic
+        // sink discovery, so explicitly list the assemblies before Serilog reads it.
+        var path = Path.Combine(configDirectory, "logging.default.json");
+        JsonObject root;
+        if (File.Exists(path))
+        {
+            root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject
+                ?? throw new InvalidDataException("Jellyfin logging.default.json must contain a JSON object.");
+        }
+        else
+        {
+            root = JsonNode.Parse("""
+            {
+              "Serilog": {
+                "MinimumLevel": {
+                  "Default": "Information",
+                  "Override": {
+                    "Microsoft": "Warning",
+                    "System": "Warning"
+                  }
+                },
+                "WriteTo": [
+                  { "Name": "Console", "Args": { "outputTemplate": "[{Timestamp:HH:mm:ss.fff}] [{Level:u3}] [{ThreadId}] {SourceContext}: {Message:lj}{NewLine}{Exception}" } },
+                  { "Name": "Async", "Args": { "configure": [
+                    { "Name": "File", "Args": { "path": "%JELLYFIN_LOG_DIR%//log_.log", "rollingInterval": "Day", "retainedFileCountLimit": 3, "rollOnFileSizeLimit": true, "fileSizeLimitBytes": 100000000, "outputTemplate": "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz}] [{Level:u3}] [{ThreadId}] {SourceContext}: {Message}{NewLine}{Exception}" } }
+                  ] } }
+                ],
+                "Enrich": [ "FromLogContext", "WithThreadId" ]
+              }
+            }
+            """) as JsonObject ?? new JsonObject();
+        }
+
+        var serilog = root["Serilog"] as JsonObject ?? new JsonObject();
+        root["Serilog"] = serilog;
+        var usingAssemblies = serilog["Using"] as JsonArray ?? new JsonArray();
+        foreach (var assembly in new[] { "Serilog.Sinks.Console", "Serilog.Sinks.Async", "Serilog.Sinks.File", "Serilog.Enrichers.Thread" })
+        {
+            if (!usingAssemblies.Any(node => string.Equals(node?.GetValue<string>(), assembly, StringComparison.Ordinal)))
+                usingAssemblies.Add(assembly);
+        }
+        serilog["Using"] = usingAssemblies;
+
+        var minimumLevel = serilog["MinimumLevel"] as JsonObject ?? new JsonObject();
+        serilog["MinimumLevel"] = minimumLevel;
+        var overrides = minimumLevel["Override"] as JsonObject ?? new JsonObject();
+        minimumLevel["Override"] = overrides;
+        overrides["Microsoft.EntityFrameworkCore.Database.Command"] = "Warning";
+
+        File.WriteAllText(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        KiwaFishDiagnostics.Append(Android.App.Application.Context,
+            "JELLYFIN LOGGING: ensured explicit Serilog sink assemblies and suppressed routine EF database command logging.");
     }
 
     private static void EnsureLoopbackNetworkConfig(string configDirectory)
