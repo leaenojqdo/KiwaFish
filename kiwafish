@@ -17,10 +17,10 @@ ALLOWED_FILES=(
   android-dotnet/JellyfinEmbeddedRuntime.cs
   android-dotnet/JellyfinWebViewActivity.cs
   android-dotnet/MainActivity.cs
-  android-dotnet/RemoteAwareFileSystem.cs
-  android-dotnet/RemoteHttpBridge.cs
-  android-dotnet/RemoteServerCatalog.cs
-  android-dotnet/RemoteHttpRangeStream.cs
+  android-dotnet/RemoteStorage/RemoteAwareFileSystem.cs
+  android-dotnet/RemoteStorage/RemoteHttpBridge.cs
+  android-dotnet/RemoteStorage/RemoteServerCatalog.cs
+  android-dotnet/RemoteStorage/RemoteHttpRangeStream.cs
   engine/patches/0009-android-virtual-filesystem-hooks.patch
   engine/patches/0010-virtual-library-path-validation.patch
   engine/patches/0011-android-serilog-assembly-resolution.patch
