@@ -188,21 +188,30 @@ internal sealed class RemoteServerCatalog
             return server;
 
         var result = Call(MethodGetEndpoint, serverId, string.Empty);
-        using var document = JsonDocument.Parse(result.GetString("endpoint_json") ?? "{}");
-        var item = document.RootElement;
-        var baseUrl = GetString(item, "baseUrl");
-        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpoint) ||
-            endpoint.Scheme != Uri.UriSchemeHttp ||
-            (endpoint.Host != "127.0.0.1" && endpoint.Host != "::1"))
-            throw new IOException("KiwaSync devolvió un endpoint remoto no válido.");
-
-        var resolved = server with
+        RemoteServerInfo resolved;
+        try
         {
-            BaseUrl = endpoint.ToString().TrimEnd('/') + "/",
-            Authorization = item.TryGetProperty("authorization", out var auth) && auth.ValueKind == JsonValueKind.String
-                ? auth.GetString()
-                : null,
-        };
+            using var document = JsonDocument.Parse(result.GetString("endpoint_json") ?? "{}");
+            var item = document.RootElement;
+            var baseUrl = GetString(item, "baseUrl");
+            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpoint) ||
+                endpoint.Scheme != Uri.UriSchemeHttp ||
+                (endpoint.Host != "127.0.0.1" && endpoint.Host != "::1"))
+                throw new IOException("KiwaSync devolvió un endpoint remoto no válido.");
+
+            resolved = server with
+            {
+                BaseUrl = endpoint.ToString().TrimEnd('/') + "/",
+                Authorization = item.TryGetProperty("authorization", out var auth) && auth.ValueKind == JsonValueKind.String
+                    ? auth.GetString()
+                    : null,
+            };
+        }
+        catch (IOException) { throw; }
+        catch (Exception ex)
+        {
+            throw new IOException("KiwaSync devolvió credenciales o endpoint remoto no válidos.", ex);
+        }
         lock (_sync)
         {
             _servers = _servers.Select(existing => existing.Id == serverId ? resolved : existing).ToArray();
