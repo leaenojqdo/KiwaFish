@@ -29,11 +29,11 @@ diff --git a/MediaBrowser.Providers/Manager/MetadataService.cs b/MediaBrowser.Pr
 --- a/MediaBrowser.Providers/Manager/MetadataService.cs
 +++ b/MediaBrowser.Providers/Manager/MetadataService.cs
 @@ -248,7 +248,7 @@
-                     {
-                         item.DateModified = file.LastWriteTimeUtc;
- 
--                        if (!file.IsDirectory)
-+                        if (!file.IsDirectory && file.LengthIsKnown)
                          {
-                             item.Size = file.Length;
-                         }
+                             item.DateModified = file.LastWriteTimeUtc;
+
+-                            if (!file.IsDirectory)
++                            if (!file.IsDirectory && file.LengthIsKnown)
+                             {
+                                 item.Size = file.Length;
+                             }
