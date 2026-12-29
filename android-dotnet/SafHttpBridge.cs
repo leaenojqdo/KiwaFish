@@ -275,7 +275,7 @@ internal sealed class SafHttpBridge : IDisposable
             catch (Exception ex)
             {
                 var safeError = ex.Message.Replace(_token, "[REDACTED]", StringComparison.Ordinal);
-                _provider.Log($"SAF HTTP failed method={method ?? "?"} path='{safePathForLog}' status={responseStatus} bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}:{safeError}");
+                _provider.Log($"SAF HTTP failed method={requestMethod ?? "?"} path='{safePathForLog}' status={responseStatus} bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}:{safeError}");
             }
         }
     }
