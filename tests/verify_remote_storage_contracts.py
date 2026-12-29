@@ -47,6 +47,8 @@ checks = {
         and "catch (FileNotFoundException) { return false; }" in catalog
         and "catch (IOException)" not in catalog
         and "MethodGetEndpoint" in catalog
+        and "BaseUrl = string.Empty" in catalog
+        and "Authorization = null" in catalog
     ),
     "catalog uses KiwaSync IPC instead of Android DocumentsContract": (
         "content://{Authority}" in catalog
