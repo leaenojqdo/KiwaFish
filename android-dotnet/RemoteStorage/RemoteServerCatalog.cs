@@ -215,7 +215,7 @@ internal sealed class RemoteServerCatalog
                 : null;
             if (authorization is not null &&
                 (!authorization.StartsWith("Basic ", StringComparison.Ordinal) ||
-                 authorization.Any(ch => ch is '\\r' or '\\n')))
+                 authorization.Any(ch => ch is '\r' or '\n')))
                 throw new IOException("KiwaSync devolvió un encabezado de autenticación no válido.");
 
             resolved = server with
