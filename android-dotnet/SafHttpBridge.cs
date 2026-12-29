@@ -93,11 +93,13 @@ internal sealed class SafHttpBridge : IDisposable
             long payloadBytes = 0;
             var safePathForLog = "<unresolved>";
             var responseStatus = 0;
+            string? requestMethod = null;
             client.NoDelay = true;
             using var stream = client.GetStream();
             try
             {
                 var (method, rawPath, headers) = await ReadRequestAsync(stream, serverToken).ConfigureAwait(false);
+                requestMethod = method;
                 if (method is null || rawPath is null)
                     return;
 
@@ -268,7 +270,7 @@ internal sealed class SafHttpBridge : IDisposable
             }
             catch (OperationCanceledException ex)
             {
-                _provider.Log($"SAF HTTP cancelled method={method ?? "?"} path='{safePathForLog}' status={responseStatus} bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}");
+                _provider.Log($"SAF HTTP cancelled method={requestMethod ?? "?"} path='{safePathForLog}' status={responseStatus} bytes={payloadBytes} elapsedMs={requestTimer.ElapsedMilliseconds} error={ex.GetType().Name}");
             }
             catch (Exception ex)
             {
