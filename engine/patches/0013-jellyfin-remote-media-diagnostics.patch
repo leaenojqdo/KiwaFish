@@ -148,6 +148,6 @@
 @@ -797 +830 @@
 -            _logger.LogDebug("{ProcessFileName} {ProcessArguments}", process.StartInfo.FileName, process.StartInfo.Arguments);
 +            _logger.LogDebug("{ProcessFileName} {ProcessArguments}", process.StartInfo.FileName, RedactRemoteBridgeToken(process.StartInfo.Arguments));
-@@ -1058 +1091 @@
+@@ -1057 +1090 @@
 -            var processDescription = string.Format(CultureInfo.InvariantCulture, "{0} {1}", process.StartInfo.FileName, process.StartInfo.Arguments);
 +            var processDescription = RedactRemoteBridgeToken(string.Format(CultureInfo.InvariantCulture, "{0} {1}", process.StartInfo.FileName, process.StartInfo.Arguments));
