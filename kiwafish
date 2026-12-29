@@ -17,6 +17,7 @@ ALLOWED_FILES=(
   android-dotnet/JellyfinEmbeddedRuntime.cs
   android-dotnet/JellyfinWebViewActivity.cs
   android-dotnet/MainActivity.cs
+  android-dotnet/RemoteStorage/README.md
   android-dotnet/RemoteStorage/RemoteAwareFileSystem.cs
   android-dotnet/RemoteStorage/RemoteHttpBridge.cs
   android-dotnet/RemoteStorage/RemoteServerCatalog.cs
