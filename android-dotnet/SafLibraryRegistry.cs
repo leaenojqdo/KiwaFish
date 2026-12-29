@@ -155,7 +155,7 @@ internal static class SafLibraryRegistry
 
     public static string NormalizeVirtualPath(string path)
     {
-        var replaced = path.Replace('\\', '/').Trim();
+        var replaced = path.Replace('\\', '/');
         while (replaced.Contains("//", StringComparison.Ordinal))
             replaced = replaced.Replace("//", "/", StringComparison.Ordinal);
         if (replaced.Length > 1 && replaced.EndsWith('/'))
