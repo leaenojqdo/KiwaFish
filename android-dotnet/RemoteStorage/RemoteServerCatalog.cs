@@ -157,7 +157,7 @@ internal sealed class RemoteServerCatalog
             relativePath.Length == 0 ? server.Name : entry.Name,
             entry.MimeType,
             entry.Length,
-            entry.LastWriteTimeMs >= 0 ? DateTimeOffset.FromUnixTimeMilliseconds(entry.LastWriteTimeMs).UtcDateTime : DateTime.UnixEpoch,
+            ToUtc(entry.LastWriteTimeMs),
             entry.IsDirectory);
     }
 
@@ -283,6 +283,16 @@ internal sealed class RemoteServerCatalog
         catch (Exception ex) when (ex is not IOException)
         {
             throw new IOException("No se pudo contactar el proveedor IPC de KiwaSync.", ex);
+        }
+    }
+
+    private static DateTime ToUtc(long unixMilliseconds)
+    {
+        if (unixMilliseconds < 0) return DateTime.UnixEpoch;
+        try { return DateTimeOffset.FromUnixTimeMilliseconds(unixMilliseconds).UtcDateTime; }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            throw new IOException("KiwaSync devolvió una fecha remota fuera de rango.", ex);
         }
     }
 
