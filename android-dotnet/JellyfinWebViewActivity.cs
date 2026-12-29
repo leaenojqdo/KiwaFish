@@ -139,7 +139,8 @@ public sealed class JellyfinWebViewActivity : Activity
     private static string BuildSafSelectionScript(string path, string name)
     {
         // Serialize values as JSON literals; never concatenate untrusted SAF names or
-        // paths into executable JavaScript. The user focuses Jellyfin's path input first.
+        // paths into executable JavaScript. Target Jellyfin 12.4's actual directory picker,
+        // not an arbitrary text field such as the dashboard search box.
         var pathJson = System.Text.Json.JsonSerializer.Serialize(path);
         var nameJson = System.Text.Json.JsonSerializer.Serialize(name);
 
@@ -147,11 +148,12 @@ public sealed class JellyfinWebViewActivity : Activity
             (() => {
                 const detail = { path: {{pathJson}}, name: {{nameJson}} };
                 window.dispatchEvent(new CustomEvent('kiwafish-saf-selected', { detail }));
-                const target = document.activeElement;
+                const target = document.querySelector('.directoryPicker #txtDirectoryPickerPath');
                 if (!(target instanceof HTMLInputElement) ||
                     target.disabled || target.readOnly ||
-                    !['text', 'search', 'url'].includes((target.type || '').toLowerCase())) {
-                    return 'no-focused-input';
+                    target.type.toLowerCase() !== 'text' ||
+                    target.getClientRects().length === 0) {
+                    return 'directory-picker-not-open';
                 }
 
                 const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
