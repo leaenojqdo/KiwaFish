@@ -45,6 +45,8 @@ Por tanto, la implementación debe resolver y probar como mínimo:
 
 La implementación está conectada en código, pero aún no hay una validación de extremo a extremo posterior a estos cambios en un dispositivo. No declarar escaneo, Direct Play, seek ni transcodificación como confirmados hasta ejecutar esa prueba.
 
+Para evitar borrar una biblioteca cuando KiwaSync se desconecta, `SafAvailabilityException` deriva de `IOException`. En el SHA upstream fijado, `Folder.RefreshChildren` termina la enumeración antes de modificar los hijos y aborta la reconciliación al recibir `IOException`. El preflight ahora comprueba ese contrato directamente en `MediaBrowser.Controller/Entities/Folder.cs`.
+
 ## Integración con Jellyfin Web
 
 La acción Android debe aparecer junto al selector normal de carpetas como segunda opción, no sustituirlo. Se debe añadir solo al cliente local de KiwaFish, mediante un WebView/bridge nativo con origen restringido a `http://127.0.0.1:8096`. No se debe inyectar una dependencia Android en la Web upstream servida a clientes remotos.
