@@ -342,7 +342,7 @@ internal sealed class SafHttpBridge : IDisposable
         var spec = header.Substring(6).Trim();
         // Multipart ranges are deliberately ignored; this bridge serves one range
         // per request and must not return a misleading partial response.
-        if (spec.Contains(',', StringComparison.Ordinal))
+        if (spec.Contains(','))
             return false;
         var dash = spec.IndexOf('-');
         if (dash < 0)
