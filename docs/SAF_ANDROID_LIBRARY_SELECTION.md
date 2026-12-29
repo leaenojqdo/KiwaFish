@@ -34,27 +34,24 @@ Por tanto, la implementación debe resolver y probar como mínimo:
 - Diferenciar proveedor detenido, permiso revocado, archivo borrado y carpeta vacía.
 - Persistencia del permiso y recuperación tras reinicio de KiwaFish/Android.
 
-### Opciones técnicas a evaluar
+### Implementación actual y límites
 
-1. **DocumentsProvider en KiwaSync:** publica como raíces SAF solo los servidores activos. Los document IDs deben ser estables y no contener credenciales.
-2. **ProxyFileDescriptor:** puede exponer archivos remotos mediante callbacks de lectura posicional desde Android API 26. Debe probarse su interoperabilidad con el runtime .NET y procesos nativos; no asumir que un descriptor abierto por la app se hereda automáticamente por FFmpeg.
-3. **Puente HTTP local con Range:** KiwaFish puede servir un recurso virtual con soporte de rangos, conectado al rclone serve HTTP/WebDAV de KiwaSync. Debe integrarse en los contratos de Jellyfin y FFmpeg; un endpoint HTTP aislado no convierte por sí mismo una carpeta en biblioteca.
-4. **Materialización temporal:** solo como último recurso acotado, nunca descargar por defecto una biblioteca o película completa.
+1. **DocumentsProvider en KiwaSync:** implementado en `KiwaDocumentsProvider`, publica solo servidores HTTP/WebDAV activos y usa document IDs estables sin credenciales.
+2. **ProxyFileDescriptor:** KiwaSync expone los archivos con `StorageManager.openProxyFileDescriptor` y callbacks remotos de lectura/seek. KiwaFish abre el URI de documento mediante `ContentResolver.OpenFileDescriptor`.
+3. **Filesystem Jellyfin:** KiwaFish decora el `IFileSystem` upstream, resuelve `/kiwafish-saf/<rootId>/...`, enumera directorios y mantiene cachés breves de listado y disponibilidad. Los parches upstream conectan la validación de bibliotecas, el pipeline de streams y FFmpeg/FFprobe.
+4. **Puente HTTP local:** loopback IPv4, token aleatorio por proceso, GET/HEAD y Range de un solo segmento. Limita Range a streams con tamaño y seek verificables; recorta el final del rango al tamaño real. Si el descriptor no permite seek, ignora Range y entrega la representación completa secuencialmente.
+5. **Tamaños desconocidos:** Jellyfin recibe el indicador `LengthIsKnown`; no persiste un tamaño desconocido como cero.
+6. **Materialización temporal:** no se usa como ruta normal; el diseño no descarga bibliotecas ni películas completas.
 
-No elegir una opción hasta demostrar lectura aleatoria y reproducción real en el dispositivo.
+La implementación está conectada en código, pero aún no hay una validación de extremo a extremo posterior a estos cambios en un dispositivo. No declarar escaneo, Direct Play, seek ni transcodificación como confirmados hasta ejecutar esa prueba.
 
 ## Integración con Jellyfin Web
 
 La acción Android debe aparecer junto al selector normal de carpetas como segunda opción, no sustituirlo. Se debe añadir solo al cliente local de KiwaFish, mediante un WebView/bridge nativo con origen restringido a `http://127.0.0.1:8096`. No se debe inyectar una dependencia Android en la Web upstream servida a clientes remotos.
 
-El puente debe:
-- validar origen y solicitudes;
-- exponer solo la acción de selección y un resultado opaco;
-- no aceptar JavaScript arbitrario ni credenciales;
-- devolver el resultado al formulario Jellyfin sin cambiar su flujo normal;
-- estar ausente en navegadores externos y sesiones desde laptop.
+La integración actual no expone un `addJavascriptInterface` a la página ni a iframes. La acción SAF vive en la barra nativa del WebView. Al volver del selector Android, KiwaFish usa un script pequeño y con valores JSON-serializados que apunta únicamente a `.directoryPicker #txtDirectoryPickerPath` de Jellyfin Web 12.4; comprueba que el campo esté visible y no sea de solo lectura, establece el valor con el setter nativo y dispara `input`/`change` para que Jellyfin ejecute su listado y validación normales. Si el diálogo no está abierto, la ruta se copia al portapapeles y no se afirma que se haya añadido.
 
-Antes de modificar Jellyfin Web upstream, implementar una prueba vertical: abrir Jellyfin Web en KiwaFish, invocar SAF, seleccionar una carpeta local, persistir permiso, listar contenido y leer un archivo por offset. Para KiwaSync se debe probar después el mismo flujo con WebDAV y HTTP activos/detenidos.
+La siguiente prueba vertical tras una compilación manual debe verificar: abrir el selector de Jellyfin, invocar SAF, seleccionar una raíz KiwaSync, comprobar que el DirectoryBrowser lista sus carpetas, confirmar el diálogo, crear la biblioteca y ejecutar el escaneo. Después probar el mismo flujo con KiwaSync detenido/reactivado, y reproducir con FFprobe, Direct Play, seek y transcodificación.
 
 ## Criterios de aceptación
 
