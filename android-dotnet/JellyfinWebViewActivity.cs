@@ -92,14 +92,25 @@ public sealed class JellyfinWebViewActivity : Activity
         if (requestCode != RequestOpenSafTree || resultCode != Result.Ok || data?.Data is not { } treeUri)
             return;
 
+        SafRootEntry entry;
         try
         {
             ContentResolver?.TakePersistableUriPermission(treeUri, ActivityFlags.GrantReadUriPermission);
-            var entry = SafLibraryRegistry.Register(this, treeUri);
-            _banner.Text = $"SAF registrado: {entry.DisplayName}";
-            var clipboard = (ClipboardManager?)GetSystemService(ClipboardService);
-            clipboard?.PrimaryClip = ClipData.NewPlainText("KiwaFish SAF Path", entry.VirtualPath);
+            entry = SafLibraryRegistry.Register(this, treeUri);
+        }
+        catch (Exception ex)
+        {
+            KiwaFishDiagnostics.Append(this, $"SAF PICK FAILED: {ex}");
+            Toast.MakeText(this, $"No se pudo registrar la carpeta SAF: {ex.Message}", ToastLength.Long)?.Show();
+            return;
+        }
 
+        _banner.Text = $"SAF registrado: {entry.DisplayName}";
+        var clipboard = (ClipboardManager?)GetSystemService(ClipboardService);
+        clipboard?.PrimaryClip = ClipData.NewPlainText("KiwaFish SAF Path", entry.VirtualPath);
+
+        try
+        {
             _webView.EvaluateJavascript(
                 BuildSafSelectionScript(entry.VirtualPath, entry.DisplayName),
                 new SafJavascriptCallback(result =>
@@ -114,8 +125,8 @@ public sealed class JellyfinWebViewActivity : Activity
         }
         catch (Exception ex)
         {
-            KiwaFishDiagnostics.Append(this, $"SAF PICK FAILED: {ex}");
-            Toast.MakeText(this, $"No se pudo registrar la carpeta SAF: {ex.Message}", ToastLength.Long)?.Show();
+            KiwaFishDiagnostics.Append(this, $"SAF WEBVIEW delivery failed; registration retained path='{entry.VirtualPath}' error={ex}");
+            Toast.MakeText(this, "Carpeta SAF registrada y ruta copiada. Abre el selector de carpetas de Jellyfin y vuelve a pulsar + SAF.", ToastLength.Long)?.Show();
         }
     }
 
