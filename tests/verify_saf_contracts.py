@@ -47,6 +47,11 @@ checks = {
     "WebView result callback matches the Android Java Object binding":
         "OnReceiveValue(Java.Lang.Object? value)" in webview
         and "_callback(value?.ToString())" in webview,
+    "WebView does not expose an unused JavaScript bridge to embedded frames":
+        "AddJavascriptInterface" not in webview
+        and "JavascriptInterface" not in webview
+        and "KiwaFishSaf" not in webview,
+
     "unknown SAF sizes have an explicit known/unknown flag":
         "LengthIsKnown = doc.IsDirectory || doc.Length >= 0" in filesystem
         and "Math.Max(0, doc.Length)" not in filesystem,
