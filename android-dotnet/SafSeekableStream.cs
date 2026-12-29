@@ -4,9 +4,9 @@ using Android.Systems;
 namespace KiwaFish.AndroidHost;
 
 /// <summary>
-/// Read-only seekable stream backed by an Android ParcelFileDescriptor.
-/// Supports KiwaSync's ProxyFileDescriptor and large files with 64-bit offsets
-/// without downloading the file locally.
+/// Read-only stream backed by an Android ParcelFileDescriptor.
+/// Uses positional reads when supported and falls back to sequential reads for
+/// pipe-backed SAF providers, without downloading the file locally.
 /// </summary>
 internal sealed class SafSeekableStream : Stream
 {
@@ -32,9 +32,8 @@ internal sealed class SafSeekableStream : Stream
     }
 
     public override bool CanRead => !_disposed;
-    // Stream.Length and range-capable consumers require a verified length.
-    // Unknown-length descriptors remain sequential streams; the HTTP bridge will
-    // not advertise byte ranges until an exact size is available.
+    // Range-capable consumers require both a verified length and a descriptor
+    // that supports random access. Other descriptors remain readable sequentially.
     public override bool CanSeek => !_disposed && _length >= 0 && !_sequentialOnly;
     public override bool CanWrite => false;
     public long? KnownLength => _length >= 0 ? _length : null;
