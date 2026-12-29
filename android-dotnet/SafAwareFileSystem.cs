@@ -325,7 +325,7 @@ internal sealed class SafAwareFileSystem : IFileSystem
                 Extension = string.Empty,
                 IsDirectory = true,
                 CreationTimeUtc = DateTime.UnixEpoch,
-                LastWriteTimeUtc = DateTime.UtcNow
+                LastWriteTimeUtc = DateTime.UnixEpoch
             };
         }
 
@@ -551,7 +551,7 @@ internal sealed class SafAwareFileSystem : IFileSystem
                 Extension = string.Empty,
                 IsDirectory = true,
                 CreationTimeUtc = DateTime.UnixEpoch,
-                LastWriteTimeUtc = DateTime.UtcNow
+                LastWriteTimeUtc = DateTime.UnixEpoch
             });
         }
         return list;
