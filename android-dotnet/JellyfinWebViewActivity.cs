@@ -40,6 +40,14 @@ public sealed class JellyfinWebViewActivity : Activity
         };
         bar.AddView(_banner);
 
+        var backToApp = new Button(this) { Text = "Volver a KiwaFish" };
+        backToApp.Click += (_, _) =>
+        {
+            _webView.StopLoading();
+            Finish(); // Close only the WebView activity; keep the Jellyfin foreground service running.
+        };
+        bar.AddView(backToApp);
+
         var pickSaf = new Button(this) { Text = "+ SAF (KiwaSync)" };
         pickSaf.Click += (_, _) => OpenSafPicker();
         bar.AddView(pickSaf);

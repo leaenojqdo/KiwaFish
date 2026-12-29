@@ -38,7 +38,10 @@ internal static class JellyfinEmbeddedRuntime
                 var config = Path.Combine(root, "config");
                 var cache = Path.Combine(root, "cache");
                 var logs = Path.Combine(root, "logs");
-                foreach (var directory in new[] { data, config, cache, logs }) Directory.CreateDirectory(directory);
+                var plugins = Path.Combine(data, "plugins");
+                foreach (var directory in new[] { data, config, cache, logs, plugins }) Directory.CreateDirectory(directory);
+                KiwaFishDiagnostics.Append(context,
+                    $"JELLYFIN PATHS data='{data}' config='{config}' cache='{cache}' logs='{logs}' plugins='{plugins}' pluginDirectoryExists={Directory.Exists(plugins)}");
 
                 EnsureLoopbackNetworkConfig(config);
                 SafLibraryRegistry.Initialize(context);

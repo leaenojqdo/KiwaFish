@@ -10,6 +10,7 @@ namespace KiwaFish.AndroidHost;
 internal static class KiwaFishDiagnostics
 {
     private const string LogFileName = "kiwafish-android-diagnostics.log";
+    private static readonly object AppendLock = new();
 
     private static string GetLogPath(Context context) =>
         Path.Combine(context.FilesDir!.AbsolutePath, "jellyfin", "logs", LogFileName);
@@ -20,7 +21,8 @@ internal static class KiwaFishDiagnostics
         {
             var path = GetLogPath(context);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.AppendAllText(path, $"[{DateTimeOffset.Now:O}] {message}{System.Environment.NewLine}{System.Environment.NewLine}");
+            lock (AppendLock)
+                File.AppendAllText(path, $"[{DateTimeOffset.Now:O}] {message}{System.Environment.NewLine}{System.Environment.NewLine}");
         }
         catch
         {
@@ -36,9 +38,7 @@ internal static class KiwaFishDiagnostics
         var path = GetLogPath(context);
         var logDirectory = Path.GetDirectoryName(path)!;
         var logFiles = Directory.Exists(logDirectory)
-            ? Directory.EnumerateFiles(logDirectory, "*.log")
-                .OrderByDescending(File.GetLastWriteTimeUtc)
-                .Take(5)
+            ? Directory.EnumerateFiles(logDirectory, "*.log", SearchOption.TopDirectoryOnly)
                 .OrderBy(File.GetLastWriteTimeUtc)
                 .ToArray()
             : Array.Empty<string>();
@@ -46,12 +46,27 @@ internal static class KiwaFishDiagnostics
             ? "(Todavía no hay archivos de diagnóstico.)"
             : string.Join(System.Environment.NewLine + System.Environment.NewLine, logFiles.Select(file =>
             {
-                var content = File.ReadAllText(file);
-                return $"===== {Path.GetFileName(file)} ====={System.Environment.NewLine}{(content.Length > 25000 ? content[^25000..] : content)}";
+                try
+                {
+                    return $"===== {Path.GetFileName(file)} ({new FileInfo(file).Length} bytes) ====={System.Environment.NewLine}{File.ReadAllText(file)}";
+                }
+                catch (Exception ex)
+                {
+                    return $"===== {Path.GetFileName(file)} ====={System.Environment.NewLine}(No se pudo leer: {ex.GetType().Name}: {ex.Message})";
+                }
             }));
-        const int maxLogChars = 60000;
-        if (log.Length > maxLogChars)
-            log = log[^maxLogChars..];
+
+        var dataDirectory = Path.Combine(context.FilesDir!.AbsolutePath, "jellyfin", "data");
+        var pluginDirectory = Path.Combine(dataDirectory, "plugins");
+        var pluginInventory = "(Directorio de plugins todavía no creado.)";
+        if (Directory.Exists(pluginDirectory))
+        {
+            var entries = Directory.EnumerateFileSystemEntries(pluginDirectory)
+                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+                .Select(x => $"{(Directory.Exists(x) ? "DIR " : "FILE ")}{Path.GetFileName(x)}")
+                .ToArray();
+            pluginInventory = entries.Length == 0 ? "(Directorio de plugins vacío.)" : string.Join(System.Environment.NewLine, entries);
+        }
 
         var appInfo = context.PackageManager?.GetPackageInfo(
             context.PackageName!,
@@ -68,6 +83,10 @@ Device: {Build.Manufacturer} {Build.Model}
 Android API: {(int)Build.VERSION.SdkInt}
 ABI: {Build.SupportedAbis?.FirstOrDefault() ?? "unknown"}
 State: {state}
+Jellyfin data directory: {dataDirectory}
+Jellyfin plugin directory: {pluginDirectory}
+Plugin directory inventory:
+{pluginInventory}
 NativeLibraryDir: {nativeDir}
 FFmpeg exists: {File.Exists(ffmpeg)} ({ffmpeg})
 FFprobe exists: {File.Exists(ffprobe)} ({ffprobe})
