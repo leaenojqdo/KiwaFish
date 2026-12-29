@@ -46,23 +46,19 @@ internal sealed class RemoteHttpRangeStream : Stream
     public override int Read(byte[] buffer, int offset, int count)
     {
         ValidateBuffer(buffer, offset, count);
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (count == 0 || (_length >= 0 && _position >= _length)) return 0;
-        EnsureResponse();
-        var read = _input!.Read(buffer, offset, _length >= 0
-            ? (int)Math.Min(count, _length - _position)
-            : count);
-        if (read > 0) _position += read;
-        return read;
+        return ReadAsync(buffer.AsMemory(offset, count), CancellationToken.None)
+            .AsTask().GetAwaiter().GetResult();
     }
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (buffer.Length == 0 || (_length >= 0 && _position >= _length)) return 0;
-        await EnsureResponseAsync(cancellationToken).ConfigureAwait(false);
+        using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        readTimeout.CancelAfter(TimeSpan.FromSeconds(45));
+        await EnsureResponseAsync(readTimeout.Token).ConfigureAwait(false);
         var count = _length >= 0 ? (int)Math.Min(buffer.Length, _length - _position) : buffer.Length;
-        var read = await _input!.ReadAsync(buffer[..count], cancellationToken).ConfigureAwait(false);
+        var read = await _input!.ReadAsync(buffer[..count], readTimeout.Token).ConfigureAwait(false);
         if (read > 0) _position += read;
         return read;
     }
