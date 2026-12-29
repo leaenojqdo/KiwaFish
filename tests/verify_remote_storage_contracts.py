@@ -22,6 +22,21 @@ remote_patch = read("engine/patches/0013-jellyfin-remote-media-diagnostics.patch
 workflow = read(".github/workflows/android-integrated-host.yml")
 
 checks = {
+    "obsolete SAF implementation files and prototypes are removed": (
+        all(not (ROOT / path).exists() for path in [
+            "android-dotnet/SafAwareFileSystem.cs",
+            "android-dotnet/SafHttpBridge.cs",
+            "android-dotnet/SafLibraryRegistry.cs",
+            "android-dotnet/SafSeekableStream.cs",
+            "engine/adapters/Libraries/KiwaFishLibraryService.cs",
+            "engine/adapters/Storage/KiwaFishFileSystemAdapter.cs",
+        ])
+    ),
+    "active KiwaFish source contains no SAF APIs or grants": (
+        all(token not in source for source in [catalog, stream, bridge, filesystem, webview, runtime, diagnostics]
+            for token in ["DocumentsContract", "ACTION_OPEN_DOCUMENT_TREE", "TakePersistableUriPermission", "SafLibraryRegistry", "SafAwareFileSystem"])
+        and "SAF" not in diagnostics
+    ),
     "runtime installs the remote virtual filesystem and bridge": (
         "_remoteCatalog ??= new RemoteServerCatalog" in runtime
         and "_remoteBridge ??= new RemoteHttpBridge" in runtime
