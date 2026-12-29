@@ -1,6 +1,7 @@
 """Static contract checks for KiwaFish's KiwaSync HTTP/WebDAV virtual filesystem."""
 
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,6 +21,49 @@ manifest = read("android-dotnet/AndroidManifest.xml")
 patch_script = read("scripts/apply-jellyfin-android-patches.sh")
 remote_patch = read("engine/patches/0013-jellyfin-remote-media-diagnostics.patch")
 workflow = read(".github/workflows/android-integrated-host.yml")
+
+def valid_unified_patch_hunks(patch: str) -> bool:
+    expected_old = expected_new = None
+    seen_old = seen_new = 0
+    found_hunk = False
+
+    for line in patch.splitlines():
+        if line.startswith("@@"):
+            if expected_old is not None and (seen_old != expected_old or seen_new != expected_new):
+                return False
+            match = re.match(r"^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@", line)
+            if match is None:
+                return False
+            expected_old = int(match.group(2) or "1")
+            expected_new = int(match.group(4) or "1")
+            seen_old = seen_new = 0
+            found_hunk = True
+            continue
+
+        if expected_old is None:
+            continue
+        if line.startswith(" "):
+            seen_old += 1
+            seen_new += 1
+        elif line.startswith("-"):
+            seen_old += 1
+        elif line.startswith("+"):
+            seen_new += 1
+        elif line.startswith("\\\\"):
+            continue
+        else:
+            return False
+
+        if seen_old > expected_old or seen_new > expected_new:
+            return False
+
+    return (
+        found_hunk
+        and expected_old is not None
+        and seen_old == expected_old
+        and seen_new == expected_new
+    )
+
 
 checks = {
     "obsolete SAF implementation files and prototypes are removed": (
@@ -149,6 +193,9 @@ checks = {
     ),
     "KiwaSync package visibility is declared for Android 11+": (
         'android:name="com.aistudio.kiwasync.kwrcln"' in manifest
+    ),
+    "remote diagnostics patch has valid unified-diff hunk boundaries": (
+        valid_unified_patch_hunks(remote_patch)
     ),
     "FFprobe patch redacts the remote bridge token and labels remote metadata": (
         "RedactRemoteBridgeToken(args)" in remote_patch
