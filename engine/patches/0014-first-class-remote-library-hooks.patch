@@ -61,7 +61,7 @@ index 626bc0d5a1..626bc0d5a1 100644
 +            if (IsFileProtocol || RemoteLibraryHooks.IsRemoteFolder?.Invoke(this) == true)
              {
                  IEnumerable<BaseItem> nonCachedChildren;
-@@ -597,5 +602,5 @@
+@@ -595,5 +600,5 @@
                          }
  
 -                        if (item.IsFileProtocol)
@@ -134,10 +134,9 @@ index 0000000000..0000000000 100644
                  if (source.Protocol == MediaProtocol.File
 +                    && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(source.Path) != true
                      && FileSystemHelper.ResolveLinkTarget(source.Path, returnFinalTarget: true) is { Exists: true } target)
-@@ -383,5 +400,29 @@
+@@ -384,4 +401,28 @@
          {
              ArgumentNullException.ThrowIfNull(item);
- 
 +            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
 +            {
 +                var remoteSources = MediaBrowser.Controller.Entities.RemoteLibraryHooks.GetMediaSources?.Invoke(item) ?? [];
