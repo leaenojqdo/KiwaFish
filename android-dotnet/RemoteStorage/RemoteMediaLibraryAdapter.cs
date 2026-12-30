@@ -131,8 +131,17 @@ internal sealed class RemoteMediaLibraryAdapter
         if (folder is CollectionFolder collectionFolder && IsRemoteCollectionFolder(collectionFolder))
         {
             var configuredPaths = collectionFolder.GetLibraryOptions().PathInfos;
-            if (configuredPaths.Any(pathInfo => !_identityResolver.TryParse(pathInfo.Path, out _)))
+            var unresolvedPaths = configuredPaths
+                .Where(pathInfo => !_identityResolver.TryParse(pathInfo.Path, out _))
+                .ToArray();
+            if (unresolvedPaths.Length > 0)
             {
+                if (unresolvedPaths.Any(pathInfo => _identityResolver.IsLegacySafLocator(pathInfo.Path)))
+                {
+                    _catalog.Log("REMOTE LIBRARY ERROR: a saved KiwaSync SAF root could not be mapped; reselect the source from the KiwaSync picker.");
+                    throw new IOException("A saved KiwaSync source could not be migrated. Reselect that source from the KiwaSync picker.");
+                }
+
                 _catalog.Log("REMOTE LIBRARY ERROR: a collection contains both local and remote roots; preserving cached items.");
                 throw new IOException("Remote and local media paths cannot be mixed in one Jellyfin library.");
             }
