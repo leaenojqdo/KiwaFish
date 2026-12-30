@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000000..c92f4a7a11
 --- /dev/null
 +++ b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,21 @@
 +using System;
 +using System.Collections.Generic;
 +using System.IO;
@@ -40,17 +40,17 @@ index 626bc0d5a1..626bc0d5a1 100644
              if (!checkCollection && (item is BoxSet || string.Equals(item.FileNameWithoutExtension, "collections", StringComparison.OrdinalIgnoreCase)))
              {
                  return true;
-@@ -430,7 +435,7 @@
+@@ -430,1 +435,1 @@
 -            if (IsFileProtocol)
 +            if (IsFileProtocol || RemoteLibraryHooks.IsRemoteFolder?.Invoke(this) == true)
              {
                  IEnumerable<BaseItem> nonCachedChildren;
-@@ -597,7 +602,7 @@
+@@ -597,1 +602,1 @@
 -                        if (item.IsFileProtocol)
 +                        if (item.IsFileProtocol || RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
                          {
                              Logger.LogDebug("Removed item: {Path}", item.Path);
-@@ -920,6 +925,11 @@
+@@ -920,4 +925,9 @@
          protected virtual IEnumerable<BaseItem> GetNonCachedChildren(IDirectoryService directoryService)
          {
 +            if (RemoteLibraryHooks.IsRemoteFolder?.Invoke(this) == true)
