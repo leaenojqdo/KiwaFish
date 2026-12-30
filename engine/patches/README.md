@@ -13,7 +13,7 @@ Los parches activos se aplican únicamente al checkout efímero del Jellyfin fij
 9. `0011-android-serilog-assembly-resolution.patch` — pasa a Serilog `ConfigurationReaderOptions` con los ensamblados de sinks/enrichers cargados explícitamente, evitando la detección automática mediante el `DependencyContext` del host Android.
 10. `0013-jellyfin-remote-media-diagnostics.patch` — registra resultados técnicos de FFprobe remoto y redacta el token del puente antes de registrar argumentos o errores.
 11. `0014-first-class-remote-library-hooks.patch` — integra el catálogo remoto en `Folder` y `CollectionFolder`, crea elementos Jellyfin persistibles, conecta fuentes de reproducción y FFprobe, y evita que el metadata service trate identidades remotas como rutas locales.
-12. `0015-remote-library-path-validation.patch` — valida roots remotos mediante el catálogo y evita crear shortcuts locales para identidades remotas.
+12. `0015-remote-library-path-validation.patch` — valida roots remotos mediante el catálogo, evita shortcuts/sincronización de ubicaciones locales y rechaza mezclar roots locales y remotos en una misma biblioteca.
 
 ## Arquitectura resultante
 
