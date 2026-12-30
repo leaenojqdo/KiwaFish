@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000000..c92f4a7a11
 --- /dev/null
 +++ b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,34 @@
 +using System;
 +using System.Collections.Generic;
 +using System.IO;
@@ -22,6 +22,9 @@ index 0000000000..c92f4a7a11
 +
 +    /// <summary>Returns true when a folder is a remote catalogue folder.</summary>
 +    public static Func<Folder, bool>? IsRemoteFolder { get; set; }
+
++    /// <summary>Returns true when a collection folder contains remote-only library roots.</summary>
++    public static Func<CollectionFolder, bool>? IsRemoteCollectionFolder { get; set; }
 +
 +    /// <summary>Returns true when a path is an opaque remote catalogue identity.</summary>
 +    public static Func<string, bool>? IsRemotePath { get; set; }
@@ -142,3 +145,55 @@ index 0000000000..0000000000 100644
 -            if (!string.IsNullOrEmpty(itemPath))
 +            if (!string.IsNullOrEmpty(itemPath) && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
              {
+diff --git a/MediaBrowser.Controller/Entities/CollectionFolder.cs b/MediaBrowser.Controller/Entities/CollectionFolder.cs
+index 626bc0d5a1..626bc0d5a1 100644
+--- a/MediaBrowser.Controller/Entities/CollectionFolder.cs
++++ b/MediaBrowser.Controller/Entities/CollectionFolder.cs
+@@ -93,6 +93,11 @@
+             get => GetActualChildren();
+             set
+             {
++                if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
++                {
++                    base.Children = value;
++                    return;
++                }
++
+                 // The getter delegates to physical folders, so invalidate their caches.
+                 foreach (var folder in GetPhysicalFolders(true))
+@@ -206,6 +211,11 @@
+         public override bool RequiresRefresh()
+         {
++            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
++            {
++                return base.RequiresRefresh() || _requiresRefresh;
++            }
++
+             var changed = base.RequiresRefresh() || _requiresRefresh;
+@@ -153,6 +163,13 @@
+         protected override FileSystemMetadata[] GetFileSystemChildren(IDirectoryService directoryService)
+         {
+             return CreateResolveArgs(directoryService, true).FileSystemChildren;
+         }
++
++        protected override IEnumerable<BaseItem> GetNonCachedChildren(IDirectoryService directoryService)
++        {
++            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
++                return RemoteLibraryHooks.GetChildren?.Invoke(this)
++                    ?? throw new IOException("Remote collection catalogue provider is not installed.");
++            return base.GetNonCachedChildren(directoryService);
++        }
+@@ -344,7 +356,12 @@
+         protected override Task ValidateChildrenInternal(IProgress<double> progress, bool recursive, bool refreshChildMetadata, bool allowRemoveRoot, MetadataRefreshOptions refreshOptions, IDirectoryService directoryService, CancellationToken cancellationToken)
+         {
++            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
++                return base.ValidateChildrenInternal(progress, recursive, refreshChildMetadata, allowRemoveRoot, refreshOptions, directoryService, cancellationToken);
+             return Task.CompletedTask;
+         }
+ 
+         public IEnumerable<BaseItem> GetActualChildren()
+         {
++            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
++                return GetCachedChildren();
+             return GetPhysicalFolders(true).SelectMany(c => c.Children);
+         }
