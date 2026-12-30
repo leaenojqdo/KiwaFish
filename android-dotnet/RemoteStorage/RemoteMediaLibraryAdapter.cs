@@ -4,6 +4,8 @@ using Android.Content;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Audio;
 using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Model.Dto;
+using MediaBrowser.Model.Entities;
 
 namespace KiwaFish.AndroidHost;
 
@@ -26,12 +28,14 @@ internal sealed class RemoteMediaLibraryAdapter
     };
 
     private readonly RemoteServerCatalog _catalog;
+    private readonly RemoteHttpBridge _bridge;
     private readonly Context _context;
 
-    public RemoteMediaLibraryAdapter(Context context, RemoteServerCatalog catalog)
+    public RemoteMediaLibraryAdapter(Context context, RemoteServerCatalog catalog, RemoteHttpBridge bridge)
     {
         _context = context.ApplicationContext ?? context;
         _catalog = catalog;
+        _bridge = bridge;
     }
 
     public void Register()
@@ -41,6 +45,7 @@ internal sealed class RemoteMediaLibraryAdapter
         RemoteLibraryHooks.IsRemoteFolder = IsRemoteFolder;
         RemoteLibraryHooks.ValidateRemoteFolderPath = ValidateRemoteFolderPath;
         RemoteLibraryHooks.GetChildren = GetChildren;
+        RemoteLibraryHooks.GetMediaSources = GetMediaSources;
         KiwaFishDiagnostics.Append(_context, "REMOTE LIBRARY: Jellyfin native catalogue hooks registered.");
     }
 
@@ -59,6 +64,37 @@ internal sealed class RemoteMediaLibraryAdapter
             return false;
 
         return _catalog.GetEntry(identity).IsDirectory;
+    }
+
+    private IReadOnlyList<MediaSourceInfo> GetMediaSources(BaseItem item)
+    {
+        if (!RemoteMediaIdentity.TryParse(item.Path, out var identity))
+            return [];
+
+        var entry = _catalog.GetEntry(identity);
+        if (entry.IsDirectory)
+            return [];
+
+        var source = new MediaSourceInfo
+        {
+            Id = CreateStableId(identity).ToString("N"),
+            Name = entry.Name,
+            Path = _bridge.BuildPlaybackUrl(identity.ServerId, identity.RelativePath),
+            Protocol = MediaProtocol.Http,
+            Type = MediaSourceType.Default,
+            Container = Path.GetExtension(entry.Name).TrimStart('.'),
+            Size = entry.Size,
+            IsRemote = true,
+            SupportsDirectPlay = true,
+            SupportsDirectStream = true,
+            SupportsTranscoding = true,
+            SupportsProbing = true
+        };
+
+        KiwaFishDiagnostics.Append(
+            _context,
+            $"REMOTE LIBRARY source prepared id={source.Id} protocol={source.Protocol} size={source.Size?.ToString() ?? "unknown"}");
+        return [source];
     }
 
     private IEnumerable<BaseItem> GetChildren(Folder folder)
