@@ -11,6 +11,7 @@ def read(path: str) -> str:
 
 
 identity = read("android-dotnet/RemoteStorage/RemoteMediaIdentity.cs")
+identity_resolver = read("android-dotnet/RemoteStorage/RemoteMediaIdentityResolver.cs")
 catalog = read("android-dotnet/RemoteStorage/RemoteServerCatalog.cs")
 adapter = read("android-dotnet/RemoteStorage/RemoteMediaLibraryAdapter.cs")
 stream_hooks = read("android-dotnet/RemoteStorage/RemoteMediaStreamHooks.cs")
@@ -91,6 +92,16 @@ checks = {
         and "kiwafish-remote" in identity
         and "Path.GetFullPath" not in identity
         and "using System.IO;" not in identity
+    ),
+    "legacy SAF roots are migrated through the saved KiwaSync document ID without SAF access": (
+        "saf-roots.json" in identity_resolver
+        and "KiwaSyncDocumentsAuthority" in identity_resolver
+        and "DocumentsContract.GetTreeDocumentId(treeUri)" in identity_resolver
+        and "TryParseKiwaSyncDocumentId" in identity_resolver
+        and "ComputeLegacyRootId(treeUriString)" in identity_resolver
+        and "RemoteMediaIdentity.TryParseAny(path, out identity)" in identity_resolver
+        and "RemoteMediaIdentityResolver" in stream_hooks
+        and "_remoteLibraryAdapter.IdentityResolver" in runtime
     ),
     "remote identity rejects traversal, control characters and invalid source IDs": (
         'ServerIdPattern = new("^[ui]_[a-z0-9-]+$"' in identity
