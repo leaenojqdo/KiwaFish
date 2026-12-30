@@ -227,6 +227,14 @@ checks = {
         and "RemoteAwareFileSystem" not in stream_hooks
         and "FileSystemDecorator" not in stream_hooks
     ),
+    "FFmpeg Range bridge resolves opaque identities without virtual paths": (
+        "new RemoteMediaIdentity(serverId, relativePath)" in bridge
+        and "_provider.GetEntry(identity)" in bridge
+        and "_provider.OpenRead(identity)" in bridge
+        and "RemoteServerCatalog.VirtualRootPrefix" not in bridge
+        and "_provider.ResolveDocument(" not in bridge
+        and "new RemoteHttpRangeStream(_provider.FindServer" not in bridge
+    ),
     "Range transport supports seeking and authenticated KiwaSync reads": (
         "new RangeHeaderValue(_position, null)" in stream
         and "AllowAutoRedirect = false" in stream
