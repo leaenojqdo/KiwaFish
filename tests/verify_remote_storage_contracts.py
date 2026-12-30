@@ -170,6 +170,8 @@ checks = {
         and "_catalog.GetChildren(rootIdentity)" in adapter
         and "catch (IOException ex)" in adapter
         and "cachedItemsPreserved={cached.Length}" in adapter
+        and "return _identityResolver.IsLegacySafLocator(item.Path)" in adapter
+        and "combined.GroupBy(item => item.Id)" in adapter
         and "GetTopLevelRemoteRoots(collectionFolder)" in adapter
         and "SaveLibraryOptions(folder.Path, options)" in adapter
         and "_identityResolver.TryParse(pathInfo.Path, out identity)" in adapter
