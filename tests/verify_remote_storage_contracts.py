@@ -12,6 +12,7 @@ def read(path: str) -> str:
 
 identity = read("android-dotnet/RemoteStorage/RemoteMediaIdentity.cs")
 identity_resolver = read("android-dotnet/RemoteStorage/RemoteMediaIdentityResolver.cs")
+playback_settings = read("android-dotnet/RemoteStorage/RemotePlaybackSettings.cs")
 catalog = read("android-dotnet/RemoteStorage/RemoteServerCatalog.cs")
 adapter = read("android-dotnet/RemoteStorage/RemoteMediaLibraryAdapter.cs")
 stream_hooks = read("android-dotnet/RemoteStorage/RemoteMediaStreamHooks.cs")
@@ -92,6 +93,15 @@ checks = {
         and "kiwafish-remote" in identity
         and "Path.GetFullPath" not in identity
         and "using System.IO;" not in identity
+    ),
+    "remote transcoding is explicitly opt-in while Direct Play remains enabled": (
+        "RemotePlaybackSettings.IsTranscodingEnabled(_context)" in adapter
+        and "SupportsTranscoding = false" in adapter
+        and "AllowRemoteTranscoding" in library_patch
+        and "AllowRemoteTranscoding?.Invoke() == true" in library_patch
+        and "SetTranscodingEnabled" in playback_settings
+        and "GetBoolean(AllowTranscodingKey, false)" in playback_settings
+        and "Permitir transcodificación remota" in read("android-dotnet/MainActivity.cs")
     ),
     "legacy SAF roots are migrated through the saved KiwaSync document ID without SAF access": (
         "saf-roots.json" in identity_resolver
