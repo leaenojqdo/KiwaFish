@@ -69,7 +69,15 @@ internal sealed class RemoteMediaLibraryAdapter
         if (!RemoteMediaIdentity.TryParse(path, out var identity))
             return false;
 
-        return _catalog.GetEntry(identity).IsDirectory;
+        try
+        {
+            return _catalog.GetEntry(identity).IsDirectory;
+        }
+        catch (IOException ex)
+        {
+            _catalog.Log($"REMOTE LIBRARY path validation failed source={identity.ServerId} error={ex.GetType().Name}");
+            return false;
+        }
     }
 
     private IReadOnlyList<MediaSourceInfo> GetMediaSources(BaseItem item)
