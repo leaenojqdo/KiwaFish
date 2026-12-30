@@ -224,7 +224,9 @@ internal sealed class RemoteMediaLibraryAdapter
             // Movie.GetLookupInfo normally derives its title from a local containing-folder path.
             // Remote catalogue entries have no such path, so use the catalogue's explicit Name.
             movie.IsInMixedFolder = true;
-            movie.VideoType = VideoType.VideoFile;
+            movie.VideoType = string.Equals(extension, ".iso", StringComparison.OrdinalIgnoreCase)
+                ? VideoType.Iso
+                : VideoType.VideoFile;
         }
         return item;
     }
