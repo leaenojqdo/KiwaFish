@@ -93,6 +93,7 @@ require_symbol MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs "public st
 require_symbol MediaBrowser.Controller/Entities/Folder.cs "RemoteLibraryHooks.GetChildren?.Invoke(this)"
 require_symbol MediaBrowser.Controller/Entities/Folder.cs "RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(collectionFolder) == true"
 require_symbol MediaBrowser.Controller/Entities/Folder.cs "item is CollectionFolder collectionFolder"
+grep -Fq 'IgnoredDirectoryNames.Contains(entry.Name)' "${ROOT_DIR}/android-dotnet/RemoteStorage/RemoteMediaLibraryAdapter.cs"
 require_symbol MediaBrowser.Controller/Entities/CollectionFolder.cs "RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this)"
 require_symbol Emby.Server.Implementations/Library/MediaSourceManager.cs "RemoteLibraryHooks.GetMediaSources?.Invoke(item)"
 require_symbol Emby.Server.Implementations/Library/MediaSourceManager.cs "AllowRemoteTranscoding?.Invoke() == true"
