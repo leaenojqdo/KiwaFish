@@ -39,21 +39,20 @@ No se debe copiar el prototipo Kotlin al APK ni crear un segundo Jellyfin host. 
 - Las ubicaciones remotas de KiwaSync serán una opción adicional, nunca un reemplazo del explorador y las rutas normales de Jellyfin.
 - No afirmar compatibilidad funcional basándose solo en una compilación. Se requiere prueba en dispositivo.
 
-## Almacenamiento remoto y KiwaSync
+## Fuentes multimedia remotas y KiwaSync
 
-KiwaFish ya no depende de Android Storage Access Framework, DocumentsProvider, URI grants ni permisos persistentes. La integración con KiwaSync usa un proveedor IPC privado y un filesystem virtual propio:
+**La arquitectura de filesystem virtual está en retirada y ya no es el diseño objetivo.** Las versiones previas usaron `/kiwafish-remote/<serverId>/...`, `RemoteAwareFileSystem` y hooks sobre `IFileSystem` para hacer que Jellyfin tratara una fuente HTTP/WebDAV como una carpeta. Ese enfoque no consiguió completar el escaneo de bibliotecas en el dispositivo y no debe ampliarse con más excepciones.
 
-- KiwaSync conserva su `DocumentsProvider` para el resto de Android, pero KiwaFish no lo consume.
-- Un `ContentProvider.call()` separado entrega a KiwaFish los servidores HTTP/WebDAV configurados y su estado de actividad, sin credenciales. Valida el UID y el paquete llamante; las credenciales solo se solicitan al abrir un medio y se transfieren en memoria, nunca se registran ni se persisten en KiwaFish.
-- KiwaFish presenta los servidores como rutas estables `/kiwafish-remote/<serverId>/...` mediante su adaptador `IFileSystem` de Jellyfin.
-- El listado (paginado para respetar el límite Binder de Android) y los metadatos se consultan a través de la lógica HTTP/WebDAV ya probada en KiwaSync. Las lecturas de medios usan HTTP Range hacia el endpoint loopback de rclone.
-- FFmpeg/FFprobe acceden a un puente HTTP loopback con token aleatorio por proceso; las credenciales Basic Auth nunca aparecen en rutas ni argumentos de procesos.
-- El selector nativo `+ Remoto` muestra los servidores activos y escribe la ruta virtual en el campo real del selector de carpetas Jellyfin 12.4. No altera el explorador normal ni las sesiones web remotas.
-- WebDAV y HTTP usan HTTP claro en esta etapa; HTTPS queda fuera del alcance actual.
+La dirección aprobada es integrar fuentes multimedia remotas como elementos de primera clase: catálogo, identidad, enumeración, lectura, análisis, persistencia y reproducción mediante un contrato explícito de proveedor. La identidad se basa en el ID persistente del servidor y una clave relativa del elemento, nunca en su nombre visible, endpoint o credenciales. No se usará `BaseItem.Path` como una ruta física ficticia.
 
-La arquitectura se separa en `RemoteServerCatalog`, `RemoteHttpRangeStream`, `RemoteHttpBridge` y `RemoteAwareFileSystem`. La comunicación con KiwaSync se mantiene fuera de los hooks Jellyfin para que, si cambia el servidor upstream, solo haya que adaptar la capa `IFileSystem`/hooks y no reescribir los clientes HTTP ni el catálogo IPC.
+- Decisión y diseño: [REMOTE_MEDIA_SOURCE_ARCHITECTURE.md](docs/REMOTE_MEDIA_SOURCE_ARCHITECTURE.md).
+- La integración virtual actual permanece temporalmente en el código para no dejar el proyecto sin compilar; está congelada y no se considera funcional.
+- KiwaSync conserva su DocumentsProvider SAF para las demás aplicaciones Android. KiwaFish usa IPC privado para hablar con KiwaSync, pero el contrato deberá evolucionar hacia fuentes y elementos remotos, no hacia rutas de carpetas.
+- El puente HTTP Range y el cliente WebDAV/HTTP podrán reutilizarse si cumplen el contrato nuevo; no se conservará la emulación de filesystem por el mero hecho de que esas piezas ya existan.
+- La retirada de `RemoteAwareFileSystem`, `ExternalStorageHooks`, los parches de rutas virtuales y el selector `+ Remoto` se hará después de validar una integración vertical real, no antes de tener un reemplazo que compile y funcione.
 
-La integración de código aún necesita una compilación y pruebas en dispositivo. Para usarla también hay que instalar una compilación actualizada de KiwaSync que incluya el nuevo proveedor IPC; la versión antigua de KiwaSync no expone ese puente. No declarar escaneo, FFprobe, Direct Play, seek ni transcodificación como confirmados hasta probarlos de extremo a extremo con KiwaSync activo, detenido y reactivado.
+No declarar escaneo, metadatos, Direct Play, seek ni transcodificación remota como confirmados hasta completar pruebas de extremo a extremo en el teléfono.
+ 
 ## Construcción
 
 El workflow integrado compila Jellyfin Server/Web 12.4 y el host Android ARM64. Los submódulos deben estar fijados según `upstream/LOCK.json`. No se debe lanzar una Actions run para probar hipótesis pequeñas: primero revisar el código y los gates previsibles, y luego realizar una única compilación deliberada.
