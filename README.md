@@ -45,7 +45,7 @@ La implementación anterior que representaba WebDAV/HTTP como un filesystem virt
 
 La nueva integración en curso ya incluye:
 
-- Identidad opaca y estable `kiwafish://remote/<serverId>/<relativeKey>`, independiente del nombre visible, endpoint y credenciales del servidor. Las ubicaciones antiguas `/kiwafish-remote/<serverId>/...` se aceptan solo como entrada de migración y se convierten automáticamente al nuevo locator al escanear; nunca se generan rutas nuevas con ese formato. Los elementos cacheados se conservan si una fuente está desconectada.
+- Identidad opaca y estable `kiwafish://remote/<serverId>/<relativeKey>`, independiente del nombre visible, endpoint y credenciales del servidor. Las ubicaciones antiguas `/kiwafish-remote/<serverId>/...` y `/kiwafish-saf/<rootId>/...` se aceptan solo como entrada de migración y se convierten automáticamente al nuevo locator al escanear cuando se puede recuperar la identidad de KiwaSync; nunca se generan rutas nuevas con esos formatos. Los elementos cacheados se conservan si una fuente está desconectada.
 - Catálogo `IRemoteMediaCatalog` conectado al IPC de KiwaSync, con paginación, validación de rutas y errores de proveedor que no se convierten en directorios vacíos.
 - Adaptador que crea elementos Jellyfin `Movie`, `Audio` y `Folder` con IDs deterministas. La raíz `CollectionFolder` enumera las ubicaciones remotas desde `LibraryOptions.PathInfos` y persiste los elementos como hijos reales.
 - Fuente de reproducción Jellyfin que conserva la identidad opaca; FFprobe/FFmpeg reciben una URL loopback efímera y la reproducción directa abre el stream HTTP/WebDAV mediante Range.
