@@ -91,7 +91,7 @@ index 0000000000..0000000000 100644
              {
                  throw new FileNotFoundException("The path does not exist.");
 
-@@ -3973,8 +3978,9 @@
+@@ -3973,7 +3978,8 @@
              var virtualFolderPath = FileSystemHelper.GetChildPath(rootFolderPath, virtualFolderName)
                  ?? throw new FileNotFoundException(
                      string.Format(CultureInfo.InvariantCulture, "The media collection {0} does not exist", virtualFolderName));
