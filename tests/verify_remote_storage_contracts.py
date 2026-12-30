@@ -11,6 +11,7 @@ def read(path: str) -> str:
 
 
 catalog = read("android-dotnet/RemoteStorage/RemoteServerCatalog.cs")
+identity = read("android-dotnet/RemoteStorage/RemoteMediaIdentity.cs")
 stream = read("android-dotnet/RemoteStorage/RemoteHttpRangeStream.cs")
 bridge = read("android-dotnet/RemoteStorage/RemoteHttpBridge.cs")
 filesystem = read("android-dotnet/RemoteStorage/RemoteAwareFileSystem.cs")
@@ -239,6 +240,33 @@ checks = {
         and "0010-virtual-library-path-validation.patch" in patch_script
         and "0013-jellyfin-remote-media-diagnostics.patch" in patch_script
         and "RedactRemoteBridgeToken(args)" in patch_script
+    ),
+    "remote media identity is an opaque canonical URI, not a filesystem path": (
+        "kiwafish://remote/" in identity
+        and "Convert.ToBase64String" in identity
+        and "public string RelativePath" in identity
+        and "TryParse(string? value" in identity
+        and "Path.GetFullPath" not in identity
+        and "System.IO" not in identity
+    ),
+    "remote identity rejects traversal, controls and invalid KiwaSync IDs": (
+        'ServerIdPattern = new("^[ui]_[a-z0-9-]+$"' in identity
+        and 'segment is "." or ".."' in identity
+        and "ch < 0x20 || ch == 0x7f" in identity
+        and "new UTF8Encoding(false, true)" in identity
+    ),
+    "KiwaSync catalogue implements the provider-neutral remote media boundary": (
+        "RemoteServerCatalog : IRemoteMediaCatalog" in catalog
+        and "GetSources(bool forceRefresh = false)" in catalog
+        and "GetChildren(" in catalog
+        and "GetEntry(" in catalog
+        and "OpenRead(" in catalog
+        and "new RemoteHttpRangeStream" in catalog
+    ),
+    "remote catalogue outages are not converted to empty folders": (
+        "Provider outages must remain I/O errors" in identity
+        and "throw new IOException" in catalog
+        and "catch (IOException) { return false; }" not in catalog
     ),
     "build remains manual-only and remote preflight runs before expensive setup": (
         "workflow_dispatch:" in workflow
