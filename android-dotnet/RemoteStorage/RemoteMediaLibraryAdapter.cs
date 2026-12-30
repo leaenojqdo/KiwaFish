@@ -61,23 +61,23 @@ internal sealed class RemoteMediaLibraryAdapter
     }
 
     private static bool IsRemotePath(string path) =>
-        RemoteMediaIdentity.TryParse(path, out _);
+        RemoteMediaIdentity.TryParseAny(path, out _);
 
     private static bool IsRemoteItem(BaseItem item) =>
-        item is not null && RemoteMediaIdentity.TryParse(item.Path, out _);
+        item is not null && RemoteMediaIdentity.TryParseAny(item.Path, out _);
 
     private static bool IsRemoteFolder(Folder folder) =>
-        folder is not null && RemoteMediaIdentity.TryParse(folder.Path, out _);
+        folder is not null && RemoteMediaIdentity.TryParseAny(folder.Path, out _);
 
     private static bool IsRemoteCollectionFolder(CollectionFolder folder)
     {
         var paths = folder.GetLibraryOptions().PathInfos;
-        return paths.Length > 0 && paths.All(path => RemoteMediaIdentity.TryParse(path.Path, out _));
+        return paths.Length > 0 && paths.All(path => RemoteMediaIdentity.TryParseAny(path.Path, out _));
     }
 
     private bool ValidateRemoteFolderPath(string path)
     {
-        if (!RemoteMediaIdentity.TryParse(path, out var identity))
+        if (!RemoteMediaIdentity.TryParseAny(path, out var identity))
             return false;
 
         try
@@ -93,7 +93,7 @@ internal sealed class RemoteMediaLibraryAdapter
 
     private IReadOnlyList<MediaSourceInfo> GetMediaSources(BaseItem item)
     {
-        if (!RemoteMediaIdentity.TryParse(item.Path, out var identity))
+        if (!RemoteMediaIdentity.TryParseAny(item.Path, out var identity))
             return [];
 
         var entry = _catalog.GetEntry(identity);
@@ -127,7 +127,7 @@ internal sealed class RemoteMediaLibraryAdapter
         if (folder is CollectionFolder collectionFolder && IsRemoteCollectionFolder(collectionFolder))
         {
             var configuredPaths = collectionFolder.GetLibraryOptions().PathInfos;
-            if (configuredPaths.Any(pathInfo => !RemoteMediaIdentity.TryParse(pathInfo.Path, out _)))
+            if (configuredPaths.Any(pathInfo => !RemoteMediaIdentity.TryParseAny(pathInfo.Path, out _)))
             {
                 _catalog.Log("REMOTE LIBRARY ERROR: a collection contains both local and remote roots; preserving cached items.");
                 throw new IOException("Remote and local media paths cannot be mixed in one Jellyfin library.");
@@ -136,7 +136,7 @@ internal sealed class RemoteMediaLibraryAdapter
             var combined = new List<BaseItem>();
             foreach (var pathInfo in collectionFolder.GetLibraryOptions().PathInfos)
             {
-                if (!RemoteMediaIdentity.TryParse(pathInfo.Path, out var rootIdentity))
+                if (!RemoteMediaIdentity.TryParseAny(pathInfo.Path, out var rootIdentity))
                     throw new IOException("La biblioteca remota contiene una identidad de fuente no válida.");
                 try
                 {
@@ -159,7 +159,7 @@ internal sealed class RemoteMediaLibraryAdapter
                     // Keep the last persisted children for this source only. A single
                     // offline KiwaSync server must not block healthy roots or delete its items.
                     var cached = collectionFolder.Children
-                        .Where(item => RemoteMediaIdentity.TryParse(item.Path, out var itemIdentity) &&
+                        .Where(item => RemoteMediaIdentity.TryParseAny(item.Path, out var itemIdentity) &&
                             itemIdentity.ServerId == rootIdentity.ServerId &&
                             IsDirectChildOfRoot(rootIdentity.RelativePath, itemIdentity.RelativePath))
                         .ToArray();
@@ -173,7 +173,7 @@ internal sealed class RemoteMediaLibraryAdapter
             return combined;
         }
 
-        if (!RemoteMediaIdentity.TryParse(folder.Path, out var identity))
+        if (!RemoteMediaIdentity.TryParseAny(folder.Path, out var identity))
             throw new IOException("Jellyfin solicitó enumerar una identidad remota no válida.");
 
         var entries = _catalog.GetChildren(identity).Where(entry => ShouldIncludeEntry(folder, entry)).ToArray();
@@ -201,7 +201,7 @@ internal sealed class RemoteMediaLibraryAdapter
     private static IReadOnlyList<RemoteMediaIdentity> GetTopLevelRemoteRoots(CollectionFolder folder)
     {
         var roots = folder.GetLibraryOptions().PathInfos
-            .Select(pathInfo => RemoteMediaIdentity.TryParse(pathInfo.Path, out var identity) ? identity : (RemoteMediaIdentity?)null)
+            .Select(pathInfo => RemoteMediaIdentity.TryParseAny(pathInfo.Path, out var identity) ? identity : (RemoteMediaIdentity?)null)
             .Where(identity => identity.HasValue)
             .Select(identity => identity!.Value)
             .Distinct()
