@@ -147,10 +147,8 @@ internal sealed class RemoteMediaLibraryAdapter
             }
 
             var combined = new List<BaseItem>();
-            foreach (var pathInfo in collectionFolder.GetLibraryOptions().PathInfos)
+            foreach (var rootIdentity in GetTopLevelRemoteRoots(collectionFolder))
             {
-                if (!_identityResolver.TryParse(pathInfo.Path, out var rootIdentity))
-                    throw new IOException("La biblioteca remota contiene una identidad de fuente no válida.");
                 try
                 {
                     var rootEntries = _catalog.GetChildren(rootIdentity);
