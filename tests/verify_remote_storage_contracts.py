@@ -227,6 +227,12 @@ checks = {
         and "RemoteAwareFileSystem" not in stream_hooks
         and "FileSystemDecorator" not in stream_hooks
     ),
+    "remote media can generate Jellyfin video thumbnails after probing": (
+        "MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs" in library_patch
+        and "RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true" in library_patch
+        and "SupportsDirectPlay = true" in adapter
+        and "Path = identity.ToUri()" in adapter
+    ),
     "remote FFprobe runs during initial library metadata refresh": (
         "RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true" in library_patch
         and library_patch.count("EnableRemoteContentProbe && !item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true") == 2
