@@ -46,8 +46,7 @@ internal sealed class RemoteAwareFileSystem : IFileSystem
         {
             if (RemoteMediaIdentity.TryParse(path, out var identity))
             {
-                var entry = provider.GetEntry(identity);
-                return entry.IsDirectory ? null : provider.OpenRead(identity);
+                return provider.OpenRead(identity);
             }
 
             if (!RemoteServerCatalog.IsVirtualPath(path))
