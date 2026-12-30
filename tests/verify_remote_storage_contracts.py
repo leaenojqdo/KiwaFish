@@ -205,7 +205,8 @@ checks = {
     "remote picker selects active KiwaSync roots without SAF intents or grants": (
         "GetServers(forceRefresh: true)" in webview
         and ".Where(server => server.IsActive)" in webview
-        and "BuildVirtualPath(server.Id, string.Empty)" in webview
+        and "new RemoteMediaIdentity(server.Id, string.Empty).ToUri()" in webview
+        and "BuildVirtualPath(server.Id, string.Empty)" not in webview
         and "BuildRemoteSelectionScript" in webview
         and "ACTION_OPEN_DOCUMENT_TREE" not in webview
         and "TakePersistableUriPermission" not in webview
@@ -242,12 +243,21 @@ checks = {
         and "new Folder()" in remote_library_adapter
         and "CreateStableId(entry.Identity)" in remote_library_adapter
         and "entry.Identity.ToUri()" in remote_library_adapter
+        and "RemoteLibraryHooks.GetMediaSources = GetMediaSources" in remote_library_adapter
+        and "_bridge.BuildPlaybackUrl(identity.ServerId, identity.RelativePath)" in remote_library_adapter
+        and "Protocol = MediaProtocol.Http" in remote_library_adapter
         and "new FileSystemMetadata" not in remote_library_adapter
     ),
     "remote folder scan failures propagate instead of becoming empty libraries": (
         "throw new IOException" in remote_library_adapter
         and "return children;" in remote_library_adapter
         and "catch (IOException" not in remote_library_adapter
+    ),
+    "Jellyfin playback probes the remote Range URL rather than the opaque item identity": (
+        "RemoteLibraryHooks.GetMediaSources?.Invoke(item)" in remote_library_patch
+        and "AddMediaInfoWithProbe(mediaSources[0]" in remote_library_patch
+        and "RemoteLibraryHooks.IsRemoteItem?.Invoke(item)" in remote_library_patch
+        and "MediaStreams.Count == 0" in remote_library_patch
     ),
     "Jellyfin core patch adds first-class remote library enumeration hooks": (
         valid_unified_patch_hunks(remote_library_patch)
