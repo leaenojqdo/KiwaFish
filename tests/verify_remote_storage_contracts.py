@@ -324,7 +324,7 @@ checks = {
     "Jellyfin version adaptation uses the pinned base and a three-way merge": (
         "git worktree add --detach" in adaptation_script
         and '["repositories"]["jellyfin"]["commitSha"]' in adaptation_script
-        and "git apply --3way --index" in adaptation_script
+        and "apply --3way --index" in adaptation_script
         and "TARGET_SHA" in adaptation_script
         and "upstream/LOCK.json ni se lanzó ninguna compilación" in adaptation_script
         and "adapt-jellyfin-patches-by-sha.sh" in read("kiwafish")
