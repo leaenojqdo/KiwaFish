@@ -28,14 +28,28 @@ internal sealed class RemoteAwareFileSystem : IFileSystem
         ExternalStorageHooks.FileSystemDecorator = inner => new RemoteAwareFileSystem(inner, provider);
         ExternalStorageHooks.ResolveNativeInputUrl = path =>
         {
+            if (RemoteMediaIdentity.TryParse(path, out var identity))
+            {
+                if (identity.RelativePath.Length == 0)
+                    return null;
+                provider.Log($"REMOTE NATIVE INPUT resolved identity='{identity.ServerId}' mode=loopback-range");
+                return bridge.BuildPlaybackUrl(identity.ServerId, identity.RelativePath);
+            }
+
             if (!RemoteServerCatalog.TryParseVirtualPath(path, out var serverId, out var relativePath) ||
                 serverId.Length == 0 || relativePath.Length == 0)
                 return null;
-            provider.Log($"REMOTE NATIVE INPUT resolved path='{path}' mode=loopback-range");
+            provider.Log($"REMOTE NATIVE INPUT resolved legacy path='{path}' mode=loopback-range");
             return bridge.BuildPlaybackUrl(serverId, relativePath);
         };
         ExternalStorageHooks.OpenReadStream = path =>
         {
+            if (RemoteMediaIdentity.TryParse(path, out var identity))
+            {
+                var entry = provider.GetEntry(identity);
+                return entry.IsDirectory ? null : provider.OpenRead(identity);
+            }
+
             if (!RemoteServerCatalog.IsVirtualPath(path))
                 return null;
             var doc = provider.ResolveDocument(path);
@@ -43,7 +57,7 @@ internal sealed class RemoteAwareFileSystem : IFileSystem
                 return null;
             return new RemoteHttpRangeStream(provider.FindServer(doc.ServerId), doc.RelativePath, doc.Length);
         };
-        KiwaFishDiagnostics.Append(context, "remote ExternalStorageHooks installed.");
+        KiwaFishDiagnostics.Append(context, "remote stream hooks installed; catalogue scanning uses RemoteLibraryHooks.");
     }
 
     public bool IsShortcut(string filename) => !RemoteServerCatalog.IsVirtualPath(filename) && _inner.IsShortcut(filename);
