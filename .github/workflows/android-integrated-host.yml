@@ -55,9 +55,6 @@ jobs:
           set -euo pipefail
           dotnet run --project tests/RemoteMediaIdentity.ContractTests.csproj --configuration Release
 
-      - name: Run remote identity behavior tests
-        run: dotnet run --project tests/RemoteMediaIdentity.ContractTests.csproj --configuration Release
-
       - name: Install Android SDK and pinned NDK
         uses: android-actions/setup-android@v3
         with:
