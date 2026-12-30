@@ -164,7 +164,7 @@ public sealed class MainActivity : Activity
                 _remoteSummary.Text = servers.Length == 0
                     ? "No hay servidores HTTP/WebDAV activos. Inicia uno en KiwaSync para añadir una biblioteca."
                     : "Servidores remotos disponibles:\n" + string.Join("\n", servers.Select(s =>
-                        $"• {s.Name} [{s.Protocol.ToUpperInvariant()}]\n  {s.VirtualPath}"));
+                        $"• {s.Name} [{s.Protocol.ToUpperInvariant()}]\n  {new RemoteMediaIdentity(s.Id, string.Empty).ToUri()}"));
             });
         }
         catch (Exception ex)
