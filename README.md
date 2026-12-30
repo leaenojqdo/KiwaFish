@@ -51,7 +51,7 @@ La nueva integración en curso ya incluye:
 - Fuente de reproducción Jellyfin que conserva la identidad opaca; FFprobe/FFmpeg reciben una URL loopback efímera y la reproducción directa abre el stream HTTP/WebDAV mediante Range.
 - Validación de roots remotos en Jellyfin sin crear shortcuts locales. Por ahora, una biblioteca debe contener roots locales o roots remotos, no una mezcla de ambos.
 
-KiwaSync conserva su DocumentsProvider SAF para otras aplicaciones Android. KiwaFish usa el IPC privado de KiwaSync; no solicita grants SAF ni necesita presentar las fuentes remotas como directorios Android. Solo lee el antiguo `saf-roots.json` para traducir bibliotecas ya guardadas con `/kiwafish-saf/...`; no abre esos URI ni consulta el proveedor SAF.
+KiwaSync conserva su DocumentsProvider SAF para otras aplicaciones Android. KiwaFish usa el IPC privado de KiwaSync; no solicita grants SAF ni necesita presentar las fuentes remotas como directorios Android. Direct Play y Direct Stream quedan habilitados por defecto; la transcodificación remota con FFmpeg permanece desactivada hasta activar su interruptor en la pantalla principal. Solo lee el antiguo `saf-roots.json` para traducir bibliotecas ya guardadas con `/kiwafish-saf/...`; no abre esos URI ni consulta el proveedor SAF.
 
 **Estado de validación:** el código y los parches están publicados, pero esta revisión todavía no tiene una compilación nueva ni una prueba de extremo a extremo en el Moto E32. Los contratos estáticos se han ampliado para cubrir la integración de `Folder`, `CollectionFolder`, metadatos y reproducción; no se deben confundir esas comprobaciones con una prueba funcional.
 
