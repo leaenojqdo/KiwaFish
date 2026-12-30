@@ -98,6 +98,8 @@ checks = {
         and "KiwaSyncDocumentsAuthority" in identity_resolver
         and "DocumentsContract.GetTreeDocumentId(treeUri)" in identity_resolver
         and "TryParseKiwaSyncDocumentId" in identity_resolver
+        and "string.Equals(parts[0], \"r\", StringComparison.Ordinal)" in identity_resolver
+        and "string.Equals(parts[0], \"p\", StringComparison.Ordinal)" in identity_resolver
         and "ComputeLegacyRootId(treeUriString)" in identity_resolver
         and "ContentResolver" not in identity_resolver
         and "PersistedUriPermissions" not in identity_resolver
