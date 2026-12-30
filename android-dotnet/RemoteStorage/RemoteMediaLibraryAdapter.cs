@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using Android.Content;
-using Jellyfin.Data.Enums;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Audio;
 using MediaBrowser.Controller.Entities.Movies;
