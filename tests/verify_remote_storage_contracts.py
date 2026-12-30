@@ -186,7 +186,7 @@ checks = {
     "stream hooks open remote identities directly and resolve FFmpeg inputs to Range URLs": (
         "ExternalStorageHooks.OpenReadStream = path" in stream_hooks
         and "catalog.OpenRead(identity)" in stream_hooks
-        and "TryParseAny(path, out var identity)" in stream_hooks
+        and "identityResolver.TryParse(path, out var identity)" in stream_hooks
         and "ExternalStorageHooks.ResolveNativeInputUrl = path" in stream_hooks
         and "bridge.BuildPlaybackUrl(identity.ServerId, identity.RelativePath)" in stream_hooks
         and "RemoteAwareFileSystem" not in stream_hooks
