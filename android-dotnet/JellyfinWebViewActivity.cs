@@ -95,8 +95,8 @@ public sealed class JellyfinWebViewActivity : Activity
                 {
                     if (args.Which < 0 || args.Which >= servers.Length) return;
                     var server = servers[args.Which];
-                    var virtualPath = RemoteServerCatalog.BuildVirtualPath(server.Id, string.Empty);
-                    InsertRemotePath(virtualPath, server.Name);
+                    var remoteRootPath = new RemoteMediaIdentity(server.Id, string.Empty).ToUri();
+                    InsertRemotePath(remoteRootPath, server.Name);
                 })
                 .SetNegativeButton("Cancelar", (_, _) => { })
                 .Show();
