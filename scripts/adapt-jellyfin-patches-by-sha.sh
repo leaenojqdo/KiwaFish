@@ -20,7 +20,7 @@ print(json.load(open(sys.argv[1], encoding="utf-8"))["repositories"]["jellyfin"]
 PY
 )"
 
-test -d "${UPSTREAM_DIR}/.git"
+test -e "${UPSTREAM_DIR}/.git"
 git -C "${UPSTREAM_DIR}" cat-file -e "${BASE_SHA}^{commit}" || {
   echo "No está disponible el SHA base fijado: ${BASE_SHA}" >&2
   exit 1
