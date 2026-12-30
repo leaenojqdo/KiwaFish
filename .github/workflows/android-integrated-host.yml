@@ -20,7 +20,7 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Validate remote filesystem integration before expensive setup
+      - name: Validate first-class remote media integration before expensive setup
         shell: bash
         run: |
           set -euo pipefail
