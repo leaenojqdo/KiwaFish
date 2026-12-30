@@ -29,4 +29,6 @@ Los parches activos se aplican únicamente al checkout efímero del Jellyfin fij
 
 La CI usa `scripts/apply-jellyfin-android-patches.sh` para comprobar los SHA de Server/Web desde `upstream/LOCK.json`, ejecutar `git apply --check` y aplicar los parches en secuencia. También verifica los símbolos críticos después de aplicarlos.
 
+Para preparar una actualización de Jellyfin sin rehacer los cambios a mano, `scripts/adapt-jellyfin-patches-by-sha.sh <target-sha>` aplica la serie actual sobre el SHA base fijado, construye un diff consolidado con índices Git reales e intenta trasladarlo al SHA candidato mediante `git apply --3way`. Si los contratos semánticos y la ausencia del filesystem virtual se mantienen, genera un parche adaptado en `upstream/`; si hay conflictos o cambian contratos internos, falla sin tocar `upstream/LOCK.json` ni el checkout original. La promoción del nuevo SHA sigue separada de la adaptación para no cambiar la versión activa sin una compilación posterior.
+
 Los parches no se aplican ni se commitean dentro del submódulo upstream. Sus contextos se deben revalidar siempre que cambie cualquiera de los SHA fijados.
