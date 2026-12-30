@@ -9,6 +9,12 @@ namespace KiwaFish.AndroidHost;
 /// </summary>
 internal static class RemoteMediaStreamHooks
 {
+    public static void Uninstall()
+    {
+        ExternalStorageHooks.ResolveNativeInputUrl = null;
+        ExternalStorageHooks.OpenReadStream = null;
+    }
+
     public static void Install(Context context, RemoteServerCatalog catalog, RemoteHttpBridge bridge)
     {
         ExternalStorageHooks.ResolveNativeInputUrl = path =>
