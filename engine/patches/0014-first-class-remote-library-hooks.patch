@@ -205,7 +205,7 @@ index 626bc0d5a1..626bc0d5a1 100644
 +            }
 +
              var changed = base.RequiresRefresh() || _requiresRefresh;
-@@ -344,9 +363,20 @@
+@@ -344,9 +363,23 @@
 -        protected override Task ValidateChildrenInternal(IProgress<double> progress, bool recursive, bool refreshChildMetadata, bool allowRemoveRoot, MetadataRefreshOptions refreshOptions, IDirectoryService directoryService, CancellationToken cancellationToken)
 +        protected override async Task ValidateChildrenInternal(IProgress<double> progress, bool recursive, bool refreshChildMetadata, bool allowRemoveRoot, MetadataRefreshOptions refreshOptions, IDirectoryService directoryService, CancellationToken cancellationToken)
          {
@@ -213,10 +213,13 @@ index 626bc0d5a1..626bc0d5a1 100644
 +            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
 +            {
 +                await base.ValidateChildrenInternal(progress, recursive, refreshChildMetadata, allowRemoveRoot, refreshOptions, directoryService, cancellationToken).ConfigureAwait(false);
-+                PhysicalFolderIds = Array.Empty<Guid>();
-+                PhysicalLocationsList = Array.Empty<string>();
-+                LinkedChildren = [];
-+                _requiresRefresh = false;
++                if (!GetPhysicalFolders(true).SelectMany(c => c.Children).Any())
++                {
++                    PhysicalFolderIds = Array.Empty<Guid>();
++                    PhysicalLocationsList = Array.Empty<string>();
++                    LinkedChildren = [];
++                    _requiresRefresh = false;
++                }
 +                return;
 +            }
 +            return;
