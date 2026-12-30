@@ -44,6 +44,20 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "KiwaFish version: ${version_name} (versionCode ${version_code})"
 
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.405
+
+      - name: Run remote identity behavior tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet run --project tests/RemoteMediaIdentity.ContractTests.csproj --configuration Release
+
+      - name: Run remote identity behavior tests
+        run: dotnet run --project tests/RemoteMediaIdentity.ContractTests.csproj --configuration Release
+
       - name: Install Android SDK and pinned NDK
         uses: android-actions/setup-android@v3
         with:
@@ -70,20 +84,6 @@ jobs:
             -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
           echo "ANDROID_SIGNING_KEYSTORE=$key_path" >> "$GITHUB_ENV"
           echo "Persistent KiwaFish release keystore validated."
-
-      - name: Install .NET SDK
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.405
-
-      - name: Run remote identity behavior tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          dotnet run --project tests/RemoteMediaIdentity.ContractTests.csproj --configuration Release
-
-      - name: Run remote identity behavior tests
-        run: dotnet run --project tests/RemoteMediaIdentity.ContractTests.csproj --configuration Release
 
       - name: Apply verified Android patches to build checkout
         shell: bash
