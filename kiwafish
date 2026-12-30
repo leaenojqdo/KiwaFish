@@ -128,6 +128,7 @@ PY
   grep -Fq 'RemoteLibraryHooks.IsRemoteFolder?.Invoke(this)' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/Folder.cs"
   grep -Fq 'RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(collectionFolder) == true' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/Folder.cs"
   grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item)' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/Folder.cs"
+  grep -Fq 'item is CollectionFolder collectionFolder' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/Folder.cs"
   grep -Fq 'RemoteLibraryHooks.GetMediaSources?.Invoke(item)' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
   grep -Fq 'AddMediaInfoWithProbe(mediaSources[0]' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
   grep -Fq 'EnableVideoPlaybackTranscoding' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
