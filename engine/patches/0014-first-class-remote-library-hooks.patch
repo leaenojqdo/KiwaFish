@@ -133,7 +133,7 @@ index 0000000000..0000000000 100644
                  if (source.Protocol == MediaProtocol.File
 +                    && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(source.Path) != true
                      && FileSystemHelper.ResolveLinkTarget(source.Path, returnFinalTarget: true) is { Exists: true } target)
-@@ -384,4 +401,28 @@
+@@ -384,4 +401,30 @@
          {
              ArgumentNullException.ThrowIfNull(item);
 +            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
