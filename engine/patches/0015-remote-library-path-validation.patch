@@ -1,0 +1,26 @@
+diff --git a/Emby.Server.Implementations/Library/LibraryManager.cs b/Emby.Server.Implementations/Library/LibraryManager.cs
+index 0000000000..0000000000 100644
+--- a/Emby.Server.Implementations/Library/LibraryManager.cs
++++ b/Emby.Server.Implementations/Library/LibraryManager.cs
+@@ -3828,5 +3828,8 @@
+             var mediaPathInfos = options.PathInfos;
+             if (mediaPathInfos is not null)
+             {
+-                var invalidpath = mediaPathInfos.FirstOrDefault(i => !Directory.Exists(i.Path));
++                var invalidpath = mediaPathInfos.FirstOrDefault(i =>
++                    MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(i.Path) == true
++                        ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(i.Path) != true
++                        : !_fileSystem.DirectoryExists(i.Path));
+                 if (invalidpath is not null)
+@@ -3962,6 +3965,8 @@
+             if (string.IsNullOrWhiteSpace(path))
+             {
+                 throw new ArgumentException(nameof(path));
+             }
+ 
+-            if (!Directory.Exists(path))
++            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true
++                ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(path) != true
++                : !_fileSystem.DirectoryExists(path))
+             {
+                 throw new FileNotFoundException("The path does not exist.");
