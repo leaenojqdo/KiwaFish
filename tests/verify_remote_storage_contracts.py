@@ -20,6 +20,7 @@ runtime = read("android-dotnet/JellyfinEmbeddedRuntime.cs")
 manifest = read("android-dotnet/AndroidManifest.xml")
 patch_script = read("scripts/apply-jellyfin-android-patches.sh")
 remote_patch = read("engine/patches/0013-jellyfin-remote-media-diagnostics.patch")
+remote_library_patch = read("engine/patches/0014-first-class-remote-library-hooks.patch")
 workflow = read(".github/workflows/android-integrated-host.yml")
 
 def valid_unified_patch_hunks(patch: str) -> bool:
@@ -28,14 +29,26 @@ def valid_unified_patch_hunks(patch: str) -> bool:
     hunk_has_context = False
     found_hunk = False
 
-    patch_lines = patch.splitlines()
-    for index, line in enumerate(patch_lines):
-        if line.startswith("@@"):
-            if expected_old is not None and (
-                seen_old != expected_old or seen_new != expected_new or not hunk_has_context
-            ):
+    def finish_hunk() -> bool:
+        if expected_old is None:
+            return True
+        return (
+            seen_old == expected_old
+            and seen_new == expected_new
+            and (hunk_has_context or expected_old == 0)
+        )
+
+    for line in patch.splitlines():
+        if line.startswith("diff --git "):
+            if not finish_hunk():
                 return False
-            match = re.match(r"^@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@", line)
+            expected_old = expected_new = None
+            continue
+
+        if line.startswith("@@"):
+            if not finish_hunk():
+                return False
+            match = re.match(r"^@@ -([0-9]+)(?:,([0-9]+))? +([0-9]+)(?:,([0-9]+))? @@", line)
             if match is None:
                 return False
             expected_old = int(match.group(2) or "1")
@@ -57,13 +70,7 @@ def valid_unified_patch_hunks(patch: str) -> bool:
             seen_new += 1
         elif line.startswith(chr(92)):
             continue
-        elif (
-            line == ""
-            and seen_old == expected_old
-            and seen_new == expected_new
-            and index + 1 < len(patch_lines)
-            and patch_lines[index + 1].startswith("@@")
-        ):
+        elif line == "":
             continue
         else:
             return False
@@ -71,13 +78,7 @@ def valid_unified_patch_hunks(patch: str) -> bool:
         if seen_old > expected_old or seen_new > expected_new:
             return False
 
-    return (
-        found_hunk
-        and expected_old is not None
-        and seen_old == expected_old
-        and seen_new == expected_new
-        and hunk_has_context
-    )
+    return found_hunk and finish_hunk()
 
 
 checks = {
@@ -233,6 +234,14 @@ checks = {
         and "RedactRemoteBridgeToken(process.StartInfo.Arguments)" in remote_patch
         and "RedactRemoteBridgeToken(string.Format" in remote_patch
         and "RedactSafBridgeToken" not in remote_patch
+    ),
+    "Jellyfin core patch adds first-class remote library enumeration hooks": (
+        valid_unified_patch_hunks(remote_library_patch)
+        and "RemoteLibraryHooks.cs" in remote_library_patch
+        and "RemoteLibraryHooks.IsRemoteFolder?.Invoke(this)" in remote_library_patch
+        and "RemoteLibraryHooks.GetChildren?.Invoke(this)" in remote_library_patch
+        and "RemoteLibraryHooks.IsRemoteItem?.Invoke(item)" in remote_library_patch
+        and "0014-first-class-remote-library-hooks.patch" in patch_script
     ),
     "patch preflight applies the generic virtual filesystem integration": (
         "0009-android-virtual-filesystem-hooks.patch" in patch_script
