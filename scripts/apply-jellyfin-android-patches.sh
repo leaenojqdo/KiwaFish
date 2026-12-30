@@ -66,11 +66,11 @@ patches=(
   0007-stop-embedded-setup-server.patch
   0008-android-ffprobe-library-prefix.patch
   0009-android-virtual-filesystem-hooks.patch
-  0010-virtual-library-path-validation.patch
   0011-android-serilog-assembly-resolution.patch
   0012-jellyfin-unknown-file-length-contract.patch
   0013-jellyfin-remote-media-diagnostics.patch
   0014-first-class-remote-library-hooks.patch
+  0015-retire-virtual-filesystem.patch
 )
 
 for patch in "${patches[@]}"; do
@@ -99,13 +99,9 @@ grep -Fq 'HostDefaults.ApplicationKey' "${UPSTREAM_DIR}/Jellyfin.Server/Program.
 grep -Fq 'HostDefaults.ApplicationKey' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
 grep -Fq 'services.AddSingleton<IHostLifetime, EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/Program.cs"
 grep -Fq 'FfprobePathRegex().Replace(_ffmpegPath, "libffprobe$1")' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
-grep -Fq 'ExternalStorageHooks.FileSystemDecorator' "${UPSTREAM_DIR}/Emby.Server.Implementations/ApplicationHost.cs"
 grep -Fq 'ExternalStorageHooks.ResolveNativeInputUrl' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs"
 grep -Fq 'ExternalStorageHooks.OpenReadStream' "${UPSTREAM_DIR}/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs"
 grep -Fq 'serv.AddSingleton<IHostLifetime, Jellyfin.Server.EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
-grep -Fq 'ExternalStorageHooks.DirectoryExists?.Invoke(i.Path)' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"
-grep -Fq 'ExternalStorageHooks.DirectoryExists?.Invoke(path)' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"
-grep -Fq 'ExternalStorageHooks.DirectoryExists?.Invoke(virtualPath)' "${UPSTREAM_DIR}/Jellyfin.Api/Controllers/EnvironmentController.cs"
 grep -Fq 'CreateAndroidConfigurationReaderOptions()' "${UPSTREAM_DIR}/Jellyfin.Server/Helpers/StartupHelpers.cs"
 grep -Fq 'new ConfigurationReaderOptions(configurationAssemblies)' "${UPSTREAM_DIR}/Jellyfin.Server/Helpers/StartupHelpers.cs"
 grep -Fq 'public bool LengthIsKnown { get; set; } = true;' "${UPSTREAM_DIR}/MediaBrowser.Model/IO/FileSystemMetadata.cs"
@@ -122,6 +118,9 @@ grep -Fq 'RemoteLibraryHooks.IsRemoteFolder?.Invoke(this)' "${folder_source}"
 grep -Fq 'RemoteLibraryHooks.GetChildren?.Invoke(this)' "${folder_source}"
 grep -Fq 'RemoteLibraryHooks.IsRemotePath?.Invoke(validatePathDto.Path)' "${UPSTREAM_DIR}/Jellyfin.Api/Controllers/EnvironmentController.cs"
 grep -Fq 'RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(validatePathDto.Path)' "${UPSTREAM_DIR}/Jellyfin.Api/Controllers/EnvironmentController.cs"
+grep -Fq 'RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(i.Path)' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"
+grep -Fq 'RemoteLibraryHooks.GetChildren?.Invoke(this)' "${UPSTREAM_DIR}/MediaBrowser.Controller/Entities/CollectionFolder.cs"
+grep -Fq 'RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this)' "${UPSTREAM_DIR}/MediaBrowser.Controller/Entities/CollectionFolder.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item)' "${folder_source}"
 grep -Fq 'public static class RemoteLibraryHooks' "${UPSTREAM_DIR}/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs"
 grep -Fq 'RemoteLibraryHooks.GetMediaSources?.Invoke(item)' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
@@ -142,6 +141,13 @@ if grep -Fq 'Assembly.GetEntryAssembly()' "${UPSTREAM_DIR}/Jellyfin.Server/Progr
    grep -Fq 'Assembly.GetEntryAssembly()' "${UPSTREAM_DIR}/Emby.Server.Implementations/ApplicationHost.cs" ||
    grep -Fq 'Assembly.GetEntryAssembly()' "${UPSTREAM_DIR}/Jellyfin.Server/Migrations/JellyfinMigrationService.cs"; then
   echo "A Jellyfin identity path still depends on the Android host entry assembly." >&2
+  exit 1
+fi
+
+if grep -Fq 'ExternalStorageHooks.IsVirtualPath' "${UPSTREAM_DIR}/Jellyfin.Api/Controllers/EnvironmentController.cs" ||
+   grep -Fq 'ExternalStorageHooks.FileSystemDecorator' "${UPSTREAM_DIR}/Emby.Server.Implementations/ApplicationHost.cs" ||
+   grep -Fq 'ExternalStorageHooks.DirectoryExists' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"; then
+  echo "Obsolete virtual filesystem hooks remain in Jellyfin core." >&2
   exit 1
 fi
 
