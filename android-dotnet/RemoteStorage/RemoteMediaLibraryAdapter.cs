@@ -37,6 +37,17 @@ internal sealed class RemoteMediaLibraryAdapter
         _catalog = catalog;
     }
 
+    public void Unregister()
+    {
+        RemoteLibraryHooks.IsRemotePath = null;
+        RemoteLibraryHooks.IsRemoteItem = null;
+        RemoteLibraryHooks.IsRemoteFolder = null;
+        RemoteLibraryHooks.IsRemoteCollectionFolder = null;
+        RemoteLibraryHooks.ValidateRemoteFolderPath = null;
+        RemoteLibraryHooks.GetChildren = null;
+        RemoteLibraryHooks.GetMediaSources = null;
+    }
+
     public void Register()
     {
         RemoteLibraryHooks.IsRemotePath = IsRemotePath;
