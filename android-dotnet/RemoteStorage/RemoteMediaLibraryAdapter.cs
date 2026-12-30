@@ -29,13 +29,17 @@ internal sealed class RemoteMediaLibraryAdapter
     };
 
     private readonly RemoteServerCatalog _catalog;
+    private readonly RemoteMediaIdentityResolver _identityResolver;
     private readonly Context _context;
 
     public RemoteMediaLibraryAdapter(Context context, RemoteServerCatalog catalog)
     {
         _context = context.ApplicationContext ?? context;
         _catalog = catalog;
+        _identityResolver = new RemoteMediaIdentityResolver(_context);
     }
+
+    public RemoteMediaIdentityResolver IdentityResolver => _identityResolver;
 
     public void Unregister()
     {
@@ -60,24 +64,24 @@ internal sealed class RemoteMediaLibraryAdapter
         KiwaFishDiagnostics.Append(_context, "REMOTE LIBRARY: Jellyfin native catalogue hooks registered.");
     }
 
-    private static bool IsRemotePath(string path) =>
-        RemoteMediaIdentity.TryParseAny(path, out _);
+    private bool IsRemotePath(string path) =>
+        _identityResolver.TryParse(path, out _);
 
-    private static bool IsRemoteItem(BaseItem item) =>
-        item is not null && RemoteMediaIdentity.TryParseAny(item.Path, out _);
+    private bool IsRemoteItem(BaseItem item) =>
+        item is not null && _identityResolver.TryParse(item.Path, out _);
 
-    private static bool IsRemoteFolder(Folder folder) =>
-        folder is not null && RemoteMediaIdentity.TryParseAny(folder.Path, out _);
+    private bool IsRemoteFolder(Folder folder) =>
+        folder is not null && _identityResolver.TryParse(folder.Path, out _);
 
-    private static bool IsRemoteCollectionFolder(CollectionFolder folder)
+    private bool IsRemoteCollectionFolder(CollectionFolder folder)
     {
         var paths = folder.GetLibraryOptions().PathInfos;
-        return paths.Length > 0 && paths.Any(path => RemoteMediaIdentity.TryParseAny(path.Path, out _));
+        return paths.Length > 0 && paths.Any(path => _identityResolver.TryParse(path.Path, out _));
     }
 
     private bool ValidateRemoteFolderPath(string path)
     {
-        if (!RemoteMediaIdentity.TryParseAny(path, out var identity))
+        if (!_identityResolver.TryParse(path, out var identity))
             return false;
 
         try
@@ -159,7 +163,7 @@ internal sealed class RemoteMediaLibraryAdapter
                     // Keep the last persisted children for this source only. A single
                     // offline KiwaSync server must not block healthy roots or delete its items.
                     var cached = collectionFolder.Children
-                        .Where(item => RemoteMediaIdentity.TryParseAny(item.Path, out var itemIdentity) &&
+                        .Where(item => _identityResolver.TryParse(item.Path, out var itemIdentity) &&
                             itemIdentity.ServerId == rootIdentity.ServerId &&
                             IsDirectChildOfRoot(rootIdentity.RelativePath, itemIdentity.RelativePath))
                         .ToArray();
@@ -198,7 +202,7 @@ internal sealed class RemoteMediaLibraryAdapter
         return children;
     }
 
-    private static IReadOnlyList<RemoteMediaIdentity> GetTopLevelRemoteRoots(CollectionFolder folder)
+    private IReadOnlyList<RemoteMediaIdentity> GetTopLevelRemoteRoots(CollectionFolder folder)
     {
         var options = folder.GetLibraryOptions();
         var roots = new List<RemoteMediaIdentity>(options.PathInfos.Length);
@@ -212,7 +216,7 @@ internal sealed class RemoteMediaLibraryAdapter
                 continue;
             }
 
-            if (!RemoteMediaIdentity.TryParseLegacyVirtualPath(pathInfo.Path, out identity))
+            if (!_identityResolver.TryParse(pathInfo.Path, out identity))
                 throw new IOException("The remote library contains an invalid or local root.");
 
             pathInfo.Path = identity.ToUri();
