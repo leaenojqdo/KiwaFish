@@ -124,6 +124,8 @@ grep -Fq 'RemoteLibraryHooks.IsRemotePath?.Invoke(validatePathDto.Path)' "${UPST
 grep -Fq 'RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(validatePathDto.Path)' "${UPSTREAM_DIR}/Jellyfin.Api/Controllers/EnvironmentController.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item)' "${folder_source}"
 grep -Fq 'public static class RemoteLibraryHooks' "${UPSTREAM_DIR}/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs"
+grep -Fq 'RemoteLibraryHooks.GetMediaSources?.Invoke(item)' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
+grep -Fq 'AddMediaInfoWithProbe(mediaSources[0]' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
 grep -Fq 'RedactRemoteBridgeToken(args)' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 grep -Fq 'FFprobe metadata for {PrimaryPath}' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 if grep -Fq 'mediaPathInfos.FirstOrDefault(i => !Directory.Exists(i.Path))' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"; then
