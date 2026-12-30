@@ -181,6 +181,9 @@ checks = {
         and "A saved KiwaSync source could not be migrated" in adapter
         and "root.RelativePath.StartsWith(other.RelativePath + \"/\", StringComparison.Ordinal)" in adapter
         and "RemoteLibraryHooks.GetChildren = GetChildren" in adapter
+        and "IRemoteMediaCatalog _catalog" in adapter
+        and "RemoteServerCatalog" not in adapter
+        and "IRemoteMediaCatalog catalog" in stream_hooks
     ),
     "remote media sources retain opaque IDs and use Jellyfin's normal playback pipeline": (
         "Path = identity.ToUri()" in adapter
