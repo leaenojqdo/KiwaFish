@@ -5,6 +5,7 @@ This module is the KiwaSync transport/catalogue boundary for Jellyfin's first-cl
 ## Components
 
 - `RemoteMediaIdentity`: canonical opaque `kiwafish://remote/<serverId>/<base64url-relative-key>` identity. It contains no endpoint or credentials and is never a physical path. Existing `/kiwafish-remote/<serverId>/...` library roots are accepted only as migration input and upgraded/saved automatically during the first scan; new paths are never generated in that format.
+- `RemoteMediaIdentityResolver`: resolves canonical identities and upgrades both historical `/kiwafish-remote` roots and `/kiwafish-saf` roots. For SAF-era roots it reads only the old registry/document ID; it never opens a SAF document or requests a grant.
 - `RemoteServerCatalog`: implements `IRemoteMediaCatalog` over KiwaSync's private IPC. It discovers sources, pages directory entries, reads metadata and opens seekable HTTP Range streams.
 - `RemoteMediaLibraryAdapter`: converts catalogue entries into persisted Jellyfin `Movie`, `Audio` and `Folder` items with deterministic IDs; registers Jellyfin core hooks for `Folder`, `CollectionFolder`, metadata and media sources.
 - `RemoteHttpRangeStream`: read-only HTTP Range stream with seek support, bounded reads, content-range validation and no redirects/cookies.
