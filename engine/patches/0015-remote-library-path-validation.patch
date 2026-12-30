@@ -18,7 +18,7 @@ index 0000000000..0000000000 100644
                  throw new ArgumentException(nameof(path));
              }
  
--            if (!Directory.Exists(path)
+-            if (!Directory.Exists(path))
 +            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true
 +                ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(path) != true
 +                : !_fileSystem.DirectoryExists(path))
@@ -35,3 +35,11 @@ index 0000000000..0000000000 100644
 +                CreateShortcut(virtualFolderPath, pathInfo);
  
              if (saveLibraryOptions)
+@@ -3983,5 +3989,6 @@
+                 libraryOptions.PathInfos = [.. libraryOptions.PathInfos, pathInfo];
+ 
+-                SyncLibraryOptionsToLocations(virtualFolderPath, libraryOptions);
++                if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) != true)
++                    SyncLibraryOptionsToLocations(virtualFolderPath, libraryOptions);
+ 
+                 CollectionFolder.SaveLibraryOptions(virtualFolderPath, libraryOptions);
