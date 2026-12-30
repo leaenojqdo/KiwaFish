@@ -132,10 +132,16 @@ internal sealed class RemoteMediaLibraryAdapter
             throw new IOException("Jellyfin solicitó enumerar una identidad remota no válida.");
 
         var entries = _catalog.GetChildren(identity);
+        var videoEntries = entries.Where(entry => !entry.IsDirectory && VideoExtensions.Contains(Path.GetExtension(entry.Name))).ToArray();
+        var singleVideoFolderName = videoEntries.Length == 1 ? folder.Name : null;
         var children = new List<BaseItem>(entries.Count);
         foreach (var entry in entries)
         {
-            var item = CreateItem(entry);
+            var displayName = singleVideoFolderName is not null &&
+                !entry.IsDirectory && VideoExtensions.Contains(Path.GetExtension(entry.Name))
+                    ? singleVideoFolderName
+                    : null;
+            var item = CreateItem(entry, displayName);
             if (item is not null)
                 children.Add(item);
         }
@@ -147,7 +153,7 @@ internal sealed class RemoteMediaLibraryAdapter
         return children;
     }
 
-    private static BaseItem? CreateItem(RemoteMediaEntry entry)
+    private static BaseItem? CreateItem(RemoteMediaEntry entry, string? movieDisplayName = null)
     {
         BaseItem item;
         var extension = Path.GetExtension(entry.Name);
@@ -171,7 +177,9 @@ internal sealed class RemoteMediaLibraryAdapter
 
         var modified = entry.LastModified?.UtcDateTime ?? DateTime.UtcNow;
         item.Id = CreateStableId(entry.Identity);
-        item.Name = entry.IsDirectory ? entry.Name : Path.GetFileNameWithoutExtension(entry.Name);
+        item.Name = entry.IsDirectory
+            ? entry.Name
+            : movieDisplayName ?? Path.GetFileNameWithoutExtension(entry.Name);
         item.Path = entry.Identity.ToUri();
         item.DateCreated = modified;
         item.DateModified = modified;
