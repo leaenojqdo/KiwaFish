@@ -42,6 +42,7 @@ internal sealed class RemoteMediaLibraryAdapter
         RemoteLibraryHooks.IsRemotePath = IsRemotePath;
         RemoteLibraryHooks.IsRemoteItem = IsRemoteItem;
         RemoteLibraryHooks.IsRemoteFolder = IsRemoteFolder;
+        RemoteLibraryHooks.IsRemoteCollectionFolder = IsRemoteCollectionFolder;
         RemoteLibraryHooks.ValidateRemoteFolderPath = ValidateRemoteFolderPath;
         RemoteLibraryHooks.GetChildren = GetChildren;
         RemoteLibraryHooks.GetMediaSources = GetMediaSources;
@@ -56,6 +57,12 @@ internal sealed class RemoteMediaLibraryAdapter
 
     private static bool IsRemoteFolder(Folder folder) =>
         folder is not null && RemoteMediaIdentity.TryParse(folder.Path, out _);
+
+    private static bool IsRemoteCollectionFolder(CollectionFolder folder)
+    {
+        var paths = folder.GetLibraryOptions().PathInfos;
+        return paths.Length > 0 && paths.All(path => RemoteMediaIdentity.TryParse(path.Path, out _));
+    }
 
     private bool ValidateRemoteFolderPath(string path)
     {
@@ -98,6 +105,29 @@ internal sealed class RemoteMediaLibraryAdapter
 
     private IEnumerable<BaseItem> GetChildren(Folder folder)
     {
+        if (folder is CollectionFolder collectionFolder && IsRemoteCollectionFolder(collectionFolder))
+        {
+            var combined = new List<BaseItem>();
+            foreach (var pathInfo in collectionFolder.GetLibraryOptions().PathInfos)
+            {
+                if (!RemoteMediaIdentity.TryParse(pathInfo.Path, out var rootIdentity))
+                    throw new IOException("La biblioteca remota contiene una identidad de fuente no válida.");
+                var rootEntries = _catalog.GetChildren(rootIdentity);
+                foreach (var entry in rootEntries)
+                {
+                    var item = CreateItem(entry);
+                    if (item is not null)
+                        combined.Add(item);
+                }
+
+                KiwaFishDiagnostics.Append(
+                    _context,
+                    $"REMOTE LIBRARY collection enumerate source={rootIdentity.ServerId} entries={rootEntries.Count}");
+            }
+
+            return combined;
+        }
+
         if (!RemoteMediaIdentity.TryParse(folder.Path, out var identity))
             throw new IOException("Jellyfin solicitó enumerar una identidad remota no válida.");
 
