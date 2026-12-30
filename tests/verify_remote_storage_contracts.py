@@ -182,6 +182,11 @@ checks = {
         and "remote drives catalog unavailable" in filesystem
         and "return list;" in filesystem
     ),
+    "small fast remote directory listings are always observable": (
+        "remote FS entries path=" in filesystem
+        and "if (recursive || timer.ElapsedMilliseconds >= 250 || results.Count >= 500)" not in filesystem
+        and "remote FS stat path=" in filesystem
+    ),
     "Jellyfin IFileSystem delegates virtual paths to remote catalog": (
         "ExternalStorageHooks.IsVirtualPath = RemoteServerCatalog.IsVirtualPath" in filesystem
         and "ExternalStorageHooks.DirectoryExists = provider.DirectoryExists" in filesystem
