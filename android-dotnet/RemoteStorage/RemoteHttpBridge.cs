@@ -40,7 +40,7 @@ internal sealed class RemoteHttpBridge : IDisposable
 
     public string BuildPlaybackUrl(string serverId, string relativePath)
     {
-        var encoded = string.Join('/', relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.EscapeDataString));
+        var encoded = string.Join("/", relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.EscapeDataString));
         return $"http://127.0.0.1:{Port}/remote/{_token}/{Uri.EscapeDataString(serverId)}/{encoded}";
     }
 
@@ -130,7 +130,7 @@ internal sealed class RemoteHttpBridge : IDisposable
                 try
                 {
                     var serverId = Uri.UnescapeDataString(parts[0]);
-                    var relativePath = string.Join('/', parts[1..].Select(Uri.UnescapeDataString));
+                    var relativePath = string.Join("/", parts[1..].Select(Uri.UnescapeDataString));
                     identity = new RemoteMediaIdentity(serverId, relativePath);
                 }
                 catch (Exception ex) when (ex is ArgumentException or UriFormatException)
