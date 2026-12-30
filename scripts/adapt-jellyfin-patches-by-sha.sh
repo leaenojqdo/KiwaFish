@@ -97,6 +97,8 @@ require_symbol Emby.Server.Implementations/Library/MediaSourceManager.cs "AllowR
 require_symbol MediaBrowser.Providers/MediaInfo/ProbeProvider.cs "RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true"
 require_symbol MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs "RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true"
 require_symbol MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs "RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true"
+require_symbol MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs "RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true"
+require_symbol MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs "Protocol = MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true"
 require_symbol MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs "protocol = MediaProtocol.File"
 require_symbol MediaBrowser.Providers/MediaInfo/AudioFileProber.cs "protocol = MediaProtocol.File"
 require_symbol MediaBrowser.Model/IO/ExternalStorageHooks.cs "ResolveNativeInputUrl"
