@@ -76,6 +76,9 @@ jobs:
         with:
           dotnet-version: 10.0.405
 
+      - name: Run remote identity behavior tests
+        run: dotnet run --project tests/RemoteMediaIdentity.ContractTests.csproj --configuration Release
+
       - name: Apply verified Android patches to build checkout
         shell: bash
         run: |
