@@ -72,7 +72,10 @@ internal readonly record struct RemoteMediaIdentity
 }
 
 /// <summary>Public metadata for a KiwaSync source; endpoint and credentials are intentionally excluded.</summary>
-internal sealed record RemoteMediaSourceDescriptor(string Id, string Name, string Protocol, bool IsActive);
+internal sealed record RemoteMediaSourceDescriptor(string Id, string Name, string Protocol, bool IsActive)
+{
+    public RemoteMediaIdentity RootIdentity => new(Id, string.Empty);
+}
 
 /// <summary>Provider-neutral description of one remote catalog entry; no synthetic local path.</summary>
 internal sealed record RemoteMediaEntry(
