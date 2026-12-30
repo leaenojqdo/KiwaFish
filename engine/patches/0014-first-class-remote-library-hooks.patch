@@ -239,3 +239,30 @@ index 626bc0d5a1..626bc0d5a1 100644
 +                return GetCachedChildren().Concat(GetPhysicalFolders(true).SelectMany(c => c.Children));
 +            return GetPhysicalFolders(true).SelectMany(c => c.Children);
          }
+
+diff --git a/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs b/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs
+index 0000000000..0000000000 100644
+--- a/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs
++++ b/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs
+@@ -184,8 +184,8 @@
+         private static bool IsMissingMediaInfo(BaseItem item)
+         {
+             if (item.RunTimeTicks.HasValue
+                 || item.TotalBitrate.HasValue
+                 || item.IsVirtualItem
+                 || item.IsShortcut
+-                || !item.IsFileProtocol)
++                || (!item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true))
+             {
+                 return false;
+             }
+@@ -322,3 +322,3 @@
+-            if (!options.EnableRemoteContentProbe && !item.IsFileProtocol)
++            if (!options.EnableRemoteContentProbe && !item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
+             {
+                 return _cachedTask;
+@@ -385,3 +385,3 @@
+-            if (!options.EnableRemoteContentProbe && !item.IsFileProtocol)
++            if (!options.EnableRemoteContentProbe && !item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
+             {
+                 return _cachedTask;
