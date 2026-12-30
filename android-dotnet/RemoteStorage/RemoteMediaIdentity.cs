@@ -69,7 +69,7 @@ internal readonly record struct RemoteMediaIdentity
             identity = new RemoteMediaIdentity(segments[0], relativePath);
             return string.Equals(identity.ToUri(), value, StringComparison.Ordinal);
         }
-        catch (Exception ex) when (ex is FormatException or DecoderFallbackException or ArgumentException)
+        catch (Exception ex) when (ex is FormatException or ArgumentException)
         {
             return false;
         }
