@@ -139,6 +139,8 @@ checks = {
         and "movie.VideoType = VideoType.VideoFile" in adapter
         and "singleVideoFolderName" in adapter
         and "movieDisplayName ?? Path.GetFileNameWithoutExtension" in adapter
+        and "ShouldIncludeEntry(collectionFolder, entry)" in adapter
+        and "BaseItem.LibraryManager.GetContentType(folder).ToString()" in adapter
     ),
     "remote CollectionFolder roots enumerate their configured remote path infos": (
         "IsRemoteCollectionFolder = IsRemoteCollectionFolder" in adapter
