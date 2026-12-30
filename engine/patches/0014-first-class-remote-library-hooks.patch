@@ -335,3 +335,21 @@ index 0000000000..0000000000 100644
              {
                  return false;
              }
+
+diff --git a/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs b/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs
+index 0000000000..0000000000 100644
+--- a/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs
++++ b/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs
+@@ -116,4 +116,6 @@
+                 VideoType = item.VideoType,
+                 IsoType = item.IsoType,
+-                Protocol = item.PathProtocol ?? MediaProtocol.File,
++                Protocol = MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true
++                    ? MediaProtocol.File
++                    : item.PathProtocol ?? MediaProtocol.File,
+@@ -237,4 +239,4 @@
+-            if (!item.IsFileProtocol)
++            if (!item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
+             {
+                 return false;
+             }
