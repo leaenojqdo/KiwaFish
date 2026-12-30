@@ -71,6 +71,9 @@ internal readonly record struct RemoteMediaIdentity
     }
 }
 
+/// <summary>Public metadata for a KiwaSync source; endpoint and credentials are intentionally excluded.</summary>
+internal sealed record RemoteMediaSourceDescriptor(string Id, string Name, string Protocol, bool IsActive);
+
 /// <summary>Provider-neutral description of one remote catalog entry; no synthetic local path.</summary>
 internal sealed record RemoteMediaEntry(
     RemoteMediaIdentity Identity,
@@ -86,7 +89,7 @@ internal sealed record RemoteMediaEntry(
 /// </summary>
 internal interface IRemoteMediaCatalog
 {
-    IReadOnlyList<RemoteServerInfo> GetSources(bool forceRefresh = false);
+    IReadOnlyList<RemoteMediaSourceDescriptor> GetSources(bool forceRefresh = false);
     IReadOnlyList<RemoteMediaEntry> GetChildren(RemoteMediaIdentity directory, CancellationToken cancellationToken = default);
     RemoteMediaEntry GetEntry(RemoteMediaIdentity identity, CancellationToken cancellationToken = default);
     Stream OpenRead(RemoteMediaIdentity identity, CancellationToken cancellationToken = default);
