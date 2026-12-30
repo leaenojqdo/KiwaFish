@@ -260,12 +260,15 @@ checks = {
         and "AddMediaInfoWithProbe(mediaSources[0]" in remote_library_patch
         and "RemoteLibraryHooks.IsRemoteItem?.Invoke(item)" in remote_library_patch
         and "MediaStreams.Count == 0" in remote_library_patch
+        and "RemoteLibraryHooks.IsRemotePath?.Invoke(source.Path) != true" in remote_library_patch
     ),
     "Jellyfin core patch adds first-class remote library enumeration hooks": (
         valid_unified_patch_hunks(remote_library_patch)
         and "RemoteLibraryHooks.cs" in remote_library_patch
         and "RemoteLibraryHooks.IsRemoteFolder?.Invoke(this)" in remote_library_patch
         and "RemoteLibraryHooks.GetChildren?.Invoke(this)" in remote_library_patch
+        and "RemoteLibraryHooks.GetMediaSources" in remote_library_patch
+        and "ValidateRemoteFolderPath" in remote_library_patch
         and "RemoteLibraryHooks.IsRemoteItem?.Invoke(item)" in remote_library_patch
         and "0014-first-class-remote-library-hooks.patch" in patch_script
     ),
