@@ -41,7 +41,7 @@ def valid_unified_patch_hunks(patch: str) -> bool:
         return (
             seen_old == expected_old
             and seen_new == expected_new
-            and (has_context or expected_old == 0)
+            and (has_context or expected_old == 0 or expected_new == 0)
         )
 
     for line in patch.splitlines():
