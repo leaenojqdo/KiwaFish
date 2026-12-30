@@ -36,6 +36,8 @@ ALLOWED_FILES=(
   engine/patches/README.md
   scripts/apply-jellyfin-android-patches.sh
   tests/verify_remote_storage_contracts.py
+  tests/RemoteMediaIdentity.ContractTests.csproj
+  tests/RemoteMediaIdentityContractTests.cs
   kiwafish
 )
 
