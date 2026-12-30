@@ -126,6 +126,13 @@ internal sealed class RemoteMediaLibraryAdapter
     {
         if (folder is CollectionFolder collectionFolder && IsRemoteCollectionFolder(collectionFolder))
         {
+            var configuredPaths = collectionFolder.GetLibraryOptions().PathInfos;
+            if (configuredPaths.Any(pathInfo => !RemoteMediaIdentity.TryParse(pathInfo.Path, out _)))
+            {
+                _catalog.Log("REMOTE LIBRARY ERROR: a collection contains both local and remote roots; preserving cached items.");
+                throw new IOException("Remote and local media paths cannot be mixed in one Jellyfin library.");
+            }
+
             var combined = new List<BaseItem>();
             foreach (var pathInfo in collectionFolder.GetLibraryOptions().PathInfos)
             {
