@@ -28,11 +28,11 @@ internal sealed class RemoteMediaLibraryAdapter
         ".aiff", ".ape", ".wv"
     };
 
-    private readonly RemoteServerCatalog _catalog;
+    private readonly IRemoteMediaCatalog _catalog;
     private readonly RemoteMediaIdentityResolver _identityResolver;
     private readonly Context _context;
 
-    public RemoteMediaLibraryAdapter(Context context, RemoteServerCatalog catalog)
+    public RemoteMediaLibraryAdapter(Context context, IRemoteMediaCatalog catalog)
     {
         _context = context.ApplicationContext ?? context;
         _catalog = catalog;
@@ -90,7 +90,7 @@ internal sealed class RemoteMediaLibraryAdapter
         }
         catch (IOException ex)
         {
-            _catalog.Log($"REMOTE LIBRARY path validation failed source={identity.ServerId} error={ex.GetType().Name}");
+            KiwaFishDiagnostics.Append(_context, $"REMOTE LIBRARY path validation failed source={identity.ServerId} error={ex.GetType().Name}");
             return false;
         }
     }
@@ -138,11 +138,11 @@ internal sealed class RemoteMediaLibraryAdapter
             {
                 if (unresolvedPaths.Any(pathInfo => _identityResolver.IsLegacySafLocator(pathInfo.Path)))
                 {
-                    _catalog.Log("REMOTE LIBRARY ERROR: a saved KiwaSync SAF root could not be mapped; reselect the source from the KiwaSync picker.");
+                    KiwaFishDiagnostics.Append(_context, "REMOTE LIBRARY ERROR: a saved KiwaSync SAF root could not be mapped; reselect the source from the KiwaSync picker.");
                     throw new IOException("A saved KiwaSync source could not be migrated. Reselect that source from the KiwaSync picker.");
                 }
 
-                _catalog.Log("REMOTE LIBRARY ERROR: a collection contains both local and remote roots; preserving cached items.");
+                KiwaFishDiagnostics.Append(_context, "REMOTE LIBRARY ERROR: a collection contains both local and remote roots; preserving cached items.");
                 throw new IOException("Remote and local media paths cannot be mixed in one Jellyfin library.");
             }
 
