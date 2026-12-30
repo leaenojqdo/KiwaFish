@@ -267,28 +267,6 @@ index 0000000000..0000000000 100644
              {
                  return _cachedTask;
 
-diff --git a/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs b/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
-index 0000000000..0000000000 100644
---- a/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
-+++ b/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
-@@ -126,4 +126,4 @@
--            if (!item.IsFileProtocol)
-+            if (!item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
-             {
-                 return false;
-             }
-
-diff --git a/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs b/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
-index 0000000000..0000000000 100644
---- a/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
-+++ b/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
-@@ -148,4 +148,4 @@
--            if (!item.IsFileProtocol)
-+            if (!item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
-             {
-                 return false;
-             }
-
 diff --git a/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs b/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs
 index 0000000000..0000000000 100644
 --- a/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs
@@ -325,7 +303,13 @@ index 0000000000..0000000000 100644
 +                    ? MediaProtocol.File
 +                    : item.PathProtocol ?? MediaProtocol.File,
              };
-diff --git a/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs b/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
+@@ -126,4 +128,4 @@
+-            if (!item.IsFileProtocol)
++            if (!item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
++            {
++                return false;
++            }
++diff --git a/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs b/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
 index 0000000000..0000000000 100644
 --- a/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
 +++ b/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
