@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000000..c92f4a7a11
 --- /dev/null
 +++ b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,31 @@
 +using System;
 +using System.Collections.Generic;
 +using System.IO;
@@ -99,7 +99,7 @@ diff --git a/Emby.Server.Implementations/Library/MediaSourceManager.cs b/Emby.Se
 index 0000000000..0000000000 100644
 --- a/Emby.Server.Implementations/Library/MediaSourceManager.cs
 +++ b/Emby.Server.Implementations/Library/MediaSourceManager.cs
-@@ -179,6 +179,15 @@
+@@ -179,6 +179,16 @@
              var mediaSources = GetStaticMediaSources(item, enablePathSubstitution, user);
              ResolveSymlinkPaths(mediaSources, enablePathSubstitution);
  
@@ -116,7 +116,7 @@ index 0000000000..0000000000 100644
              // If file is strm or main media stream is missing, force a metadata refresh with remote probing
              if (allowMediaProbe && mediaSources[0].Type != MediaSourceType.Placeholder
                  && (item.Path.EndsWith(".strm", StringComparison.OrdinalIgnoreCase)
-@@ -383,6 +392,12 @@
+@@ -383,4 +392,9 @@
          {
              ArgumentNullException.ThrowIfNull(item);
  
