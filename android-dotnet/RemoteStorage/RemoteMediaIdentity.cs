@@ -43,6 +43,40 @@ internal readonly record struct RemoteMediaIdentity
         return $"kiwafish://remote/{ServerId}/{payload}";
     }
 
+    /// <summary>
+    /// Reads the previous /kiwafish-remote/{serverId}/{relativePath} locator so
+    /// existing Jellyfin libraries can be migrated to the opaque identity format.
+    /// </summary>
+    public static bool TryParseLegacyVirtualPath(string? value, out RemoteMediaIdentity identity)
+    {
+        identity = default;
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+
+        var normalized = value.Replace('\\', '/');
+        while (normalized.Contains("//", StringComparison.Ordinal))
+            normalized = normalized.Replace("//", "/", StringComparison.Ordinal);
+        normalized = normalized.Trim('/');
+
+        var segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length < 2 || !string.Equals(segments[0], "kiwafish-remote", StringComparison.Ordinal))
+            return false;
+
+        try
+        {
+            var relativePath = segments.Length == 2 ? string.Empty : string.Join('/', segments.Skip(2));
+            identity = new RemoteMediaIdentity(segments[1], relativePath);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    public static bool TryParseAny(string? value, out RemoteMediaIdentity identity) =>
+        TryParse(value, out identity) || TryParseLegacyVirtualPath(value, out identity);
+
     public static bool TryParse(string? value, out RemoteMediaIdentity identity)
     {
         identity = default;
