@@ -161,16 +161,7 @@ index 626bc0d5a1..626bc0d5a1 100644
 +
                  // The getter delegates to physical folders, so invalidate their caches.
                  foreach (var folder in GetPhysicalFolders(true))
-@@ -206,6 +211,11 @@
-         public override bool RequiresRefresh()
-         {
-+            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
-+            {
-+                return base.RequiresRefresh() || _requiresRefresh;
-+            }
-+
-             var changed = base.RequiresRefresh() || _requiresRefresh;
-@@ -153,6 +163,13 @@
+@@ -201,4 +201,12 @@
          protected override FileSystemMetadata[] GetFileSystemChildren(IDirectoryService directoryService)
          {
              return CreateResolveArgs(directoryService, true).FileSystemChildren;
@@ -183,7 +174,16 @@ index 626bc0d5a1..626bc0d5a1 100644
 +                    ?? throw new IOException("Remote collection catalogue provider is not installed.");
 +            return base.GetNonCachedChildren(directoryService);
 +        }
-@@ -344,7 +356,12 @@
+@@ -206,3 +219,8 @@
+         public override bool RequiresRefresh()
+         {
++            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
++            {
++                return base.RequiresRefresh() || _requiresRefresh;
++            }
++
+             var changed = base.RequiresRefresh() || _requiresRefresh;
+@@ -344,7 +362,11 @@
          protected override Task ValidateChildrenInternal(IProgress<double> progress, bool recursive, bool refreshChildMetadata, bool allowRemoveRoot, MetadataRefreshOptions refreshOptions, IDirectoryService directoryService, CancellationToken cancellationToken)
          {
 +            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
