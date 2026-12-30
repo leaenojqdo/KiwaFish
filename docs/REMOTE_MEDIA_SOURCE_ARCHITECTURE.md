@@ -1,6 +1,6 @@
 # ADR: abandonar el filesystem virtual y adoptar fuentes multimedia remotas de primera clase
 
-- Estado: aceptada como dirección arquitectónica; implementación pendiente.
+- Estado: implementación en curso; contratos y parches de integración publicados, todavía sin compilación nueva ni validación extremo a extremo en dispositivo.
 - Fecha: 2026-12-30.
 - Alcance: Jellyfin Server integrado en KiwaFish y fuentes HTTP/WebDAV gestionadas por KiwaSync.
 
@@ -8,7 +8,7 @@
 
 KiwaFish dejará de presentar los servidores KiwaSync como directorios locales mediante rutas sintéticas y un decorador de `IFileSystem`.
 
-No se añadirán nuevas funciones a `RemoteAwareFileSystem`, `ExternalStorageHooks` ni al selector que inyecta `/kiwafish-remote/<serverId>/...` en las ubicaciones físicas de Jellyfin. Esa integración queda congelada como implementación heredada hasta que exista un reemplazo funcional.
+Se elimina `RemoteAwareFileSystem`, la ruta `/kiwafish-remote/<serverId>/...` y el decorador de `IFileSystem`. `ExternalStorageHooks` se conserva reducido a dos límites de contenido: abrir un stream remoto y resolver la identidad opaca a una URL loopback para FFmpeg/FFprobe. El selector escribe una identidad de catálogo, no una carpeta ficticia.
 
 La solución objetivo es una **fuente multimedia remota de primera clase**. Jellyfin debe saber que un elemento procede de un proveedor remoto y solicitarle explícitamente enumeración, metadatos, lectura y reproducción. No debe inferir que el elemento es un archivo del almacenamiento Android.
 
@@ -71,7 +71,7 @@ El diseño debe separar explícitamente:
 - estado de disponibilidad del origen;
 - información de reproducción/lectura resuelta en tiempo de uso.
 
-No se usará `BaseItem.Path` como un falso path Android. Si alguna API upstream exige una cadena locator, será un identificador opaco con esquema propio y solo podrá ser consumido por el resolver del proveedor, nunca por `System.IO`, `Directory.Exists` ni `PhysicalFileResult`.
+No se usará `BaseItem.Path` como un falso path Android. Cuando Jellyfin necesita su campo `Path`, se almacena el locator opaco `kiwafish://remote/...`; solo los hooks del proveedor pueden interpretarlo. Nunca se debe pasar a `System.IO`, `Directory.Exists`, resolución de symlinks ni `PhysicalFileResult`.
 
 ## KiwaSync
 
@@ -95,6 +95,20 @@ No se eliminará SAF de KiwaSync. La decisión es retirar SAF y la emulación de
 
 El escáner nuevo podría ofrecer el punto de extensión adecuado si se integra en upstream; aun así, debe comprobarse que su contrato admite elementos con contenido remoto sin exigir una ruta local. Si no lo hace, KiwaFish implementará los puntos de extensión equivalentes en su revisión fijada.
 
+## Estado de implementación (2026-12-30)
+
+Ya están publicados en `main` estos componentes:
+
+- `RemoteMediaIdentity`: identidad canónica `kiwafish://remote/<serverId>/<base64url-relative-key>`; el ID del servidor no depende del nombre visible, URL ni credenciales.
+- `RemoteServerCatalog : IRemoteMediaCatalog`: IPC de KiwaSync para descubrir fuentes, paginar hijos, consultar atributos y abrir streams Range. Los fallos del proveedor se propagan como I/O y no como directorios vacíos.
+- `RemoteMediaLibraryAdapter`: crea elementos Jellyfin `Movie`, `Audio` y `Folder` con IDs deterministas. La raíz `CollectionFolder` lee los roots remotos desde `LibraryOptions.PathInfos`; los elementos se guardan como hijos reales de la colección.
+- Parches Jellyfin para `Folder`, `CollectionFolder`, `MediaSourceManager`, `MetadataService`, `EnvironmentController` y `LibraryManager`. El análisis de reproducción usa FFprobe sobre el URL loopback resuelto desde el locator; la reproducción directa abre el stream remoto Range.
+- `RemoteMediaStreamHooks`: reemplaza el decorador del filesystem por apertura/resolución de streams. La antigua clase `RemoteAwareFileSystem` y los parches antiguos `0010`/ `0012` fueron retirados.
+
+**Restricción explícita de la primera integración:** una biblioteca Jellyfin debe contener roots locales o roots remotos, no ambos mezclados. Se pueden configurar varios roots remotos en una misma biblioteca. Se rechaza una mezcla porque el flujo estándar de `CollectionFolder` no puede enumerar simultáneamente ambos tipos sin un adaptador adicional.
+
+**Pendiente de validar:** aplicar los parches al checkout exacto de Jellyfin 12.4, compilar el host Android, instalarlo y comprobar en el Moto E32 el alta de una biblioteca remota, escaneo recursivo, metadatos/imágenes, persistencia tras reinicio, seek Range, Direct Play y transcodificación. Los tests actuales son contratos estáticos; no sustituyen esas pruebas funcionales. No se ha lanzado GitHub Actions.
+
 ## Fases y criterios de salida
 
 ### Fase A — Contrato y mapa de dependencias
@@ -104,7 +118,7 @@ El escáner nuevo podría ofrecer el punto de extensión adecuado si se integra 
 
 ### Fase B — Integración vertical mínima
 Una fuente de prueba debe poder:
-- aparecer como origen seleccionable sin entrar en el selector de carpetas físicas;
+- aparecer en el selector KiwaSync integrado en el campo de ubicación de biblioteca de Jellyfin; el campo guarda el locator opaco y la enumeración la realiza `CollectionFolder`, no el filesystem;
 - enumerar un único directorio remoto;
 - identificar una película;
 - obtener duración, streams y códecs mediante FFprobe;
