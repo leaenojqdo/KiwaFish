@@ -35,6 +35,7 @@ ALLOWED_FILES=(
   engine/patches/0015-remote-library-path-validation.patch
   engine/patches/README.md
   scripts/apply-jellyfin-android-patches.sh
+  scripts/adapt-jellyfin-patches-by-sha.sh
   tests/verify_remote_storage_contracts.py
   tests/RemoteMediaIdentity.ContractTests.csproj
   tests/RemoteMediaIdentityContractTests.cs
