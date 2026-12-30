@@ -12,7 +12,7 @@ Los parches activos se aplican únicamente al checkout efímero del Jellyfin fij
 8. `0009-android-remote-stream-hooks.patch` — añade únicamente dos límites de stream: resolver una identidad remota a URL HTTP Range para FFmpeg/FFprobe y abrir un stream seekable para respuestas directas/subtítulos. No modifica `IFileSystem` ni `ApplicationHost`.
 9. `0011-android-serilog-assembly-resolution.patch` — pasa a Serilog `ConfigurationReaderOptions` con los ensamblados de sinks/enrichers cargados explícitamente, evitando la detección automática mediante el `DependencyContext` del host Android.
 10. `0013-jellyfin-remote-media-diagnostics.patch` — registra resultados técnicos de FFprobe remoto y redacta el token del puente antes de registrar argumentos o errores.
-11. `0014-first-class-remote-library-hooks.patch` — integra el catálogo remoto en `Folder` y `CollectionFolder`, crea elementos Jellyfin persistibles, conecta fuentes de reproducción y FFprobe, y evita que el metadata service trate identidades remotas como rutas locales.
+11. `0014-first-class-remote-library-hooks.patch` — integra el catálogo remoto en `Folder` y `CollectionFolder`, crea elementos Jellyfin persistibles, conecta fuentes de reproducción y FFprobe, evita que el metadata service trate identidades remotas como rutas locales y exige opt-in del host para permitir transcodificación remota.
 12. `0015-remote-library-path-validation.patch` — valida roots remotos mediante el catálogo, evita shortcuts/sincronización de ubicaciones locales y rechaza mezclar roots locales y remotos en una misma biblioteca.
 
 ## Arquitectura resultante
@@ -20,8 +20,8 @@ Los parches activos se aplican únicamente al checkout efímero del Jellyfin fij
 - KiwaSync conserva el catálogo, los servidores HTTP/WebDAV, las credenciales y el transporte Range.
 - KiwaFish asigna a cada elemento una identidad opaca `kiwafish://remote/...`; no crea una carpeta local ficticia ni depende de SAF.
 - Jellyfin enumera los roots desde `CollectionFolder` y persiste elementos `Movie`, `Audio` y `Folder` con IDs deterministas.
-- La reproducción directa abre el stream remoto Range. FFprobe y FFmpeg reciben una URL loopback efímera mediante el hook de entrada nativa.
-- Los fallos de IPC/servidor remoto se propagan como errores de I/O para que una caída temporal no se interprete como una biblioteca vacía y no borre elementos persistidos.
+- Direct Play y Direct Stream quedan disponibles por defecto; la transcodificación remota solo se permite si el usuario activa la opción de KiwaFish. La reproducción directa abre el stream remoto Range. FFprobe y FFmpeg reciben una URL loopback efímera mediante el hook de entrada nativa.
+- Los locators `/kiwafish-remote/...` y `/kiwafish-saf/...` anteriores se migran al identificador opaco cuando puede recuperarse su identidad; el registro SAF se lee solo para esa migración y nunca se usa para abrir contenido. Los fallos de IPC/servidor remoto se propagan como errores de I/O para que una caída temporal no se interprete como una biblioteca vacía y no borre elementos persistidos.
 
 ### Nota sobre `0001-decouple-aspnetcore-android.patch`
 
