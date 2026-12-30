@@ -161,7 +161,7 @@ index 626bc0d5a1..626bc0d5a1 100644
 +
                  // The getter delegates to physical folders, so invalidate their caches.
                  foreach (var folder in GetPhysicalFolders(true))
-@@ -201,4 +201,12 @@
+@@ -201,4 +206,12 @@
          protected override FileSystemMetadata[] GetFileSystemChildren(IDirectoryService directoryService)
          {
              return CreateResolveArgs(directoryService, true).FileSystemChildren;
