@@ -86,6 +86,9 @@ checks = {
         "kiwafish://remote/" in identity
         and "Convert.ToBase64String" in identity
         and "TryParse(string? value" in identity
+        and "TryParseLegacyVirtualPath" in identity
+        and "TryParseAny" in identity
+        and "kiwafish-remote" in identity
         and "Path.GetFullPath" not in identity
         and "using System.IO;" not in identity
     ),
@@ -151,6 +154,8 @@ checks = {
         and "catch (IOException ex)" in adapter
         and "cachedItemsPreserved={cached.Length}" in adapter
         and "GetTopLevelRemoteRoots(collectionFolder)" in adapter
+        and "SaveLibraryOptions(folder.Path, options)" in adapter
+        and "TryParseLegacyVirtualPath(pathInfo.Path, out identity)" in adapter
         and "return paths.Any(pathInfo => RemoteMediaIdentity.TryParse(pathInfo.Path, out _))" in adapter
         and "a collection contains both local and remote roots" in adapter
         and "root.RelativePath.StartsWith(other.RelativePath + \"/\", StringComparison.Ordinal)" in adapter
@@ -168,6 +173,7 @@ checks = {
     "stream hooks open remote identities directly and resolve FFmpeg inputs to Range URLs": (
         "ExternalStorageHooks.OpenReadStream = path" in stream_hooks
         and "catalog.OpenRead(identity)" in stream_hooks
+        and "TryParseAny(path, out var identity)" in stream_hooks
         and "ExternalStorageHooks.ResolveNativeInputUrl = path" in stream_hooks
         and "bridge.BuildPlaybackUrl(identity.ServerId, identity.RelativePath)" in stream_hooks
         and "RemoteAwareFileSystem" not in stream_hooks
