@@ -49,7 +49,7 @@ def valid_unified_patch_hunks(patch: str) -> bool:
         if line.startswith("@@"):
             if not finish():
                 return False
-            match = re.match(r"^@@ -([0-9]+)(?:,([0-9]+))? \\+([0-9]+)(?:,([0-9]+))? @@", line)
+            match = re.match(r"^@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@", line)
             if match is None:
                 return False
             expected_old = int(match.group(2) or "1")
@@ -216,7 +216,7 @@ checks = {
     ),
     "build workflow remains manual-only": (
         "workflow_dispatch:" in workflow
-        and "on:\\n  push:" not in workflow
+        and "on:\n  push:" not in workflow
     ),
 }
 
