@@ -19,7 +19,7 @@ internal static class RemoteMediaStreamHooks
     {
         ExternalStorageHooks.ResolveNativeInputUrl = path =>
         {
-            if (!RemoteMediaIdentity.TryParse(path, out var identity) || identity.RelativePath.Length == 0)
+            if (!RemoteMediaIdentity.TryParseAny(path, out var identity) || identity.RelativePath.Length == 0)
                 return null;
 
             catalog.Log($"REMOTE NATIVE INPUT resolved source={identity.ServerId} mode=loopback-range");
@@ -28,7 +28,7 @@ internal static class RemoteMediaStreamHooks
 
         ExternalStorageHooks.OpenReadStream = path =>
         {
-            if (!RemoteMediaIdentity.TryParse(path, out var identity) || identity.RelativePath.Length == 0)
+            if (!RemoteMediaIdentity.TryParseAny(path, out var identity) || identity.RelativePath.Length == 0)
                 return null;
 
             return catalog.OpenRead(identity);
