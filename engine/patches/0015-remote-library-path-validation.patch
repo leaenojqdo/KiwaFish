@@ -2,40 +2,48 @@ diff --git a/Emby.Server.Implementations/Library/LibraryManager.cs b/Emby.Server
 index 0000000000..0000000000 100644
 --- a/Emby.Server.Implementations/Library/LibraryManager.cs
 +++ b/Emby.Server.Implementations/Library/LibraryManager.cs
-@@ -3828,5 +3828,8 @@
+@@ -3828,5 +3828,12 @@
              var mediaPathInfos = options.PathInfos;
              if (mediaPathInfos is not null)
              {
--                var invalidpath = mediaPathInfos.FirstOrDefault(i => !Directory.Exists(i.Path));
-+                var invalidpath = mediaPathInfos.FirstOrDefault(i =>
-+                    MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(i.Path) == true
-+                        ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(i.Path) != true
-+                        : !_fileSystem.DirectoryExists(i.Path));
++                var remotePathCount = mediaPathInfos.Count(i =>
++                    MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(i.Path) == true);
++                if (remotePathCount > 0 && remotePathCount != mediaPathInfos.Length)
++                    throw new ArgumentException("Remote and local media paths cannot be mixed in one Jellyfin library.");
++
+                 var invalidpath = mediaPathInfos.FirstOrDefault(i =>
+                     MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(i.Path) == true
+                         ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(i.Path) != true
+                         : !_fileSystem.DirectoryExists(i.Path));
                  if (invalidpath is not null)
-@@ -3962,8 +3965,10 @@
+@@ -3962,8 +3969,10 @@
              if (string.IsNullOrWhiteSpace(path))
              {
                  throw new ArgumentException(nameof(path));
              }
  
--            if (!Directory.Exists(path))
-+            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true
-+                ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(path) != true
-+                : !_fileSystem.DirectoryExists(path))
+             if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true
+                 ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(path) != true
+                 : !_fileSystem.DirectoryExists(path))
              {
                  throw new FileNotFoundException("The path does not exist.");
-
-@@ -3973,7 +3978,8 @@
+@@ -3973,7 +3982,14 @@
              var virtualFolderPath = FileSystemHelper.GetChildPath(rootFolderPath, virtualFolderName)
                  ?? throw new FileNotFoundException(
                      string.Format(CultureInfo.InvariantCulture, "The media collection {0} does not exist", virtualFolderName));
  
--            CreateShortcut(virtualFolderPath, pathInfo);
-+            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) != true)
-+                CreateShortcut(virtualFolderPath, pathInfo);
++            var configuredPaths = CollectionFolder.GetLibraryOptions(virtualFolderPath).PathInfos;
++            var hasRemotePath = configuredPaths.Any(i =>
++                MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(i.Path) == true);
++            var isRemotePath = MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true;
++            if (configuredPaths.Length > 0 && hasRemotePath != isRemotePath)
++                throw new ArgumentException("Remote and local media paths cannot be mixed in one Jellyfin library.");
++
+             if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) != true)
+                 CreateShortcut(virtualFolderPath, pathInfo);
  
              if (saveLibraryOptions)
-@@ -3983,5 +3989,6 @@
+@@ -3983,5 +3999,6 @@
                  libraryOptions.PathInfos = [.. libraryOptions.PathInfos, pathInfo];
  
 -                SyncLibraryOptionsToLocations(virtualFolderPath, libraryOptions);
