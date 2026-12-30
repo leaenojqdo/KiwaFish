@@ -134,7 +134,10 @@ internal sealed class RemoteServerCatalog : IRemoteMediaCatalog
     // Provider-neutral adapter used by the new Jellyfin remote-library pipeline.
     // The legacy path adapter remains temporarily behind this boundary until the
     // Jellyfin core scanner/playback hooks are migrated in the following patch set.
-    public IReadOnlyList<RemoteServerInfo> GetSources(bool forceRefresh = false) => GetServers(forceRefresh);
+    public IReadOnlyList<RemoteMediaSourceDescriptor> GetSources(bool forceRefresh = false) =>
+        GetServers(forceRefresh)
+            .Select(server => new RemoteMediaSourceDescriptor(server.Id, server.Name, server.Protocol, server.IsActive))
+            .ToArray();
 
     public IReadOnlyList<RemoteMediaEntry> GetChildren(
         RemoteMediaIdentity directory,
