@@ -125,6 +125,7 @@ grep -Fq 'AllowRemoteTranscoding' "${UPSTREAM_DIR}/MediaBrowser.Controller/Entit
 grep -Fq 'AllowRemoteTranscoding?.Invoke() == true' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs"
+grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs"
 grep -Fq 'RemoteLibraryHooks.GetMediaSources?.Invoke(item)' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
 grep -Fq 'AddMediaInfoWithProbe(mediaSources[0]' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemotePath?.Invoke(source.Path) != true' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
