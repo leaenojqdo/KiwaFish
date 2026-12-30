@@ -98,7 +98,10 @@ internal sealed class RemoteAwareFileSystem : IFileSystem
 
         try
         {
-            return ToMetadata(_remote.ResolveDocument(normalized));
+            var document = _remote.ResolveDocument(normalized);
+            var metadata = ToMetadata(document);
+            _remote.Log($"remote FS stat path='{normalized}' exists={metadata.Exists} directory={metadata.IsDirectory} lengthKnown={metadata.LengthIsKnown} length={metadata.Length}");
+            return metadata;
         }
         catch (FileNotFoundException)
         {
@@ -269,8 +272,9 @@ internal sealed class RemoteAwareFileSystem : IFileSystem
                 }
             }
             var dirs = results.Count(x => x.IsDirectory);
-            if (recursive || timer.ElapsedMilliseconds >= 250 || results.Count >= 500)
-                _remote.Log($"remote FS entries path='{normalized}' recursive={recursive} elapsedMs={timer.ElapsedMilliseconds} total={results.Count} dirs={dirs} files={results.Count - dirs}");
+            // Always record successful listings, including small and fast folders.
+            // The previous threshold hid the exact case expected for a small movie library.
+            _remote.Log($"remote FS entries path='{normalized}' recursive={recursive} elapsedMs={timer.ElapsedMilliseconds} total={results.Count} dirs={dirs} files={results.Count - dirs}");
             return results;
         }
         catch (Exception ex)
