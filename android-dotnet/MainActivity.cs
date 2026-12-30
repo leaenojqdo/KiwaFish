@@ -80,6 +80,28 @@ public sealed class MainActivity : Activity
         _remoteSummary = new TextView(this) { Text = "Servidores HTTP/WebDAV de KiwaSync: consultando…", TextSize = 13 };
         layout.AddView(_remoteSummary);
 
+        var remoteTranscoding = new Switch(this)
+        {
+            Text = "Permitir transcodificación remota",
+            Checked = RemotePlaybackSettings.IsTranscodingEnabled(this)
+        };
+        remoteTranscoding.CheckedChange += (_, args) =>
+        {
+            RemotePlaybackSettings.SetTranscodingEnabled(this, args.IsChecked);
+            Toast.MakeText(
+                this,
+                args.IsChecked
+                    ? "Transcodificación remota activada. FFmpeg podrá usar CPU y memoria."
+                    : "Transcodificación remota desactivada. Se prioriza Direct Play.",
+                ToastLength.Short)?.Show();
+        };
+        layout.AddView(remoteTranscoding);
+        layout.AddView(new TextView(this)
+        {
+            Text = "Desactivada por defecto. Actívala solo si necesitas convertir un vídeo que el reproductor no pueda reproducir directamente.",
+            TextSize = 12
+        });
+
         var shareDiagnostics = new Button(this) { Text = "Compartir diagnóstico" };
         shareDiagnostics.Click += (_, _) =>
         {
