@@ -41,18 +41,22 @@ No se debe copiar el prototipo Kotlin al APK ni crear un segundo Jellyfin host. 
 
 ## Fuentes multimedia remotas y KiwaSync
 
-**La arquitectura de filesystem virtual está en retirada y ya no es el diseño objetivo.** Las versiones previas usaron `/kiwafish-remote/<serverId>/...`, `RemoteAwareFileSystem` y hooks sobre `IFileSystem` para hacer que Jellyfin tratara una fuente HTTP/WebDAV como una carpeta. Ese enfoque no consiguió completar el escaneo de bibliotecas en el dispositivo y no debe ampliarse con más excepciones.
+La implementación anterior que representaba WebDAV/HTTP como un filesystem virtual se está retirando. **El decorador `RemoteAwareFileSystem` y las rutas `/kiwafish-remote/...` ya no forman parte del host activo ni de la secuencia de parches.** KiwaFish conserva únicamente dos hooks de stream para que Jellyfin pueda abrir contenido remoto con rangos y resolver la entrada de FFmpeg/FFprobe; no hay decorador de `IFileSystem`.
 
-La dirección aprobada es integrar fuentes multimedia remotas como elementos de primera clase: catálogo, identidad, enumeración, lectura, análisis, persistencia y reproducción mediante un contrato explícito de proveedor. La identidad se basa en el ID persistente del servidor y una clave relativa del elemento, nunca en su nombre visible, endpoint o credenciales. No se usará `BaseItem.Path` como una ruta física ficticia.
+La nueva integración en curso ya incluye:
 
-- Decisión y diseño: [REMOTE_MEDIA_SOURCE_ARCHITECTURE.md](docs/REMOTE_MEDIA_SOURCE_ARCHITECTURE.md).
-- La integración virtual actual permanece temporalmente en el código para no dejar el proyecto sin compilar; está congelada y no se considera funcional.
-- KiwaSync conserva su DocumentsProvider SAF para las demás aplicaciones Android. KiwaFish usa IPC privado para hablar con KiwaSync, pero el contrato deberá evolucionar hacia fuentes y elementos remotos, no hacia rutas de carpetas.
-- El puente HTTP Range y el cliente WebDAV/HTTP podrán reutilizarse si cumplen el contrato nuevo; no se conservará la emulación de filesystem por el mero hecho de que esas piezas ya existan.
-- La retirada de `RemoteAwareFileSystem`, `ExternalStorageHooks`, los parches de rutas virtuales y el selector `+ Remoto` se hará después de validar una integración vertical real, no antes de tener un reemplazo que compile y funcione.
+- Identidad opaca y estable `kiwafish://remote/<serverId>/<relativeKey>`, independiente del nombre visible, endpoint y credenciales del servidor.
+- Catálogo `IRemoteMediaCatalog` conectado al IPC de KiwaSync, con paginación, validación de rutas y errores de proveedor que no se convierten en directorios vacíos.
+- Adaptador que crea elementos Jellyfin `Movie`, `Audio` y `Folder` con IDs deterministas. La raíz `CollectionFolder` enumera las ubicaciones remotas desde `LibraryOptions.PathInfos` y persiste los elementos como hijos reales.
+- Fuente de reproducción Jellyfin que conserva la identidad opaca; FFprobe/FFmpeg reciben una URL loopback efímera y la reproducción directa abre el stream HTTP/WebDAV mediante Range.
+- Validación de roots remotos en Jellyfin sin crear shortcuts locales. Por ahora, una biblioteca debe contener roots locales o roots remotos, no una mezcla de ambos.
 
-No declarar escaneo, metadatos, Direct Play, seek ni transcodificación remota como confirmados hasta completar pruebas de extremo a extremo en el teléfono.
- 
+KiwaSync conserva su DocumentsProvider SAF para otras aplicaciones Android. KiwaFish usa el IPC privado de KiwaSync; no solicita grants SAF ni necesita presentar las fuentes remotas como directorios Android.
+
+**Estado de validación:** el código y los parches están publicados, pero esta revisión todavía no tiene una compilación nueva ni una prueba de extremo a extremo en el Moto E32. Los contratos estáticos se han ampliado para cubrir la integración de `Folder`, `CollectionFolder`, metadatos y reproducción; no se deben confundir esas comprobaciones con una prueba funcional.
+
+- Diseño y mapa de dependencias: [REMOTE_MEDIA_SOURCE_ARCHITECTURE.md](docs/REMOTE_MEDIA_SOURCE_ARCHITECTURE.md).
+- La próxima compilación debe iniciarse manualmente después de revisar el conjunto completo de cambios. No se ha iniciado una Actions run.
 ## Construcción
 
 El workflow integrado compila Jellyfin Server/Web 12.4 y el host Android ARM64. Los submódulos deben estar fijados según `upstream/LOCK.json`. No se debe lanzar una Actions run para probar hipótesis pequeñas: primero revisar el código y los gates previsibles, y luego realizar una única compilación deliberada.
