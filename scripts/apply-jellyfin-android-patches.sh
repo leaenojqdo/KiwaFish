@@ -127,6 +127,7 @@ grep -Fq 'public static class RemoteLibraryHooks' "${UPSTREAM_DIR}/MediaBrowser.
 grep -Fq 'RemoteLibraryHooks.GetMediaSources?.Invoke(item)' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
 grep -Fq 'AddMediaInfoWithProbe(mediaSources[0]' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemotePath?.Invoke(source.Path) != true' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
+grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/Manager/MetadataService.cs"
 grep -Fq 'RedactRemoteBridgeToken(args)' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 grep -Fq 'FFprobe metadata for {PrimaryPath}' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 if grep -Fq 'mediaPathInfos.FirstOrDefault(i => !Directory.Exists(i.Path))' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"; then
