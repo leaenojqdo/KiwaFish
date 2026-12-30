@@ -13,6 +13,8 @@ def read(path: str) -> str:
 identity = read("android-dotnet/RemoteStorage/RemoteMediaIdentity.cs")
 identity_resolver = read("android-dotnet/RemoteStorage/RemoteMediaIdentityResolver.cs")
 playback_settings = read("android-dotnet/RemoteStorage/RemotePlaybackSettings.cs")
+identity_tests = read("tests/RemoteMediaIdentityContractTests.cs")
+identity_test_project = read("tests/RemoteMediaIdentity.ContractTests.csproj")
 catalog = read("android-dotnet/RemoteStorage/RemoteServerCatalog.cs")
 adapter = read("android-dotnet/RemoteStorage/RemoteMediaLibraryAdapter.cs")
 stream_hooks = read("android-dotnet/RemoteStorage/RemoteMediaStreamHooks.cs")
@@ -93,6 +95,15 @@ checks = {
         and "kiwafish-remote" in identity
         and "Path.GetFullPath" not in identity
         and "using System.IO;" not in identity
+    ),
+    "remote identity has executable behavior tests wired into manual CI": (
+        "TestEmptyRoot" in identity_tests
+        and "TestUnicodePath" in identity_tests
+        and "TestLegacyVirtualPath" in identity_tests
+        and "TestUnsafePaths" in identity_tests
+        and "TargetFramework>net10.0" in identity_test_project
+        and "RemoteMediaIdentity.cs" in identity_test_project
+        and "dotnet run --project tests/RemoteMediaIdentity.ContractTests.csproj" in workflow
     ),
     "remote transcoding is explicitly opt-in while Direct Play remains enabled": (
         "RemotePlaybackSettings.IsTranscodingEnabled(_context)" in adapter
