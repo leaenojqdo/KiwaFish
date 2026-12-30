@@ -209,9 +209,8 @@ index 626bc0d5a1..626bc0d5a1 100644
 -        protected override Task ValidateChildrenInternal(IProgress<double> progress, bool recursive, bool refreshChildMetadata, bool allowRemoveRoot, MetadataRefreshOptions refreshOptions, IDirectoryService directoryService, CancellationToken cancellationToken)
 +        protected override async Task ValidateChildrenInternal(IProgress<double> progress, bool recursive, bool refreshChildMetadata, bool allowRemoveRoot, MetadataRefreshOptions refreshOptions, IDirectoryService directoryService, CancellationToken cancellationToken)
          {
-             if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
--                return base.ValidateChildrenInternal(progress, recursive, refreshChildMetadata, allowRemoveRoot, refreshOptions, directoryService, cancellationToken);
 -            return Task.CompletedTask;
++            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
 +            {
 +                await base.ValidateChildrenInternal(progress, recursive, refreshChildMetadata, allowRemoveRoot, refreshOptions, directoryService, cancellationToken).ConfigureAwait(false);
 +                PhysicalFolderIds = Array.Empty<Guid>();
@@ -220,14 +219,13 @@ index 626bc0d5a1..626bc0d5a1 100644
 +                _requiresRefresh = false;
 +                return;
 +            }
-+
 +            return;
          }
  
          public IEnumerable<BaseItem> GetActualChildren()
          {
-             if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
--                return GetCachedChildren();
+-            return GetPhysicalFolders(true).SelectMany(c => c.Children);
++            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
 +                return GetCachedChildren().Concat(GetPhysicalFolders(true).SelectMany(c => c.Children));
-             return GetPhysicalFolders(true).SelectMany(c => c.Children);
++            return GetPhysicalFolders(true).SelectMany(c => c.Children);
          }
