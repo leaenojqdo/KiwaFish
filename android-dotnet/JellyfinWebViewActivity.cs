@@ -8,8 +8,8 @@ namespace KiwaFish.AndroidHost;
 
 /// <summary>
 /// Hosts upstream Jellyfin Web locally and offers a native picker for active KiwaSync
-/// HTTP/WebDAV servers. The picker writes a stable virtual filesystem path into Jellyfin's
-/// own directory field; it does not request or retain Android storage permissions.
+/// HTTP/WebDAV servers. The picker writes an opaque KiwaSync catalogue identity into Jellyfin's
+/// library path field; it does not request or retain Android storage permissions.
 /// </summary>
 [Activity(Name = "kiwafish.androidhost.JellyfinWebViewActivity", Exported = false, Label = "KiwaFish Web")]
 public sealed class JellyfinWebViewActivity : Activity
@@ -112,16 +112,16 @@ public sealed class JellyfinWebViewActivity : Activity
         }
     }
 
-    private void InsertRemotePath(string virtualPath, string displayName)
+    private void InsertRemotePath(string remoteIdentity, string displayName)
     {
         _banner.Text = $"KiwaSync: {displayName}";
         var clipboard = (ClipboardManager?)GetSystemService(ClipboardService);
-        clipboard?.PrimaryClip = ClipData.NewPlainText("KiwaFish remote path", virtualPath);
+        clipboard?.PrimaryClip = ClipData.NewPlainText("KiwaFish remote source", remoteIdentity);
 
         try
         {
             _webView.EvaluateJavascript(
-                BuildRemoteSelectionScript(virtualPath),
+                BuildRemoteSelectionScript(remoteIdentity),
                 new RemoteJavascriptCallback(result =>
                 {
                     var inserted = string.Equals(result?.Trim('"'), "filled", StringComparison.Ordinal);
