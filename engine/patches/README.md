@@ -1,6 +1,6 @@
 # Parches de integración Android contra Jellyfin upstream
 
-Los parches activos se aplican únicamente al checkout efímero del Jellyfin fijado por SHA en `upstream/LOCK.json`. El orden de aplicación está definido en `scripts/apply-jellyfin-android-patches.sh`.
+Los parches activos se aplican únicamente al checkout efímero del Jellyfin fijado por SHA en `upstream/LOCK.json`. El orden de aplicación está definido en `scripts/apply-jellyfin-android-patches.sh`. Los parches antiguos `0010` (filesystem virtual) y `0012` (tamaño desconocido del filesystem virtual) fueron retirados.
 
 1. `0002-embedded-host-lifecycle.patch` — wrapper de ciclo de vida para el `Program` upstream.
 2. `0003-android-server-setup-template.patch` — ruta configurable del template de `SetupServer`.
@@ -9,11 +9,11 @@ Los parches activos se aplican únicamente al checkout efímero del Jellyfin fij
 5. `0006-android-host-lifetime.patch` — `IHostLifetime` no dependiente de `Console.CancelKeyPress` y `ApplicationKey` de Jellyfin.
 6. `0007-stop-embedded-setup-server.patch` — parada del `SetupServer` y comprobaciones de cancelación durante startup/migraciones.
 7. `0008-android-ffprobe-library-prefix.patch` — resuelve `libffmpeg.so` a `libffprobe.so` en Android.
-8. `0009-android-virtual-filesystem-hooks.patch` — conserva únicamente los dos límites de stream que necesita Jellyfin: resolver una identidad remota a URL HTTP Range para FFmpeg/FFprobe y abrir un stream seekable para respuestas directas/subtítulos. Los hooks de filesystem virtual introducidos históricamente en este parche se eliminan al final de la secuencia.
+8. `0009-android-remote-stream-hooks.patch` — añade únicamente dos límites de stream: resolver una identidad remota a URL HTTP Range para FFmpeg/FFprobe y abrir un stream seekable para respuestas directas/subtítulos. No modifica `IFileSystem` ni `ApplicationHost`.
 9. `0011-android-serilog-assembly-resolution.patch` — pasa a Serilog `ConfigurationReaderOptions` con los ensamblados de sinks/enrichers cargados explícitamente, evitando la detección automática mediante el `DependencyContext` del host Android.
 10. `0013-jellyfin-remote-media-diagnostics.patch` — registra resultados técnicos de FFprobe remoto y redacta el token del puente antes de registrar argumentos o errores.
 11. `0014-first-class-remote-library-hooks.patch` — integra el catálogo remoto en `Folder` y `CollectionFolder`, crea elementos Jellyfin persistibles, conecta fuentes de reproducción y FFprobe, y evita que el metadata service trate identidades remotas como rutas locales.
-12. `0015-retire-virtual-filesystem.patch` — retira el decorador `IFileSystem`, la validación de rutas virtuales y los shortcuts locales; valida los roots remotos mediante el proveedor de catálogo.
+12. `0015-remote-library-path-validation.patch` — valida roots remotos mediante el catálogo y evita crear shortcuts locales para identidades remotas.
 
 ## Arquitectura resultante
 
