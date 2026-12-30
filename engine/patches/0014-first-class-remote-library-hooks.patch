@@ -146,13 +146,15 @@ index 0000000000..0000000000 100644
 +                        source.SupportsDirectStream = SupportsDirectStream(source.Path, source.Protocol);
 +                        if (item.MediaType == MediaType.Audio)
 +                        {
-+                            source.SupportsTranscoding = user.HasPermission(PermissionKind.EnableAudioPlaybackTranscoding)
-+                            && MediaBrowser.Controller.Entities.RemoteLibraryHooks.AllowRemoteTranscoding?.Invoke() == true;
++                            source.SupportsTranscoding =
++                            user.HasPermission(PermissionKind.EnableAudioPlaybackTranscoding) &&
++                            MediaBrowser.Controller.Entities.RemoteLibraryHooks.AllowRemoteTranscoding?.Invoke() == true;
 +                        }
 +                        else if (item.MediaType == MediaType.Video)
 +                        {
-+                            source.SupportsTranscoding = user.HasPermission(PermissionKind.EnableVideoPlaybackTranscoding)
-+                            && MediaBrowser.Controller.Entities.RemoteLibraryHooks.AllowRemoteTranscoding?.Invoke() == true;
++                            source.SupportsTranscoding =
++                            user.HasPermission(PermissionKind.EnableVideoPlaybackTranscoding) &&
++                            MediaBrowser.Controller.Entities.RemoteLibraryHooks.AllowRemoteTranscoding?.Invoke() == true;
 +                            source.SupportsDirectStream = source.SupportsDirectStream && user.HasPermission(PermissionKind.EnablePlaybackRemuxing);
 +                        }
 +                    }
