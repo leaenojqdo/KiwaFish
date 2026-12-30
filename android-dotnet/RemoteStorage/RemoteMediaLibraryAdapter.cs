@@ -312,6 +312,8 @@ internal sealed class RemoteMediaLibraryAdapter
         item.Path = entry.Identity.ToUri();
         item.DateCreated = modified;
         item.DateModified = modified;
+        if (!entry.IsDirectory && entry.Size.HasValue)
+            item.Size = entry.Size.Value;
         if (item is Movie movie)
         {
             // Movie.GetLookupInfo normally derives its title from a local containing-folder path.
