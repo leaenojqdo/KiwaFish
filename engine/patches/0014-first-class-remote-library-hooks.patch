@@ -100,7 +100,7 @@ diff --git a/Emby.Server.Implementations/Library/MediaSourceManager.cs b/Emby.Se
 index 0000000000..0000000000 100644
 --- a/Emby.Server.Implementations/Library/MediaSourceManager.cs
 +++ b/Emby.Server.Implementations/Library/MediaSourceManager.cs
-@@ -179,6 +179,16 @@
+@@ -179,6 +179,22 @@
              var mediaSources = GetStaticMediaSources(item, enablePathSubstitution, user);
              ResolveSymlinkPaths(mediaSources, enablePathSubstitution);
  
