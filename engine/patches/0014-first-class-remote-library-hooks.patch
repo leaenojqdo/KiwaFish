@@ -106,14 +106,14 @@ index 0000000000..0000000000 100644
              var mediaSources = GetStaticMediaSources(item, enablePathSubstitution, user);
              ResolveSymlinkPaths(mediaSources, enablePathSubstitution);
  
-+            if (allowMediaProbe &&
-+                MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true &&
-+                mediaSources.Count > 0 &&
-+                mediaSources[0].MediaStreams.Count == 0)
++            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
 +            {
-+                await new LiveStreamHelper(_mediaEncoder, _logger, _appPaths)
-+                    .AddMediaInfoWithProbe(mediaSources[0], item.MediaType == MediaType.Audio, null, false, cancellationToken)
-+                    .ConfigureAwait(false);
++                if (allowMediaProbe && mediaSources.Count > 0 && mediaSources[0].MediaStreams.Count == 0)
++                {
++                    await new LiveStreamHelper(_mediaEncoder, _logger, _appPaths)
++                        .AddMediaInfoWithProbe(mediaSources[0], item.MediaType == MediaType.Audio, null, false, cancellationToken)
++                        .ConfigureAwait(false);
++                }
 +            }
 +            else
              // If file is strm or main media stream is missing, force a metadata refresh with remote probing
