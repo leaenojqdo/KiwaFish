@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000000..c92f4a7a11
 --- /dev/null
 +++ b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,34 @@
 +using System;
 +using System.Collections.Generic;
 +using System.IO;
@@ -22,7 +22,7 @@ index 0000000000..c92f4a7a11
 +
 +    /// <summary>Returns true when a folder is a remote catalogue folder.</summary>
 +    public static Func<Folder, bool>? IsRemoteFolder { get; set; }
-
++
 +    /// <summary>Returns true when a collection folder contains remote-only library roots.</summary>
 +    public static Func<CollectionFolder, bool>? IsRemoteCollectionFolder { get; set; }
 +
