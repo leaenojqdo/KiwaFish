@@ -185,6 +185,8 @@ checks = {
     "runtime registers remote library and stream adapters before Jellyfin starts": (
         "_remoteLibraryAdapter.Register()" in runtime
         and "RemoteMediaStreamHooks.Install" in runtime
+        and "RemoteMediaStreamHooks.Uninstall()" in runtime
+        and "_remoteLibraryAdapter?.Unregister()" in runtime
         and "RemoteAwareFileSystem" not in runtime
         and "RemoteLibraryHooks" in adapter
         and "Program.RunEmbeddedAsync(args, token)" in runtime
