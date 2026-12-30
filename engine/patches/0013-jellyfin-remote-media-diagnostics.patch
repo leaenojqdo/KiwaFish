@@ -39,7 +39,8 @@
                      throw new FfmpegException("ffprobe failed - streams and format are both null.");
                  }
  
-+                if (primaryPath.StartsWith("/kiwafish-remote/", StringComparison.Ordinal))
++                if (primaryPath.StartsWith("kiwafish://remote/", StringComparison.OrdinalIgnoreCase) ||
+                    primaryPath.Contains("/remote/", StringComparison.OrdinalIgnoreCase))
 +                {
 +                    var streamSummary = result.Streams is null
 +                        ? "none"
