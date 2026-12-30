@@ -205,17 +205,29 @@ index 626bc0d5a1..626bc0d5a1 100644
 +            }
 +
              var changed = base.RequiresRefresh() || _requiresRefresh;
-@@ -344,9 +363,13 @@
-         protected override Task ValidateChildrenInternal(IProgress<double> progress, bool recursive, bool refreshChildMetadata, bool allowRemoveRoot, MetadataRefreshOptions refreshOptions, IDirectoryService directoryService, CancellationToken cancellationToken)
+@@ -344,9 +363,20 @@
+-        protected override Task ValidateChildrenInternal(IProgress<double> progress, bool recursive, bool refreshChildMetadata, bool allowRemoveRoot, MetadataRefreshOptions refreshOptions, IDirectoryService directoryService, CancellationToken cancellationToken)
++        protected override async Task ValidateChildrenInternal(IProgress<double> progress, bool recursive, bool refreshChildMetadata, bool allowRemoveRoot, MetadataRefreshOptions refreshOptions, IDirectoryService directoryService, CancellationToken cancellationToken)
          {
-+            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
-+                return base.ValidateChildrenInternal(progress, recursive, refreshChildMetadata, allowRemoveRoot, refreshOptions, directoryService, cancellationToken);
-             return Task.CompletedTask;
+             if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
+-                return base.ValidateChildrenInternal(progress, recursive, refreshChildMetadata, allowRemoveRoot, refreshOptions, directoryService, cancellationToken);
+-            return Task.CompletedTask;
++            {
++                await base.ValidateChildrenInternal(progress, recursive, refreshChildMetadata, allowRemoveRoot, refreshOptions, directoryService, cancellationToken).ConfigureAwait(false);
++                PhysicalFolderIds = Array.Empty<Guid>();
++                PhysicalLocationsList = Array.Empty<string>();
++                LinkedChildren = [];
++                _requiresRefresh = false;
++                return;
++            }
++
++            return;
          }
  
          public IEnumerable<BaseItem> GetActualChildren()
          {
-+            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
-+                return GetCachedChildren();
+             if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
+-                return GetCachedChildren();
++                return GetCachedChildren().Concat(GetPhysicalFolders(true).SelectMany(c => c.Children));
              return GetPhysicalFolders(true).SelectMany(c => c.Children);
          }
