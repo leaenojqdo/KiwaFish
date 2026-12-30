@@ -21,6 +21,7 @@ ALLOWED_FILES=(
   android-dotnet/MainActivity.cs
   android-dotnet/RemoteStorage/README.md
   android-dotnet/RemoteStorage/RemoteMediaIdentity.cs
+  android-dotnet/RemoteStorage/RemoteMediaIdentityResolver.cs
   android-dotnet/RemoteStorage/RemoteMediaLibraryAdapter.cs
   android-dotnet/RemoteStorage/RemoteMediaStreamHooks.cs
   android-dotnet/RemoteStorage/RemoteServerCatalog.cs
