@@ -33,11 +33,11 @@ internal sealed class RemoteMediaIdentityResolver
         return TryParseLegacySafPath(path, out identity);
     }
 
-    public bool IsRemoteLocator(string? path)
-    {
-        if (TryParse(path, out _))
-            return true;
+    public bool IsRemoteLocator(string? path) =>
+        TryParse(path, out _) || IsLegacySafLocator(path);
 
+    public bool IsLegacySafLocator(string? path)
+    {
         if (string.IsNullOrWhiteSpace(path))
             return false;
 
