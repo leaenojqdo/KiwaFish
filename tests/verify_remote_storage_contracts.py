@@ -227,6 +227,11 @@ checks = {
         and "RemoteAwareFileSystem" not in stream_hooks
         and "FileSystemDecorator" not in stream_hooks
     ),
+    "remote FFprobe runs during initial library metadata refresh": (
+        "RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true" in library_patch
+        and library_patch.count("EnableRemoteContentProbe && !item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true") == 2
+        and "|| (!item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)" in library_patch
+    ),
     "FFmpeg Range bridge resolves opaque identities without virtual paths": (
         "new RemoteMediaIdentity(serverId, relativePath)" in bridge
         and "_provider.GetEntry(identity)" in bridge
