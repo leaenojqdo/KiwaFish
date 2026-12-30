@@ -31,6 +31,12 @@ workflow = read(".github/workflows/android-integrated-host.yml")
 
 
 def valid_unified_patch_hunks(patch: str) -> bool:
+    diff_paths = re.findall(r"^diff --git a/(.*?) b/(.*?)$", patch, re.MULTILINE)
+    if not diff_paths or any(old_path != new_path for old_path, new_path in diff_paths):
+        return False
+    if len({old_path for old_path, _ in diff_paths}) != len(diff_paths):
+        return False
+
     expected_old = expected_new = None
     seen_old = seen_new = 0
     has_context = False
