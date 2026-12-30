@@ -132,3 +132,13 @@ index 0000000000..0000000000 100644
 +            }
 +
              // Clients can ask for the sources of an item that has none (a container queued by mistake).
+diff --git a/MediaBrowser.Providers/Manager/MetadataService.cs b/MediaBrowser.Providers/Manager/MetadataService.cs
+index 0000000000..0000000000 100644
+--- a/MediaBrowser.Providers/Manager/MetadataService.cs
++++ b/MediaBrowser.Providers/Manager/MetadataService.cs
+@@ -373,3 +373,3 @@
+             // Cleanup extracted files if source file was modified
+             var itemPath = item.Path;
+-            if (!string.IsNullOrEmpty(itemPath))
++            if (!string.IsNullOrEmpty(itemPath) && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
+             {
