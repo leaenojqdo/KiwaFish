@@ -235,6 +235,20 @@ checks = {
         and "RedactRemoteBridgeToken(string.Format" in remote_patch
         and "RedactSafBridgeToken" not in remote_patch
     ),
+    "native adapter creates stable Jellyfin Movie, Audio and Folder entities": (
+        "RemoteLibraryHooks.GetChildren = GetChildren" in remote_library_adapter
+        and "new Movie()" in remote_library_adapter
+        and "new Audio()" in remote_library_adapter
+        and "new Folder()" in remote_library_adapter
+        and "CreateStableId(entry.Identity)" in remote_library_adapter
+        and "entry.Identity.ToUri()" in remote_library_adapter
+        and "new FileSystemMetadata" not in remote_library_adapter
+    ),
+    "remote folder scan failures propagate instead of becoming empty libraries": (
+        "throw new IOException" in remote_library_adapter
+        and "return children;" in remote_library_adapter
+        and "catch (IOException" not in remote_library_adapter
+    ),
     "Jellyfin core patch adds first-class remote library enumeration hooks": (
         valid_unified_patch_hunks(remote_library_patch)
         and "RemoteLibraryHooks.cs" in remote_library_patch
