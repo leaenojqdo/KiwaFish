@@ -168,8 +168,8 @@ checks = {
         and "cachedItemsPreserved={cached.Length}" in adapter
         and "GetTopLevelRemoteRoots(collectionFolder)" in adapter
         and "SaveLibraryOptions(folder.Path, options)" in adapter
-        and "TryParseLegacyVirtualPath(pathInfo.Path, out identity)" in adapter
-        and "return paths.Length > 0 && paths.Any(path => RemoteMediaIdentity.TryParseAny(path.Path, out _))" in adapter
+        and "_identityResolver.TryParse(pathInfo.Path, out identity)" in adapter
+        and "return paths.Length > 0 && paths.Any(path => _identityResolver.IsRemoteLocator(path.Path))" in adapter
         and "a collection contains both local and remote roots" in adapter
         and "root.RelativePath.StartsWith(other.RelativePath + \"/\", StringComparison.Ordinal)" in adapter
         and "RemoteLibraryHooks.GetChildren = GetChildren" in adapter
