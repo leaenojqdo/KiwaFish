@@ -116,6 +116,12 @@ index 0000000000..0000000000 100644
              // If file is strm or main media stream is missing, force a metadata refresh with remote probing
              if (allowMediaProbe && mediaSources[0].Type != MediaSourceType.Placeholder
                  && (item.Path.EndsWith(".strm", StringComparison.OrdinalIgnoreCase)
+@@ -348,3 +358,4 @@
+             foreach (var source in sources)
+             {
+                 if (source.Protocol == MediaProtocol.File
++                    && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(source.Path) != true
+                     && FileSystemHelper.ResolveLinkTarget(source.Path, returnFinalTarget: true) is { Exists: true } target)
 @@ -383,4 +392,9 @@
          {
              ArgumentNullException.ThrowIfNull(item);
