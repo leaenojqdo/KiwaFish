@@ -172,9 +172,17 @@ internal sealed class RemoteMediaLibraryAdapter
                     // Keep the last persisted children for this source only. A single
                     // offline KiwaSync server must not block healthy roots or delete its items.
                     var cached = collectionFolder.Children
-                        .Where(item => _identityResolver.TryParse(item.Path, out var itemIdentity) &&
-                            itemIdentity.ServerId == rootIdentity.ServerId &&
-                            IsDirectChildOfRoot(rootIdentity.RelativePath, itemIdentity.RelativePath))
+                        .Where(item =>
+                        {
+                            if (_identityResolver.TryParse(item.Path, out var itemIdentity))
+                                return itemIdentity.ServerId == rootIdentity.ServerId &&
+                                    IsDirectChildOfRoot(rootIdentity.RelativePath, itemIdentity.RelativePath);
+
+                            // If the old SAF registry is missing, its source association
+                            // cannot be recovered. Preserve those legacy entries until a
+                            // successful online scan can replace them safely.
+                            return _identityResolver.IsLegacySafLocator(item.Path);
+                        })
                         .ToArray();
                     combined.AddRange(cached);
                     KiwaFishDiagnostics.Append(
@@ -183,7 +191,7 @@ internal sealed class RemoteMediaLibraryAdapter
                 }
             }
 
-            return combined;
+            return combined.GroupBy(item => item.Id).Select(group => group.First()).ToArray();
         }
 
         if (!_identityResolver.TryParse(folder.Path, out var identity))
