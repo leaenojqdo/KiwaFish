@@ -1,6 +1,6 @@
 # Parches de integración Android contra Jellyfin upstream
 
-Los parches activos se aplican solo en el checkout efímero del submódulo pinned (`upstream/jellyfin`), en este orden:
+Los parches activos se aplican únicamente al checkout efímero del Jellyfin fijado por SHA en `upstream/LOCK.json`. El orden de aplicación está definido en `scripts/apply-jellyfin-android-patches.sh`.
 
 1. `0002-embedded-host-lifecycle.patch` — wrapper de ciclo de vida para el `Program` upstream.
 2. `0003-android-server-setup-template.patch` — ruta configurable del template de `SetupServer`.
@@ -9,11 +9,19 @@ Los parches activos se aplican solo en el checkout efímero del submódulo pinne
 5. `0006-android-host-lifetime.patch` — `IHostLifetime` no dependiente de `Console.CancelKeyPress` y `ApplicationKey` de Jellyfin.
 6. `0007-stop-embedded-setup-server.patch` — parada del `SetupServer` y comprobaciones de cancelación durante startup/migraciones.
 7. `0008-android-ffprobe-library-prefix.patch` — resuelve `libffmpeg.so` a `libffprobe.so` en Android.
-8. `0009-android-virtual-filesystem-hooks.patch` — añade `MediaBrowser.Model.IO.ExternalStorageHooks` y los puntos de enlace del filesystem virtual para `IFileSystem`, FFmpeg/FFprobe, Direct Play, subtítulos y `ValidatePath` (sin dependencias Android en upstream).
-9. `0010-virtual-library-path-validation.patch` — hace que `LibraryManager.AddVirtualFolder` y `AddMediaPathInternal` validen rutas virtuales con el mismo delegado de existencia virtual usado por `ValidatePath`; las rutas locales mantienen `IFileSystem.DirectoryExists`.
-10. `0011-android-serilog-assembly-resolution.patch` — pasa a Serilog `ConfigurationReaderOptions` con los ensamblados de sinks/enrichers cargados explícitamente, evitando la detección automática mediante el `DependencyContext` del host Android.
-11. `0012-jellyfin-unknown-file-length-contract.patch` — añade `FileSystemMetadata.LengthIsKnown` (por defecto `true`) y evita que Jellyfin persista un tamaño remoto desconocido como `item.Size = 0` o `-1`; los tamaños locales existentes no cambian.
-12. `0013-jellyfin-remote-media-diagnostics.patch` — registra el resumen de FFprobe remoto (formato, duración, tamaño, códecs, resoluciones y pistas) en Information, conserva detalles técnicos en Debug, informa fallos de parseo y redacta el token del puente remoto antes de registrar argumentos o errores de extracción.
+8. `0009-android-virtual-filesystem-hooks.patch` — conserva únicamente los dos límites de stream que necesita Jellyfin: resolver una identidad remota a URL HTTP Range para FFmpeg/FFprobe y abrir un stream seekable para respuestas directas/subtítulos. Los hooks de filesystem virtual introducidos históricamente en este parche se eliminan al final de la secuencia.
+9. `0011-android-serilog-assembly-resolution.patch` — pasa a Serilog `ConfigurationReaderOptions` con los ensamblados de sinks/enrichers cargados explícitamente, evitando la detección automática mediante el `DependencyContext` del host Android.
+10. `0013-jellyfin-remote-media-diagnostics.patch` — registra resultados técnicos de FFprobe remoto y redacta el token del puente antes de registrar argumentos o errores.
+11. `0014-first-class-remote-library-hooks.patch` — integra el catálogo remoto en `Folder` y `CollectionFolder`, crea elementos Jellyfin persistibles, conecta fuentes de reproducción y FFprobe, y evita que el metadata service trate identidades remotas como rutas locales.
+12. `0015-retire-virtual-filesystem.patch` — retira el decorador `IFileSystem`, la validación de rutas virtuales y los shortcuts locales; valida los roots remotos mediante el proveedor de catálogo.
+
+## Arquitectura resultante
+
+- KiwaSync conserva el catálogo, los servidores HTTP/WebDAV, las credenciales y el transporte Range.
+- KiwaFish asigna a cada elemento una identidad opaca `kiwafish://remote/...`; no crea una carpeta local ficticia ni depende de SAF.
+- Jellyfin enumera los roots desde `CollectionFolder` y persiste elementos `Movie`, `Audio` y `Folder` con IDs deterministas.
+- La reproducción directa abre el stream remoto Range. FFprobe y FFmpeg reciben una URL loopback efímera mediante el hook de entrada nativa.
+- Los fallos de IPC/servidor remoto se propagan como errores de I/O para que una caída temporal no se interprete como una biblioteca vacía y no borre elementos persistidos.
 
 ### Nota sobre `0001-decouple-aspnetcore-android.patch`
 
