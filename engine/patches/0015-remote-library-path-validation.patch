@@ -6,15 +6,16 @@ index 0000000000..0000000000 100644
              var mediaPathInfos = options.PathInfos;
              if (mediaPathInfos is not null)
              {
+-                var invalidpath = mediaPathInfos.FirstOrDefault(i => !Directory.Exists(i.Path));
 +                var remotePathCount = mediaPathInfos.Count(i =>
 +                    MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(i.Path) == true);
 +                if (remotePathCount > 0 && remotePathCount != mediaPathInfos.Length)
 +                    throw new ArgumentException("Remote and local media paths cannot be mixed in one Jellyfin library.");
 +
-                 var invalidpath = mediaPathInfos.FirstOrDefault(i =>
-                     MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(i.Path) == true
-                         ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(i.Path) != true
-                         : !_fileSystem.DirectoryExists(i.Path));
++                var invalidpath = mediaPathInfos.FirstOrDefault(i =>
++                    MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(i.Path) == true
++                        ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(i.Path) != true
++                        : !_fileSystem.DirectoryExists(i.Path));
                  if (invalidpath is not null)
 @@ -3962,8 +3969,10 @@
              if (string.IsNullOrWhiteSpace(path))
@@ -22,12 +23,13 @@ index 0000000000..0000000000 100644
                  throw new ArgumentException(nameof(path));
              }
  
-             if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true
-                 ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(path) != true
-                 : !_fileSystem.DirectoryExists(path))
+-            if (!Directory.Exists(path))
++            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true
++                ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(path) != true
++                : !_fileSystem.DirectoryExists(path))
              {
                  throw new FileNotFoundException("The path does not exist.");
-@@ -3973,7 +3982,14 @@
+@@ -3973,8 +3982,15 @@
              var virtualFolderPath = FileSystemHelper.GetChildPath(rootFolderPath, virtualFolderName)
                  ?? throw new FileNotFoundException(
                      string.Format(CultureInfo.InvariantCulture, "The media collection {0} does not exist", virtualFolderName));
@@ -39,8 +41,9 @@ index 0000000000..0000000000 100644
 +            if (configuredPaths.Length > 0 && hasRemotePath != isRemotePath)
 +                throw new ArgumentException("Remote and local media paths cannot be mixed in one Jellyfin library.");
 +
-             if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) != true)
-                 CreateShortcut(virtualFolderPath, pathInfo);
+-            CreateShortcut(virtualFolderPath, pathInfo);
++            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) != true)
++                CreateShortcut(virtualFolderPath, pathInfo);
  
              if (saveLibraryOptions)
 @@ -3983,5 +3999,6 @@
