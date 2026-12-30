@@ -1,0 +1,112 @@
+diff --git a/MediaBrowser.Model/IO/ExternalStorageHooks.cs b/MediaBrowser.Model/IO/ExternalStorageHooks.cs
+new file mode 100644
+index 0000000000..0000000000
+--- /dev/null
++++ b/MediaBrowser.Model/IO/ExternalStorageHooks.cs
+@@ -0,0 +1,20 @@
++using System;
++using System.IO;
++
++namespace MediaBrowser.Model.IO
++{
++    /// <summary>
++    /// Optional host-provided stream hooks for remote media sources.
++    /// All hooks default to null on non-Android platforms.
++    /// </summary>
++    public static class ExternalStorageHooks
++    {
++        /// <summary>Resolves an opaque remote identity to a loopback HTTP Range URL.</summary>
++        public static Func<string, string?>? ResolveNativeInputUrl { get; set; }
++
++        /// <summary>Opens a seekable read-only stream for an opaque remote identity.</summary>
++        public static Func<string, Stream?>? OpenReadStream { get; set; }
++    }
++}
+
+diff --git a/Jellyfin.Api/Controllers/SubtitleController.cs b/Jellyfin.Api/Controllers/SubtitleController.cs
+index 6721cd6c7e..8a62913d8f 100644
+--- a/Jellyfin.Api/Controllers/SubtitleController.cs
++++ b/Jellyfin.Api/Controllers/SubtitleController.cs
+@@ -242,6 +242,12 @@ public class SubtitleController : BaseJellyfinApiController
+             var subtitlePath = await GetGraphicalSubtitlePath(itemId.Value, mediaSourceId, index.Value).ConfigureAwait(false);
+             if (!string.IsNullOrEmpty(subtitlePath))
+             {
++                var externalSubtitleStream = MediaBrowser.Model.IO.ExternalStorageHooks.OpenReadStream?.Invoke(subtitlePath);
++                if (externalSubtitleStream is not null)
++                {
++                    return File(externalSubtitleStream, MimeTypes.GetMimeType(subtitlePath), externalSubtitleStream.CanSeek);
++                }
++
+                 return PhysicalFile(subtitlePath, MimeTypes.GetMimeType(subtitlePath), true);
+             }
+         }
+
+diff --git a/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs b/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs
+index d123dbc82e..708ed9ddee 100644
+--- a/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs
++++ b/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs
+@@ -106,6 +106,12 @@ public static class FileStreamResponseHelpers
+         string path,
+         string contentType)
+     {
++        var externalStream = MediaBrowser.Model.IO.ExternalStorageHooks.OpenReadStream?.Invoke(path);
++        if (externalStream is not null)
++        {
++            return new FileStreamResult(externalStream, contentType) { EnableRangeProcessing = externalStream.CanSeek };
++        }
++
+         return new PhysicalFileResult(path, contentType) { EnableRangeProcessing = true };
+     }
+ 
+
+diff --git a/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs b/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs
+index a525dcfa62..81f0c4064d 100644
+--- a/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs
++++ b/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs
+@@ -13,6 +13,15 @@ namespace MediaBrowser.MediaEncoding.Encoder
+     {
+         public static string GetInputArgument(string inputPrefix, string inputFile, MediaProtocol protocol)
+         {
++            if (protocol == MediaProtocol.File)
++            {
++                var externalUrl = MediaBrowser.Model.IO.ExternalStorageHooks.ResolveNativeInputUrl?.Invoke(inputFile);
++                if (!string.IsNullOrEmpty(externalUrl))
++                {
++                    return string.Format(CultureInfo.InvariantCulture, "\"{0}\"", externalUrl);
++                }
++            }
++
+             if (protocol != MediaProtocol.File)
+             {
+                 return string.Format(CultureInfo.InvariantCulture, "\"{0}\"", inputFile);
+@@ -23,6 +32,15 @@ namespace MediaBrowser.MediaEncoding.Encoder
+ 
+         public static string GetInputArgument(string inputPrefix, IReadOnlyList<string> inputFiles, MediaProtocol protocol)
+         {
++            if (protocol == MediaProtocol.File && inputFiles.Count == 1)
++            {
++                var externalUrl = MediaBrowser.Model.IO.ExternalStorageHooks.ResolveNativeInputUrl?.Invoke(inputFiles[0]);
++                if (!string.IsNullOrEmpty(externalUrl))
++                {
++                    return string.Format(CultureInfo.InvariantCulture, "\"{0}\"", externalUrl);
++                }
++            }
++
+             if (protocol != MediaProtocol.File)
+             {
+                 return string.Format(CultureInfo.InvariantCulture, "\"{0}\"", inputFiles[0]);
+
+diff --git a/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs b/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs
+index c9d618c84a..a3d8aa5f79 100644
+--- a/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs
++++ b/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs
+@@ -1770,7 +1770,8 @@ namespace MediaBrowser.MediaEncoding.Probing
+         {
+             var packetBuffer = new byte[197];
+ 
+-            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1))
++            using (var fs = MediaBrowser.Model.IO.ExternalStorageHooks.OpenReadStream?.Invoke(path)
++                ?? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1))
+             {
+                 fs.ReadExactly(packetBuffer);
+             }
