@@ -51,7 +51,7 @@ internal static class JellyfinEmbeddedRuntime
                 _remoteCatalog ??= new RemoteServerCatalog(context.ApplicationContext ?? context);
                 _remoteCatalog.InvalidateCache();
                 _remoteBridge ??= new RemoteHttpBridge(context.ApplicationContext ?? context, _remoteCatalog);
-                _remoteLibraryAdapter ??= new RemoteMediaLibraryAdapter(context.ApplicationContext ?? context, _remoteCatalog);
+                _remoteLibraryAdapter ??= new RemoteMediaLibraryAdapter(context.ApplicationContext ?? context, _remoteCatalog, _remoteBridge);
                 _remoteLibraryAdapter.Register();
                 RemoteAwareFileSystem.Install(context.ApplicationContext ?? context, _remoteCatalog, _remoteBridge);
                 var nativeLibraryDirectory = context.ApplicationInfo?.NativeLibraryDir;
