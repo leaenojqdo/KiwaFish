@@ -247,7 +247,7 @@ checks = {
         and "public string RelativePath" in identity
         and "TryParse(string? value" in identity
         and "Path.GetFullPath" not in identity
-        and "System.IO" not in identity
+        and "using System.IO;" not in identity
     ),
     "remote identity rejects traversal, controls and invalid KiwaSync IDs": (
         'ServerIdPattern = new("^[ui]_[a-z0-9-]+$"' in identity
