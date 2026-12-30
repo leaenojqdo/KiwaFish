@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000000..c92f4a7a11
 --- /dev/null
 +++ b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,27 @@
 +using System;
 +using System.Collections.Generic;
 +using System.IO;
@@ -63,3 +63,25 @@ index 626bc0d5a1..626bc0d5a1 100644
 +
              var collectionType = LibraryManager.GetContentType(this);
              var libraryOptions = LibraryManager.GetLibraryOptions(this);
+diff --git a/Jellyfin.Api/Controllers/EnvironmentController.cs b/Jellyfin.Api/Controllers/EnvironmentController.cs
+index 4192a3fe2d..d6a4a7c90f 100644
+--- a/Jellyfin.Api/Controllers/EnvironmentController.cs
++++ b/Jellyfin.Api/Controllers/EnvironmentController.cs
+@@ -96,6 +96,17 @@
+             return exists ? NoContent() : NotFound();
+         }
+ 
++        if (validatePathDto.Path is not null &&
++            MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(validatePathDto.Path) == true)
++        {
++            if (validatePathDto.ValidateWritable || validatePathDto.IsFile == true)
++            {
++                return StatusCode(StatusCodes.Status403Forbidden, "Remote media sources are read-only.");
++            }
++
++            return MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(validatePathDto.Path) == true
++                ? NoContent()
++                : NotFound();
++        }
++
+         if (validatePathDto.IsFile.HasValue)
