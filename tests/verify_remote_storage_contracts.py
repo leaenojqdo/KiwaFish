@@ -23,6 +23,7 @@ bridge = read("android-dotnet/RemoteStorage/RemoteHttpBridge.cs")
 runtime = read("android-dotnet/JellyfinEmbeddedRuntime.cs")
 webview = read("android-dotnet/JellyfinWebViewActivity.cs")
 patch_script = read("scripts/apply-jellyfin-android-patches.sh")
+adaptation_script = read("scripts/adapt-jellyfin-patches-by-sha.sh")
 library_patch = read("engine/patches/0014-first-class-remote-library-hooks.patch")
 stream_patch = read("engine/patches/0009-android-remote-stream-hooks.patch")
 path_validation_patch = read("engine/patches/0015-remote-library-path-validation.patch")
@@ -319,6 +320,14 @@ checks = {
         not (ROOT / "android-dotnet/RemoteStorage/RemoteAwareFileSystem.cs").exists()
         and "VirtualRootPrefix" not in catalog
         and "BuildVirtualPath" not in catalog
+    ),
+    "Jellyfin version adaptation uses the pinned base and a three-way merge": (
+        "git worktree add --detach" in adaptation_script
+        and '["repositories"]["jellyfin"]["commitSha"]' in adaptation_script
+        and "git apply --3way --index" in adaptation_script
+        and "TARGET_SHA" in adaptation_script
+        and "upstream/LOCK.json ni se lanzó ninguna compilación" in adaptation_script
+        and "adapt-jellyfin-patches-by-sha.sh" in read("kiwafish")
     ),
     "build workflow remains manual-only": (
         "workflow_dispatch:" in workflow
