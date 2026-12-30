@@ -65,11 +65,11 @@ patches=(
   0006-android-host-lifetime.patch
   0007-stop-embedded-setup-server.patch
   0008-android-ffprobe-library-prefix.patch
-  0009-android-virtual-filesystem-hooks.patch
+  0009-android-remote-stream-hooks.patch
   0011-android-serilog-assembly-resolution.patch
   0013-jellyfin-remote-media-diagnostics.patch
   0014-first-class-remote-library-hooks.patch
-  0015-retire-virtual-filesystem.patch
+  0015-remote-library-path-validation.patch
 )
 
 for patch in "${patches[@]}"; do
