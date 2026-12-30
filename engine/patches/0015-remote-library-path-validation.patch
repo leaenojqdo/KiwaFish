@@ -2,7 +2,7 @@ diff --git a/Emby.Server.Implementations/Library/LibraryManager.cs b/Emby.Server
 index 0000000000..0000000000 100644
 --- a/Emby.Server.Implementations/Library/LibraryManager.cs
 +++ b/Emby.Server.Implementations/Library/LibraryManager.cs
-@@ -3828,5 +3828,12 @@
+@@ -3828,5 +3828,13 @@
              var mediaPathInfos = options.PathInfos;
              if (mediaPathInfos is not null)
              {
@@ -17,7 +17,7 @@ index 0000000000..0000000000 100644
 +                        ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(i.Path) != true
 +                        : !_fileSystem.DirectoryExists(i.Path));
                  if (invalidpath is not null)
-@@ -3962,8 +3969,10 @@
+@@ -3962,8 +3970,10 @@
              if (string.IsNullOrWhiteSpace(path))
              {
                  throw new ArgumentException(nameof(path));
@@ -29,7 +29,7 @@ index 0000000000..0000000000 100644
 +                : !_fileSystem.DirectoryExists(path))
              {
                  throw new FileNotFoundException("The path does not exist.");
-@@ -3973,8 +3982,15 @@
+@@ -3973,7 +3983,15 @@
              var virtualFolderPath = FileSystemHelper.GetChildPath(rootFolderPath, virtualFolderName)
                  ?? throw new FileNotFoundException(
                      string.Format(CultureInfo.InvariantCulture, "The media collection {0} does not exist", virtualFolderName));
@@ -46,7 +46,7 @@ index 0000000000..0000000000 100644
 +                CreateShortcut(virtualFolderPath, pathInfo);
  
              if (saveLibraryOptions)
-@@ -3983,5 +3999,6 @@
+@@ -3983,5 +4001,6 @@
                  libraryOptions.PathInfos = [.. libraryOptions.PathInfos, pathInfo];
  
 -                SyncLibraryOptionsToLocations(virtualFolderPath, libraryOptions);
