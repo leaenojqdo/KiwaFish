@@ -266,3 +266,14 @@ index 0000000000..0000000000 100644
 +            if (!options.EnableRemoteContentProbe && !item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
              {
                  return _cachedTask;
+
+diff --git a/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs b/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
+index 0000000000..0000000000 100644
+--- a/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
++++ b/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
+@@ -126,4 +126,4 @@
+-            if (!item.IsFileProtocol)
++            if (!item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
+             {
+                 return false;
+             }
