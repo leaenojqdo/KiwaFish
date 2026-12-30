@@ -33,6 +33,20 @@ internal sealed class RemoteMediaIdentityResolver
         return TryParseLegacySafPath(path, out identity);
     }
 
+    public bool IsRemoteLocator(string? path)
+    {
+        if (TryParse(path, out _))
+            return true;
+
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+
+        var normalized = path.Replace('\\', '/').Trim('/');
+        var segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return segments.Length >= 2 &&
+            string.Equals(segments[0], LegacySafRootPrefix, StringComparison.Ordinal);
+    }
+
     private bool TryParseLegacySafPath(string? path, out RemoteMediaIdentity identity)
     {
         identity = default;
