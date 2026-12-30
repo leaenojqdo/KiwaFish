@@ -203,7 +203,7 @@ checks = {
         and "Type = MediaSourceType.Default" in adapter
         and "SupportsDirectPlay = true" in adapter
         and "SupportsDirectStream = true" in adapter
-        and "SupportsTranscoding = true" in adapter
+        and "SupportsTranscoding = false" in adapter
         and "RemoteLibraryHooks.GetMediaSources = GetMediaSources" in adapter
     ),
     "stream hooks open remote identities directly and resolve FFmpeg inputs to Range URLs": (
