@@ -158,7 +158,8 @@ checks = {
         and "CreateStableId(entry.Identity)" in adapter
         and "item.Path = entry.Identity.ToUri()" in adapter
         and "movie.IsInMixedFolder = true" in adapter
-        and "movie.VideoType = VideoType.VideoFile" in adapter
+        and "VideoType.Iso" in adapter
+        and "VideoType.VideoFile" in adapter
         and "singleVideoFolderName" in adapter
         and "movieDisplayName ?? Path.GetFileNameWithoutExtension" in adapter
         and "ShouldIncludeEntry(collectionFolder, entry)" in adapter
