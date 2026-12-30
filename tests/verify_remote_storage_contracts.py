@@ -211,6 +211,8 @@ checks = {
         and "RemoteLibraryHooks.ValidateRemoteFolderPath" in path_validation_patch
         and "CreateShortcut(virtualFolderPath, pathInfo)" in path_validation_patch
         and "IsRemotePath?.Invoke(path) != true" in path_validation_patch
+        and "Remote and local media paths cannot be mixed in one Jellyfin library." in path_validation_patch
+        and "SyncLibraryOptionsToLocations(virtualFolderPath, libraryOptions)" in path_validation_patch
     ),
     "patch pipeline excludes obsolete virtual validation and applies native remote contracts": (
         "0010-virtual-library-path-validation.patch" not in patch_script
