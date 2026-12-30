@@ -244,7 +244,7 @@ diff --git a/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs b/MediaBrowser.Pr
 index 0000000000..0000000000 100644
 --- a/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs
 +++ b/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs
-@@ -184,8 +184,8 @@
+@@ -184,10 +184,10 @@
          private static bool IsMissingMediaInfo(BaseItem item)
          {
              if (item.RunTimeTicks.HasValue
