@@ -22,7 +22,6 @@ index 0000000000..0000000000
 +        public static Func<string, Stream?>? OpenReadStream { get; set; }
 +    }
 +}
-
 diff --git a/Jellyfin.Api/Controllers/SubtitleController.cs b/Jellyfin.Api/Controllers/SubtitleController.cs
 index 6721cd6c7e..8a62913d8f 100644
 --- a/Jellyfin.Api/Controllers/SubtitleController.cs
@@ -40,7 +39,6 @@ index 6721cd6c7e..8a62913d8f 100644
                  return PhysicalFile(subtitlePath, MimeTypes.GetMimeType(subtitlePath), true);
              }
          }
-
 diff --git a/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs b/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs
 index d123dbc82e..708ed9ddee 100644
 --- a/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs
@@ -58,7 +56,6 @@ index d123dbc82e..708ed9ddee 100644
          return new PhysicalFileResult(path, contentType) { EnableRangeProcessing = true };
      }
  
-
 diff --git a/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs b/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs
 index a525dcfa62..81f0c4064d 100644
 --- a/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs
@@ -95,7 +92,6 @@ index a525dcfa62..81f0c4064d 100644
              if (protocol != MediaProtocol.File)
              {
                  return string.Format(CultureInfo.InvariantCulture, "\"{0}\"", inputFiles[0]);
-
 diff --git a/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs b/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs
 index c9d618c84a..a3d8aa5f79 100644
 --- a/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs
