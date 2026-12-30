@@ -37,7 +37,7 @@ internal sealed record RemoteDocumentInfo(
 /// Discovers KiwaSync's configured rclone HTTP/WebDAV servers through its private
 /// ContentProvider IPC contract. No document URI or storage permission grant is involved.
 /// </summary>
-internal sealed class RemoteServerCatalog
+internal sealed class RemoteServerCatalog : IRemoteMediaCatalog
 {
     public const string VirtualRootPrefix = "/kiwafish-remote";
     private const string Authority = "com.aistudio.kiwasync.kwrcln.kiwafish";
@@ -130,6 +130,50 @@ internal sealed class RemoteServerCatalog
     }
 
     public void Log(string message) => KiwaFishDiagnostics.Append(_context, message);
+
+    // Provider-neutral adapter used by the new Jellyfin remote-library pipeline.
+    // The legacy path adapter remains temporarily behind this boundary until the
+    // Jellyfin core scanner/playback hooks are migrated in the following patch set.
+    public IReadOnlyList<RemoteServerInfo> GetSources(bool forceRefresh = false) => GetServers(forceRefresh);
+
+    public IReadOnlyList<RemoteMediaEntry> GetChildren(
+        RemoteMediaIdentity directory,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var parent = ResolveDocument(BuildVirtualPath(directory.ServerId, directory.RelativePath));
+        if (!parent.IsDirectory)
+            return [];
+        return ListChildren(parent).Select(ToRemoteMediaEntry).ToArray();
+    }
+
+    public RemoteMediaEntry GetEntry(
+        RemoteMediaIdentity identity,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return ToRemoteMediaEntry(ResolveDocument(BuildVirtualPath(identity.ServerId, identity.RelativePath)));
+    }
+
+    public Stream OpenRead(
+        RemoteMediaIdentity identity,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var entry = GetEntry(identity, cancellationToken);
+        if (entry.IsDirectory)
+            throw new IOException("A remote directory cannot be opened as a media stream.");
+        return new RemoteHttpRangeStream(FindServer(identity.ServerId), identity.RelativePath, entry.Size ?? -1);
+    }
+
+    private static RemoteMediaEntry ToRemoteMediaEntry(RemoteDocumentInfo document) =>
+        new(
+            new RemoteMediaIdentity(document.ServerId, document.RelativePath),
+            document.Name,
+            document.IsDirectory,
+            document.Length >= 0 ? document.Length : null,
+            document.LastWriteTimeUtc == DateTime.UnixEpoch ? null : new DateTimeOffset(document.LastWriteTimeUtc),
+            string.IsNullOrWhiteSpace(document.MimeType) ? null : document.MimeType);
 
     public bool DirectoryExists(string virtualPath)
     {
