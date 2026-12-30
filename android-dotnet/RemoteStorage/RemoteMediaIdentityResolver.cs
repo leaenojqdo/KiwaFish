@@ -33,8 +33,20 @@ internal sealed class RemoteMediaIdentityResolver
         return TryParseLegacySafPath(path, out identity);
     }
 
-    public bool IsRemoteLocator(string? path) =>
-        TryParse(path, out _) || IsLegacySafLocator(path);
+    public bool IsRemoteLocator(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+
+        if (path.StartsWith("kiwafish://remote/", StringComparison.Ordinal))
+            return RemoteMediaIdentity.TryParse(path, out _);
+
+        if (path.StartsWith("/kiwafish-remote/", StringComparison.Ordinal) ||
+            path.StartsWith("kiwafish-remote/", StringComparison.Ordinal))
+            return RemoteMediaIdentity.TryParseLegacyVirtualPath(path, out _);
+
+        return IsLegacySafLocator(path);
+    }
 
     public bool IsLegacySafLocator(string? path)
     {
