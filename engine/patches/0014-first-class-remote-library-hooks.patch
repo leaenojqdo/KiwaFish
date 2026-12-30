@@ -112,6 +112,12 @@ index 0000000000..0000000000 100644
 +                        .AddMediaInfoWithProbe(mediaSources[0], item.MediaType == MediaType.Audio, null, false, cancellationToken)
 +                        .ConfigureAwait(false);
 +                }
++
++                if (user is not null)
++                {
++                    foreach (var source in mediaSources)
++                        SetDefaultAudioAndSubtitleStreamIndices(item, source, user);
++                }
 +            }
 +            else
              // If file is strm or main media stream is missing, force a metadata refresh with remote probing
@@ -134,7 +140,7 @@ index 0000000000..0000000000 100644
 +                {
 +                    foreach (var source in remoteSources)
 +                    {
-+                        SetDefaultAudioAndSubtitleStreamIndices(item, source, user);
++                        source.SupportsDirectStream = SupportsDirectStream(source.Path, source.Protocol);
 +                        if (item.MediaType == MediaType.Audio)
 +                        {
 +                            source.SupportsTranscoding = user.HasPermission(PermissionKind.EnableAudioPlaybackTranscoding);
