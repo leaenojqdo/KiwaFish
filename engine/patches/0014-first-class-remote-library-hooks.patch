@@ -77,13 +77,11 @@ index 626bc0d5a1..626bc0d5a1 100644
              var collectionType = LibraryManager.GetContentType(this);
              var libraryOptions = LibraryManager.GetLibraryOptions(this);
 diff --git a/Jellyfin.Api/Controllers/EnvironmentController.cs b/Jellyfin.Api/Controllers/EnvironmentController.cs
-index 4192a3fe2d..d6a4a7c90f 100644
+index 0000000000..0000000000 100644
 --- a/Jellyfin.Api/Controllers/EnvironmentController.cs
 +++ b/Jellyfin.Api/Controllers/EnvironmentController.cs
-@@ -96,4 +96,17 @@
-             return exists ? NoContent() : NotFound();
-         }
- 
+@@ -81,1 +81,14 @@
+-        if (validatePathDto.IsFile.HasValue)
 +        if (validatePathDto.Path is not null &&
 +            MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(validatePathDto.Path) == true)
 +        {
@@ -97,7 +95,7 @@ index 4192a3fe2d..d6a4a7c90f 100644
 +                : NotFound();
 +        }
 +
-         if (validatePathDto.IsFile.HasValue)
++        if (validatePathDto.IsFile.HasValue)
 diff --git a/Emby.Server.Implementations/Library/MediaSourceManager.cs b/Emby.Server.Implementations/Library/MediaSourceManager.cs
 index 0000000000..0000000000 100644
 --- a/Emby.Server.Implementations/Library/MediaSourceManager.cs
