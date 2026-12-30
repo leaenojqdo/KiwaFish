@@ -99,7 +99,7 @@ El escáner nuevo podría ofrecer el punto de extensión adecuado si se integra 
 
 Ya están publicados en `main` estos componentes:
 
-- `RemoteMediaIdentity`: identidad canónica `kiwafish://remote/<serverId>/<base64url-relative-key>`; el ID del servidor no depende del nombre visible, URL ni credenciales.
+- `RemoteMediaIdentity`: identidad canónica `kiwafish://remote/<serverId>/<base64url-relative-key>`; el ID del servidor no depende del nombre visible, URL ni credenciales. Las ubicaciones guardadas con `/kiwafish-remote/<serverId>/...` se convierten automáticamente al locator nuevo; los elementos anteriores se purgan cuando la fuente vuelve a estar disponible.
 - `RemoteServerCatalog : IRemoteMediaCatalog`: IPC de KiwaSync para descubrir fuentes, paginar hijos, consultar atributos y abrir streams Range. Los fallos del proveedor se propagan como I/O y no como directorios vacíos.
 - `RemoteMediaLibraryAdapter`: crea elementos Jellyfin `Movie`, `Audio` y `Folder` con IDs deterministas. La raíz `CollectionFolder` lee los roots remotos desde `LibraryOptions.PathInfos`; los elementos se guardan como hijos reales de la colección.
 - Parches Jellyfin para `Folder`, `CollectionFolder`, `MediaSourceManager`, `MetadataService`, `EnvironmentController` y `LibraryManager`. El análisis de reproducción usa FFprobe sobre el URL loopback resuelto desde el locator; la reproducción directa abre el stream remoto Range.
