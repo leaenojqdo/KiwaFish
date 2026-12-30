@@ -136,7 +136,7 @@ diff --git a/MediaBrowser.Providers/Manager/MetadataService.cs b/MediaBrowser.Pr
 index 0000000000..0000000000 100644
 --- a/MediaBrowser.Providers/Manager/MetadataService.cs
 +++ b/MediaBrowser.Providers/Manager/MetadataService.cs
-@@ -373,3 +373,3 @@
+@@ -373,4 +373,4 @@
              // Cleanup extracted files if source file was modified
              var itemPath = item.Path;
 -            if (!string.IsNullOrEmpty(itemPath))
