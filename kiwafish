@@ -127,6 +127,8 @@ PY
   grep -Fq 'RemoteLibraryHooks.GetMediaSources?.Invoke(item)' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
   grep -Fq 'AddMediaInfoWithProbe(mediaSources[0]' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
   grep -Fq 'EnableVideoPlaybackTranscoding' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
+  grep -Fq 'AllowRemoteTranscoding?.Invoke() == true' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
+  grep -Fq 'AllowRemoteTranscoding' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs"
   grep -Fq 'RemoteLibraryHooks.IsRemotePath?.Invoke(validatePathDto.Path)' "${TMP_WORKTREE}/Jellyfin.Api/Controllers/EnvironmentController.cs"
   grep -Fq 'RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(i.Path)' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/LibraryManager.cs"
   grep -Fq 'Remote and local media paths cannot be mixed in one Jellyfin library.' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/LibraryManager.cs"
