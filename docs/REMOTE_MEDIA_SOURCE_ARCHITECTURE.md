@@ -138,12 +138,11 @@ Una fuente de prueba debe poder:
 - Sin exponer credenciales en URLs, logs o argumentos.
 
 ### Fase E — Retirada de la arquitectura anterior
-Solo después de que B, C y D pasen pruebas:
-- eliminar `RemoteAwareFileSystem`;
-- eliminar `ExternalStorageHooks` y sus parches;
-- eliminar las rutas `/kiwafish-remote` y el selector de ubicaciones físicas;
-- eliminar las pruebas que solo certifican la emulación;
-- conservar solo el puente de lectura si sigue siendo útil para el proveedor de medios.
+La retirada del filesystem virtual ya se aplicó en el código y la secuencia activa de parches:
+- eliminar `RemoteAwareFileSystem` y el decorador de `IFileSystem` (retirados);
+- eliminar las rutas `/kiwafish-remote` y los hooks de existencia/enumeración de directorios virtuales (retirados);
+- conservar solo los dos hooks de stream de `ExternalStorageHooks` para `FileStreamResponseHelpers` y `EncodingUtils`;
+- mantener las pruebas de contrato del proveedor y añadir pruebas de dispositivo antes de declarar terminada la integración.
 
 ## No objetivos
 
