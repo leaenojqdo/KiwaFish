@@ -1,3 +1,5 @@
+> **SUPERSEDED — legacy design, 2026-12-30.** This document describes the virtual-filesystem approach that KiwaFish has decided to retire. It is retained only as a historical record of the old implementation. Do not use it as the target architecture; see [REMOTE_MEDIA_SOURCE_ARCHITECTURE.md](REMOTE_MEDIA_SOURCE_ARCHITECTURE.md).
+
 # Almacenamiento remoto KiwaSync en KiwaFish
 
 ## Objetivo
