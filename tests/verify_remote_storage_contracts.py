@@ -137,6 +137,8 @@ checks = {
         and "item.Path = entry.Identity.ToUri()" in adapter
         and "movie.IsInMixedFolder = true" in adapter
         and "movie.VideoType = VideoType.VideoFile" in adapter
+        and "singleVideoFolderName" in adapter
+        and "movieDisplayName ?? Path.GetFileNameWithoutExtension" in adapter
     ),
     "remote CollectionFolder roots enumerate their configured remote path infos": (
         "IsRemoteCollectionFolder = IsRemoteCollectionFolder" in adapter
