@@ -1,0 +1,63 @@
+diff --git a/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
+new file mode 100644
+index 0000000000..c92f4a7a11
+--- /dev/null
++++ b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
+@@ -0,0 +1,30 @@
++using System;
++using System.Collections.Generic;
++using System.IO;
++
++namespace MediaBrowser.Controller.Entities;
++
++/// <summary>
++/// Optional host-provided remote catalogue integration. Remote items are
++/// enumerated as real Jellyfin entities and are not represented as disk entries.
++/// </summary>
++public static class RemoteLibraryHooks
++{
++    /// <summary>Returns true when an item is owned by a remote catalogue.</summary>
++    public static Func<BaseItem, bool>? IsRemoteItem { get; set; }
++
++    /// <summary>Returns true when a folder is a remote catalogue folder.</summary>
++    public static Func<Folder, bool>? IsRemoteFolder { get; set; }
++
++    /// <summary>Enumerates actual Jellyfin entities from a remote catalogue.</summary>
++    public static Func<Folder, IEnumerable<BaseItem>>? GetChildren { get; set; }
++}
+diff --git a/MediaBrowser.Controller/Entities/Folder.cs b/MediaBrowser.Controller/Entities/Folder.cs
+index 626bc0d5a1..626bc0d5a1 100644
+--- a/MediaBrowser.Controller/Entities/Folder.cs
++++ b/MediaBrowser.Controller/Entities/Folder.cs
+@@ -400,6 +400,11 @@
+         private static bool IsLibraryFolderAccessible(IDirectoryService directoryService, BaseItem item, bool checkCollection)
+         {
++            if (RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
++            {
++                return true;
++            }
++
+             if (!checkCollection && (item is BoxSet || string.Equals(item.FileNameWithoutExtension, "collections", StringComparison.OrdinalIgnoreCase)))
+             {
+                 return true;
+@@ -430,7 +435,7 @@
+-            if (IsFileProtocol)
++            if (IsFileProtocol || RemoteLibraryHooks.IsRemoteFolder?.Invoke(this) == true)
+             {
+                 IEnumerable<BaseItem> nonCachedChildren;
+@@ -597,7 +602,7 @@
+-                        if (item.IsFileProtocol)
++                        if (item.IsFileProtocol || RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
+                         {
+                             Logger.LogDebug("Removed item: {Path}", item.Path);
+@@ -920,6 +925,11 @@
+         protected virtual IEnumerable<BaseItem> GetNonCachedChildren(IDirectoryService directoryService)
+         {
++            if (RemoteLibraryHooks.IsRemoteFolder?.Invoke(this) == true)
++            {
++                return RemoteLibraryHooks.GetChildren?.Invoke(this)
++                    ?? throw new IOException("Remote library provider is not installed.");
++            }
++
+             var collectionType = LibraryManager.GetContentType(this);
+             var libraryOptions = LibraryManager.GetLibraryOptions(this);

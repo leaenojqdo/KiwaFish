@@ -37,7 +37,7 @@ internal sealed record RemoteDocumentInfo(
 /// Discovers KiwaSync's configured rclone HTTP/WebDAV servers through its private
 /// ContentProvider IPC contract. No document URI or storage permission grant is involved.
 /// </summary>
-internal sealed class RemoteServerCatalog : IRemoteMediaCatalog
+internal sealed class RemoteServerCatalog
 {
     public const string VirtualRootPrefix = "/kiwafish-remote";
     private const string Authority = "com.aistudio.kiwasync.kwrcln.kiwafish";
@@ -131,53 +131,6 @@ internal sealed class RemoteServerCatalog : IRemoteMediaCatalog
 
     public void Log(string message) => KiwaFishDiagnostics.Append(_context, message);
 
-    // Provider-neutral adapter used by the new Jellyfin remote-library pipeline.
-    // The legacy path adapter remains temporarily behind this boundary until the
-    // Jellyfin core scanner/playback hooks are migrated in the following patch set.
-    public IReadOnlyList<RemoteMediaSourceDescriptor> GetSources(bool forceRefresh = false) =>
-        GetServers(forceRefresh)
-            .Select(server => new RemoteMediaSourceDescriptor(server.Id, server.Name, server.Protocol, server.IsActive))
-            .ToArray();
-
-    public IReadOnlyList<RemoteMediaEntry> GetChildren(
-        RemoteMediaIdentity directory,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var parent = ResolveRemoteDocument(directory.ServerId, directory.RelativePath);
-        if (!parent.IsDirectory)
-            return [];
-        return ListRemoteChildren(directory.ServerId, directory.RelativePath).Select(ToRemoteMediaEntry).ToArray();
-    }
-
-    public RemoteMediaEntry GetEntry(
-        RemoteMediaIdentity identity,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        return ToRemoteMediaEntry(ResolveRemoteDocument(identity.ServerId, identity.RelativePath));
-    }
-
-    public Stream OpenRead(
-        RemoteMediaIdentity identity,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var entry = GetEntry(identity, cancellationToken);
-        if (entry.IsDirectory)
-            throw new IOException("A remote directory cannot be opened as a media stream.");
-        return new RemoteHttpRangeStream(FindServer(identity.ServerId), identity.RelativePath, entry.Size ?? -1);
-    }
-
-    private static RemoteMediaEntry ToRemoteMediaEntry(RemoteDocumentInfo document) =>
-        new(
-            new RemoteMediaIdentity(document.ServerId, document.RelativePath),
-            document.Name,
-            document.IsDirectory,
-            document.Length >= 0 ? document.Length : null,
-            document.LastWriteTimeUtc == DateTime.UnixEpoch ? null : new DateTimeOffset(document.LastWriteTimeUtc),
-            string.IsNullOrWhiteSpace(document.MimeType) ? null : document.MimeType);
-
     public bool DirectoryExists(string virtualPath)
     {
         if (!IsVirtualPath(virtualPath)) return false;
@@ -199,11 +152,6 @@ internal sealed class RemoteServerCatalog : IRemoteMediaCatalog
     {
         if (!TryParseVirtualPath(virtualPath, out var serverId, out var relativePath))
             throw new FileNotFoundException($"Ruta remota no válida: {virtualPath}");
-        return ResolveRemoteDocument(serverId, relativePath);
-    }
-
-    private RemoteDocumentInfo ResolveRemoteDocument(string serverId, string relativePath)
-    {
         var server = GetServers().FirstOrDefault(s => s.Id == serverId)
             ?? GetServers(forceRefresh: true).FirstOrDefault(s => s.Id == serverId)
             ?? throw new FileNotFoundException("El servidor remoto ya no está activo en KiwaSync.");
@@ -211,27 +159,13 @@ internal sealed class RemoteServerCatalog : IRemoteMediaCatalog
         var entry = CallEntryMethod(serverId, relativePath, MethodStat);
         return new RemoteDocumentInfo(
             serverId,
-            string.Empty,
+            BuildVirtualPath(serverId, relativePath),
             relativePath,
             relativePath.Length == 0 ? server.Name : entry.Name,
             entry.MimeType,
             entry.Length,
             ToUtc(entry.LastWriteTimeMs),
             entry.IsDirectory);
-    }
-
-    private IReadOnlyList<RemoteDocumentInfo> ListRemoteChildren(string serverId, string relativePath)
-    {
-        var entries = CallChildren(serverId, relativePath);
-        return entries.Select(entry => new RemoteDocumentInfo(
-            serverId,
-            string.Empty,
-            entry.RelativePath,
-            entry.Name,
-            entry.MimeType,
-            entry.Length,
-            ToUtc(entry.LastWriteTimeMs),
-            entry.IsDirectory)).ToArray();
     }
 
     public IReadOnlyList<RemoteDocumentInfo> ListChildren(RemoteDocumentInfo directory)
