@@ -70,6 +70,7 @@ patches=(
   0011-android-serilog-assembly-resolution.patch
   0012-jellyfin-unknown-file-length-contract.patch
   0013-jellyfin-remote-media-diagnostics.patch
+  0014-first-class-remote-library-hooks.patch
 )
 
 for patch in "${patches[@]}"; do
@@ -117,6 +118,10 @@ folder_source="${UPSTREAM_DIR}/MediaBrowser.Controller/Entities/Folder.cs"
 grep -Fq 'Finish enumeration before mutating the library' "${folder_source}"
 grep -Fq 'GetNonCachedChildren(directoryService).ToArray()' "${folder_source}"
 grep -Fq 'catch (IOException ex)' "${folder_source}"
+grep -Fq 'RemoteLibraryHooks.IsRemoteFolder?.Invoke(this)' "${folder_source}"
+grep -Fq 'RemoteLibraryHooks.GetChildren?.Invoke(this)' "${folder_source}"
+grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item)' "${folder_source}"
+grep -Fq 'public static class RemoteLibraryHooks' "${UPSTREAM_DIR}/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs"
 grep -Fq 'RedactRemoteBridgeToken(args)' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 grep -Fq 'FFprobe metadata for {PrimaryPath}' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 if grep -Fq 'mediaPathInfos.FirstOrDefault(i => !Directory.Exists(i.Path))' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/LibraryManager.cs"; then
