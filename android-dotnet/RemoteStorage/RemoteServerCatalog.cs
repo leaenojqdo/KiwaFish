@@ -238,7 +238,8 @@ internal sealed class RemoteServerCatalog : IRemoteMediaCatalog
             {
                 using var document = JsonDocument.Parse(result.GetString("entries_json") ?? "[]");
                 pageEntries = document.RootElement.EnumerateArray().Select(ParseEntry).ToArray();
-                if (pageEntries.Length > PageSize || pageEntries.Any(entry => entry.RelativePath.Length == 0))
+                if (pageEntries.Length > PageSize ||
+                    pageEntries.Any(entry => !IsDirectChild(relativePath, entry.RelativePath)))
                     throw new IOException("KiwaSync devolvió una página remota no válida.");
                 entries.AddRange(pageEntries);
             }
@@ -264,7 +265,10 @@ internal sealed class RemoteServerCatalog : IRemoteMediaCatalog
         try
         {
             using var document = JsonDocument.Parse(result.GetString("entry_json") ?? "{}");
-            return ParseEntry(document.RootElement);
+            var entry = ParseEntry(document.RootElement);
+            if (!string.Equals(entry.RelativePath, relativePath, StringComparison.Ordinal))
+                throw new IOException("KiwaSync devolvió metadatos de otra entrada remota.");
+            return entry;
         }
         catch (Exception ex)
         {
@@ -346,6 +350,16 @@ internal sealed class RemoteServerCatalog : IRemoteMediaCatalog
 
     private static bool IsValidServerId(string serverId) =>
         System.Text.RegularExpressions.Regex.IsMatch(serverId, "^[ui]_[a-z0-9-]+$");
+
+    private static bool IsDirectChild(string parentPath, string childPath)
+    {
+        var prefix = parentPath.Length == 0 ? string.Empty : parentPath + "/";
+        if (!childPath.StartsWith(prefix, StringComparison.Ordinal))
+            return false;
+
+        var childName = childPath[prefix.Length..];
+        return childName.Length > 0 && !childName.Contains('/');
+    }
 
     private static bool ValidateRelativePath(string path)
     {
