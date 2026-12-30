@@ -100,6 +100,8 @@ checks = {
         and "TryParseKiwaSyncDocumentId" in identity_resolver
         and "ComputeLegacyRootId(treeUriString)" in identity_resolver
         and "RemoteMediaIdentity.TryParseAny(path, out identity)" in identity_resolver
+        and "IsRemoteLocator(string? path)" in identity_resolver
+        and "LegacySafRootPrefix" in identity_resolver
         and "RemoteMediaIdentityResolver" in stream_hooks
         and "_remoteLibraryAdapter.IdentityResolver" in runtime
     ),
