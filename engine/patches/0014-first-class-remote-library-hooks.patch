@@ -277,3 +277,14 @@ index 0000000000..0000000000 100644
              {
                  return false;
              }
+
+diff --git a/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs b/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
+index 0000000000..0000000000 100644
+--- a/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
++++ b/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
+@@ -148,4 +148,4 @@
+-            if (!item.IsFileProtocol)
++            if (!item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
+             {
+                 return false;
+             }
