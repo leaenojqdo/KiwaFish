@@ -244,8 +244,10 @@ checks = {
         and "CreateStableId(entry.Identity)" in remote_library_adapter
         and "entry.Identity.ToUri()" in remote_library_adapter
         and "RemoteLibraryHooks.GetMediaSources = GetMediaSources" in remote_library_adapter
-        and "_bridge.BuildPlaybackUrl(identity.ServerId, identity.RelativePath)" in remote_library_adapter
-        and "Protocol = MediaProtocol.Http" in remote_library_adapter
+        and "Path = identity.ToUri()" in remote_library_adapter
+        and "Protocol = MediaProtocol.File" in remote_library_adapter
+        and "BuildPlaybackUrl(identity.ServerId, identity.RelativePath)" in filesystem
+        and "provider.OpenRead(identity)" in filesystem
         and "new FileSystemMetadata" not in remote_library_adapter
     ),
     "remote folder scan failures propagate instead of becoming empty libraries": (
