@@ -22,7 +22,7 @@ internal static class RemoteMediaStreamHooks
             if (!identityResolver.TryParse(path, out var identity) || identity.RelativePath.Length == 0)
                 return null;
 
-            catalog.Log($"REMOTE NATIVE INPUT resolved source={identity.ServerId} mode=loopback-range");
+            KiwaFishDiagnostics.Append(context, $"REMOTE NATIVE INPUT resolved source={identity.ServerId} mode=loopback-range");
             return bridge.BuildPlaybackUrl(identity.ServerId, identity.RelativePath);
         };
 
