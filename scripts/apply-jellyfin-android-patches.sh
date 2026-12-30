@@ -126,6 +126,8 @@ grep -Fq 'AllowRemoteTranscoding?.Invoke() == true' "${UPSTREAM_DIR}/Emby.Server
 grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs"
+grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs"
+grep -Fq 'Protocol = MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs"
   grep -Fq 'protocol = MediaProtocol.File' "${prefix}/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs"
   grep -Fq 'protocol = MediaProtocol.File' "${prefix}/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs"
   grep -Fq 'Protocol = MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true' "${prefix}/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs"
