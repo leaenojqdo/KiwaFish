@@ -152,6 +152,9 @@ PY
   grep -Fq 'serviceCollection.AddSingleton<IFileSystem, ManagedFileSystem>();' "${TMP_WORKTREE}/Emby.Server.Implementations/ApplicationHost.cs"
   echo "  OK: símbolos verificados"
 
+  bash -n "${ROOT_DIR}/scripts/adapt-jellyfin-patches-by-sha.sh"
+  echo "  OK: script de adaptación por SHA con sintaxis válida"
+
   echo "Verificando archivos fuente de integración Android..."
   for f in "${ALLOWED_FILES[@]}"; do
     test -f "${ROOT_DIR}/${f}" || { echo "ERROR: falta archivo requerido: ${f}" >&2; exit 1; }
