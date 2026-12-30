@@ -69,7 +69,7 @@ internal sealed class RemoteMediaIdentityResolver
 
         try
         {
-            var suffix = segments.Length > 2 ? string.Join('/', segments.Skip(2)) : string.Empty;
+            var suffix = segments.Length > 2 ? string.Join("/", segments.Skip(2)) : string.Empty;
             var relativePath = rootIdentity.RelativePath.Length == 0
                 ? suffix
                 : suffix.Length == 0
