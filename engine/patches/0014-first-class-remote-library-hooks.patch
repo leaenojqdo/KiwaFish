@@ -148,7 +148,7 @@ index 0000000000..0000000000 100644
 +                        else if (item.MediaType == MediaType.Video)
 +                        {
 +                            source.SupportsTranscoding = user.HasPermission(PermissionKind.EnableVideoPlaybackTranscoding);
-+                            source.SupportsDirectStream = user.HasPermission(PermissionKind.EnablePlaybackRemuxing);
++                            source.SupportsDirectStream = source.SupportsDirectStream && user.HasPermission(PermissionKind.EnablePlaybackRemuxing);
 +                        }
 +                    }
 +                }
