@@ -297,9 +297,9 @@ index 0000000000..0000000000 100644
              var path = item.Path;
              var protocol = item.PathProtocol ?? MediaProtocol.File;
 +            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
-            {
-                protocol = MediaProtocol.File;
-            }
++            {
++                protocol = MediaProtocol.File;
++            }
  
 diff --git a/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs b/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs
 index 0000000000..0000000000 100644
@@ -308,7 +308,10 @@ index 0000000000..0000000000 100644
 @@ -92,3 +92,7 @@
              var path = item.Path;
              var protocol = item.PathProtocol ?? MediaProtocol.File;
-+            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true) protocol = MediaProtocol.File;
++            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
++            {
++                protocol = MediaProtocol.File;
++            }
  
 diff --git a/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs b/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
 index 0000000000..0000000000 100644
@@ -322,3 +325,13 @@ index 0000000000..0000000000 100644
 +                    ? MediaProtocol.File
 +                    : item.PathProtocol ?? MediaProtocol.File,
              };
+diff --git a/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs b/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
+index 0000000000..0000000000 100644
+--- a/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
++++ b/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
+@@ -148,4 +148,4 @@
+-            if (!item.IsFileProtocol)
++            if (!item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
+             {
+                 return false;
+             }
