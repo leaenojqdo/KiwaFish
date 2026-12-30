@@ -18,9 +18,20 @@ index 0000000000..0000000000 100644
                  throw new ArgumentException(nameof(path));
              }
  
--            if (!Directory.Exists(path))
+-            if (!Directory.Exists(path)
 +            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true
 +                ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(path) != true
 +                : !_fileSystem.DirectoryExists(path))
              {
                  throw new FileNotFoundException("The path does not exist.");
+
+@@ -3973,7 +3978,8 @@
+             var virtualFolderPath = FileSystemHelper.GetChildPath(rootFolderPath, virtualFolderName)
+                 ?? throw new FileNotFoundException(
+                     string.Format(CultureInfo.InvariantCulture, "The media collection {0} does not exist", virtualFolderName));
+ 
+-            CreateShortcut(virtualFolderPath, pathInfo);
++            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) != true)
++                CreateShortcut(virtualFolderPath, pathInfo);
+ 
+             if (saveLibraryOptions)
