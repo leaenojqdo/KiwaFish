@@ -145,6 +145,13 @@ internal sealed class RemoteMediaLibraryAdapter
         item.Path = entry.Identity.ToUri();
         item.DateCreated = modified;
         item.DateModified = modified;
+        if (item is Movie movie)
+        {
+            // Movie.GetLookupInfo normally derives its title from a local containing-folder path.
+            // Remote catalogue entries have no such path, so use the catalogue's explicit Name.
+            movie.IsInMixedFolder = true;
+            movie.VideoType = VideoType.VideoFile;
+        }
         return item;
     }
 
