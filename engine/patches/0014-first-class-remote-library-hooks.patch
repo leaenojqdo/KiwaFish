@@ -57,7 +57,7 @@ index 626bc0d5a1..626bc0d5a1 100644
                  return true;
 @@ -430,3 +435,3 @@
 -            if (IsFileProtocol)
-+            if (IsFileProtocol || RemoteLibraryHooks.IsRemoteFolder?.Invoke(this) == true)
++            if (IsFileProtocol || RemoteLibraryHooks.IsRemoteFolder?.Invoke(this) == true || (this is CollectionFolder collectionFolder && RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(collectionFolder) == true))
              {
                  IEnumerable<BaseItem> nonCachedChildren;
 @@ -595,5 +600,5 @@
