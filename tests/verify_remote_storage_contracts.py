@@ -293,6 +293,7 @@ checks = {
     "Jellyfin core patch integrates Folder, CollectionFolder, metadata and playback": (
         valid_unified_patch_hunks(library_patch)
         and "RemoteLibraryHooks.IsRemoteFolder?.Invoke(this)" in library_patch
+        and "RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(collectionFolder) == true" in library_patch
         and "RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this)" in library_patch
         and "RemoteLibraryHooks.GetChildren?.Invoke(this)" in library_patch
         and "PhysicalFolderIds = Array.Empty<Guid>()" in library_patch
