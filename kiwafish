@@ -26,22 +26,25 @@ ALLOWED_FILES=(
   android-dotnet/RemoteStorage/RemoteServerCatalog.cs
   android-dotnet/RemoteStorage/RemoteHttpBridge.cs
   android-dotnet/RemoteStorage/RemoteHttpRangeStream.cs
-  android-dotnet/RemoteStorage/RemoteAwareFileSystem.cs
   engine/patches/0009-android-remote-stream-hooks.patch
-  engine/patches/0009-android-virtual-filesystem-hooks.patch
-  engine/patches/0010-virtual-library-path-validation.patch
   engine/patches/0011-android-serilog-assembly-resolution.patch
-  engine/patches/0012-jellyfin-unknown-file-length-contract.patch
   engine/patches/0013-jellyfin-remote-media-diagnostics.patch
   engine/patches/0014-first-class-remote-library-hooks.patch
   engine/patches/0015-remote-library-path-validation.patch
-  engine/patches/0015-retire-virtual-filesystem.patch
   engine/patches/README.md
   scripts/apply-jellyfin-android-patches.sh
   tests/verify_remote_storage_contracts.py
   kiwafish
 )
 
+
+DELETED_FILES=(
+  android-dotnet/RemoteStorage/RemoteAwareFileSystem.cs
+  engine/patches/0009-android-virtual-filesystem-hooks.patch
+  engine/patches/0010-virtual-library-path-validation.patch
+  engine/patches/0012-jellyfin-unknown-file-length-contract.patch
+  engine/patches/0015-retire-virtual-filesystem.patch
+)
 TMP_WORKTREE=""
 
 cleanup_tmp_worktree() {
@@ -150,7 +153,7 @@ PY
   python3 "${ROOT_DIR}/tests/verify_remote_storage_contracts.py"
 
   echo "Verificando git diff --check en el repo principal..."
-  git -C "${ROOT_DIR}" diff --check -- "${ALLOWED_FILES[@]}"
+  git -C "${ROOT_DIR}" diff --check -- "${ALLOWED_FILES[@]}" "${DELETED_FILES[@]}"
   echo "  OK: sin errores de formato/whitespace"
 
   echo "=== Remote Check OK: todos los parches aplican limpiamente desde ${expected_sha} ==="
@@ -172,7 +175,7 @@ cmd_remote_publish() {
 
   echo ""
   echo "Archivos permitidos que se incluirán en el commit (nunca binarios, assets ni submódulos):"
-  for f in "${ALLOWED_FILES[@]}"; do
+  for f in "${ALLOWED_FILES[@]}" "${DELETED_FILES[@]}"; do
     echo "  - ${f}"
   done
   echo ""
@@ -182,7 +185,7 @@ cmd_remote_publish() {
     exit 0
   fi
 
-  git -C "${ROOT_DIR}" add -- "${ALLOWED_FILES[@]}"
+  git -C "${ROOT_DIR}" add -- "${ALLOWED_FILES[@]}" "${DELETED_FILES[@]}"
   if git -C "${ROOT_DIR}" diff --cached --quiet; then
     echo "No hay cambios en los archivos permitidos; no se creó ningún commit."
     exit 0
