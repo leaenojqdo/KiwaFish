@@ -9,8 +9,8 @@ using Android.Content;
 namespace KiwaFish.AndroidHost;
 
 /// <summary>
-/// Loopback-only HTTP/1.1 Range server exposing Android REMOTE documents to native
-/// FFmpeg/FFprobe processes. Bound exclusively to 127.0.0.1 with a random per-process token.
+/// Loopback-only HTTP/1.1 Range server exposing opaque KiwaSync media identities to
+/// native FFmpeg/FFprobe processes. Bound exclusively to 127.0.0.1 with a random per-process token.
 /// </summary>
 internal sealed class RemoteHttpBridge : IDisposable
 {
@@ -126,16 +126,27 @@ internal sealed class RemoteHttpBridge : IDisposable
                     return;
                 }
 
-                var rootId = Uri.UnescapeDataString(parts[0]);
-                var relSegments = parts[1..].Select(Uri.UnescapeDataString).ToArray();
-                var virtualPath = $"{RemoteServerCatalog.VirtualRootPrefix}/{rootId}/{string.Join('/', relSegments)}";
-                safePathForLog = virtualPath;
-                _provider.Log($"REMOTE HTTP request method={method} path='{virtualPath}' range='{(headers.TryGetValue("Range", out var requestedRange) ? requestedRange : "none")}'");
-
-                RemoteDocumentInfo doc;
+                RemoteMediaIdentity identity;
                 try
                 {
-                    doc = _provider.ResolveDocument(virtualPath);
+                    var serverId = Uri.UnescapeDataString(parts[0]);
+                    var relativePath = string.Join('/', parts[1..].Select(Uri.UnescapeDataString));
+                    identity = new RemoteMediaIdentity(serverId, relativePath);
+                }
+                catch (Exception ex) when (ex is ArgumentException or UriFormatException)
+                {
+                    responseStatus = 400;
+                    await WriteStatusAsync(stream, 400, "Bad Request", "Identidad multimedia remota no válida.", serverToken).ConfigureAwait(false);
+                    return;
+                }
+
+                safePathForLog = identity.ToUri();
+                _provider.Log($"REMOTE HTTP request method={method} path='{safePathForLog}' range='{(headers.TryGetValue("Range", out var requestedRange) ? requestedRange : "none")}'");
+
+                RemoteMediaEntry entry;
+                try
+                {
+                    entry = _provider.GetEntry(identity);
                 }
                 catch (FileNotFoundException)
                 {
@@ -152,19 +163,19 @@ internal sealed class RemoteHttpBridge : IDisposable
                     return;
                 }
 
-                if (doc.IsDirectory)
+                if (entry.IsDirectory)
                 {
                     responseStatus = 400;
                     _provider.Log($"REMOTE HTTP complete method={method} path='{safePathForLog}' status=400 bytes=0 elapsedMs={requestTimer.ElapsedMilliseconds} reason=is-directory");
-                    await WriteStatusAsync(stream, 400, "Bad Request", "La ruta REMOTE es un directorio.", serverToken).ConfigureAwait(false);
+                    await WriteStatusAsync(stream, 400, "Bad Request", "La ruta remota es un directorio.", serverToken).ConfigureAwait(false);
                     return;
                 }
 
-                using var remoteStream = new RemoteHttpRangeStream(_provider.FindServer(doc.ServerId), doc.RelativePath, doc.Length);
-                var totalLength = doc.Length;
-                var contentType = string.IsNullOrWhiteSpace(doc.MimeType) || doc.MimeType.Any(ch => ch is '\r' or '\n')
+                using var remoteStream = _provider.OpenRead(identity);
+                var totalLength = entry.Size ?? -1;
+                var contentType = string.IsNullOrWhiteSpace(entry.MimeType) || entry.MimeType.Any(ch => ch is '\r' or '\n')
                     ? "application/octet-stream"
-                    : doc.MimeType;
+                    : entry.MimeType;
                 var supportsRanges = totalLength >= 0 && remoteStream.CanSeek;
 
                 long start = 0;
