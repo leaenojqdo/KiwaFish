@@ -2,7 +2,7 @@ diff --git a/MediaBrowser.Model/IO/ExternalStorageHooks.cs b/MediaBrowser.Model/
 index 0bccfc0b41..0000000000 100644
 --- a/MediaBrowser.Model/IO/ExternalStorageHooks.cs
 +++ b/MediaBrowser.Model/IO/ExternalStorageHooks.cs
-@@ -12,18 +12,6 @@
+@@ -12,20 +12,5 @@
      public static class ExternalStorageHooks
      {
 -        /// <summary>
@@ -27,7 +27,7 @@ diff --git a/Emby.Server.Implementations/ApplicationHost.cs b/Emby.Server.Implem
 index 352e28e61a..1a54565863 100644
 --- a/Emby.Server.Implementations/ApplicationHost.cs
 +++ b/Emby.Server.Implementations/ApplicationHost.cs
-@@ -512,11 +512,7 @@
+@@ -512,8 +512,4 @@
              serviceCollection.AddSingleton<IBackupService, BackupService>();
  
 -            serviceCollection.AddSingleton<IFileSystem>(sp =>
@@ -41,7 +41,7 @@ diff --git a/Jellyfin.Api/Controllers/EnvironmentController.cs b/Jellyfin.Api/Co
 index 4192a3fe2d..0000000000 100644
 --- a/Jellyfin.Api/Controllers/EnvironmentController.cs
 +++ b/Jellyfin.Api/Controllers/EnvironmentController.cs
-@@ -81,22 +81,6 @@
+@@ -81,22 +81,3 @@
 -        if (validatePathDto.Path is not null &&
 -            MediaBrowser.Model.IO.ExternalStorageHooks.IsVirtualPath?.Invoke(validatePathDto.Path) == true)
 -        {
