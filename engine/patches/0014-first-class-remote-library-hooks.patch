@@ -44,10 +44,11 @@ diff --git a/MediaBrowser.Controller/Entities/Folder.cs b/MediaBrowser.Controlle
 index 626bc0d5a1..626bc0d5a1 100644
 --- a/MediaBrowser.Controller/Entities/Folder.cs
 +++ b/MediaBrowser.Controller/Entities/Folder.cs
-@@ -400,5 +400,10 @@
+@@ -400,5 +400,11 @@
          private static bool IsLibraryFolderAccessible(IDirectoryService directoryService, BaseItem item, bool checkCollection)
          {
-+            if (RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
++            if (RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true ||
++                (item is CollectionFolder collectionFolder && RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(collectionFolder) == true))
 +            {
 +                return true;
 +            }
