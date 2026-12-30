@@ -28,6 +28,14 @@ internal sealed class RemoteMediaLibraryAdapter
         ".aiff", ".ape", ".wv"
     };
 
+    private static readonly HashSet<string> IgnoredDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "extras", "featurettes", "behind the scenes", "deleted scenes", "interviews",
+        "scenes", "samples", "trailers", "subtitles", "subs", "metadata",
+        "extrafanart", "extrathumbs", "@eaDir", "#recycle", "$RECYCLE.BIN",
+        "System Volume Information", "Lost+Found"
+    };
+
     private readonly IRemoteMediaCatalog _catalog;
     private readonly RemoteMediaIdentityResolver _identityResolver;
     private readonly Context _context;
@@ -267,7 +275,8 @@ internal sealed class RemoteMediaLibraryAdapter
     private static bool ShouldIncludeEntry(Folder folder, RemoteMediaEntry entry)
     {
         if (entry.IsDirectory)
-            return true;
+            return !entry.Name.StartsWith(".", StringComparison.Ordinal) &&
+                !IgnoredDirectoryNames.Contains(entry.Name);
 
         var collectionType = BaseItem.LibraryManager.GetContentType(folder).ToString();
         var extension = Path.GetExtension(entry.Name);
