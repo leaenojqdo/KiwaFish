@@ -29,14 +29,12 @@ internal sealed class RemoteMediaLibraryAdapter
     };
 
     private readonly RemoteServerCatalog _catalog;
-    private readonly RemoteHttpBridge _bridge;
     private readonly Context _context;
 
-    public RemoteMediaLibraryAdapter(Context context, RemoteServerCatalog catalog, RemoteHttpBridge bridge)
+    public RemoteMediaLibraryAdapter(Context context, RemoteServerCatalog catalog)
     {
         _context = context.ApplicationContext ?? context;
         _catalog = catalog;
-        _bridge = bridge;
     }
 
     public void Register()
@@ -80,8 +78,8 @@ internal sealed class RemoteMediaLibraryAdapter
         {
             Id = CreateStableId(identity).ToString("N"),
             Name = entry.Name,
-            Path = _bridge.BuildPlaybackUrl(identity.ServerId, identity.RelativePath),
-            Protocol = MediaProtocol.Http,
+            Path = identity.ToUri(),
+            Protocol = MediaProtocol.File,
             Type = MediaSourceType.Default,
             Container = Path.GetExtension(entry.Name).TrimStart('.'),
             Size = entry.Size,
