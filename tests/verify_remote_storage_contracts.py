@@ -233,6 +233,7 @@ checks = {
         "MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs" in library_patch
         and "RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true" in library_patch
         and "MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs" in library_patch
+        and "MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs" in library_patch
         and "SupportsDirectPlay = true" in adapter
         and "Path = identity.ToUri()" in adapter
     ),
