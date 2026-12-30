@@ -53,7 +53,7 @@ internal static class JellyfinEmbeddedRuntime
                 _remoteBridge ??= new RemoteHttpBridge(context.ApplicationContext ?? context, _remoteCatalog);
                 _remoteLibraryAdapter ??= new RemoteMediaLibraryAdapter(context.ApplicationContext ?? context, _remoteCatalog);
                 _remoteLibraryAdapter.Register();
-                RemoteAwareFileSystem.Install(context.ApplicationContext ?? context, _remoteCatalog, _remoteBridge);
+                RemoteMediaStreamHooks.Install(context.ApplicationContext ?? context, _remoteCatalog, _remoteBridge);
                 var nativeLibraryDirectory = context.ApplicationInfo?.NativeLibraryDir;
                 if (string.IsNullOrWhiteSpace(nativeLibraryDirectory))
                     throw new InvalidOperationException("Android no informó ApplicationInfo.NativeLibraryDir; no se puede localizar FFmpeg.");
