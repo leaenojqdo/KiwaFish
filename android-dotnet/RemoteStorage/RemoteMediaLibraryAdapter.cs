@@ -72,7 +72,7 @@ internal sealed class RemoteMediaLibraryAdapter
     private static bool IsRemoteCollectionFolder(CollectionFolder folder)
     {
         var paths = folder.GetLibraryOptions().PathInfos;
-        return paths.Length > 0 && paths.All(path => RemoteMediaIdentity.TryParseAny(path.Path, out _));
+        return paths.Length > 0 && paths.Any(path => RemoteMediaIdentity.TryParseAny(path.Path, out _));
     }
 
     private bool ValidateRemoteFolderPath(string path)
@@ -200,15 +200,32 @@ internal sealed class RemoteMediaLibraryAdapter
 
     private static IReadOnlyList<RemoteMediaIdentity> GetTopLevelRemoteRoots(CollectionFolder folder)
     {
-        var roots = folder.GetLibraryOptions().PathInfos
-            .Select(pathInfo => RemoteMediaIdentity.TryParseAny(pathInfo.Path, out var identity) ? identity : (RemoteMediaIdentity?)null)
-            .Where(identity => identity.HasValue)
-            .Select(identity => identity!.Value)
-            .Distinct()
-            .ToArray();
+        var options = folder.GetLibraryOptions();
+        var roots = new List<RemoteMediaIdentity>(options.PathInfos.Length);
+        var migrated = false;
 
-        return roots
-            .Where(root => !roots.Any(other =>
+        foreach (var pathInfo in options.PathInfos)
+        {
+            if (RemoteMediaIdentity.TryParse(pathInfo.Path, out var identity))
+            {
+                roots.Add(identity);
+                continue;
+            }
+
+            if (!RemoteMediaIdentity.TryParseLegacyVirtualPath(pathInfo.Path, out identity))
+                throw new IOException("The remote library contains an invalid or local root.");
+
+            pathInfo.Path = identity.ToUri();
+            roots.Add(identity);
+            migrated = true;
+        }
+
+        if (migrated)
+            CollectionFolder.SaveLibraryOptions(folder.Path, options);
+
+        var distinctRoots = roots.Distinct().ToArray();
+        return distinctRoots
+            .Where(root => !distinctRoots.Any(other =>
                 other.ServerId == root.ServerId &&
                 other.RelativePath.Length < root.RelativePath.Length &&
                 (other.RelativePath.Length == 0 ||
