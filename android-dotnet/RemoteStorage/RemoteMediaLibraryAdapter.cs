@@ -136,7 +136,7 @@ internal sealed class RemoteMediaLibraryAdapter
         var entries = _catalog.GetChildren(identity).Where(entry => ShouldIncludeEntry(folder, entry)).ToArray();
         var videoEntries = entries.Where(entry => !entry.IsDirectory && VideoExtensions.Contains(Path.GetExtension(entry.Name))).ToArray();
         var singleVideoFolderName = videoEntries.Length == 1 ? folder.Name : null;
-        var children = new List<BaseItem>(entries.Count);
+        var children = new List<BaseItem>(entries.Length);
         foreach (var entry in entries)
         {
             var displayName = singleVideoFolderName is not null &&
@@ -150,7 +150,7 @@ internal sealed class RemoteMediaLibraryAdapter
 
         KiwaFishDiagnostics.Append(
             _context,
-            $"REMOTE LIBRARY enumerate source={identity.ServerId} path='{identity.RelativePath}' entries={entries.Count} jellyfinItems={children.Count}");
+            $"REMOTE LIBRARY enumerate source={identity.ServerId} path='{identity.RelativePath}' entries={entries.Length} jellyfinItems={children.Count}");
 
         return children;
     }
