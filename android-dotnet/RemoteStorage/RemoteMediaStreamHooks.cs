@@ -15,7 +15,7 @@ internal static class RemoteMediaStreamHooks
         ExternalStorageHooks.OpenReadStream = null;
     }
 
-    public static void Install(Context context, RemoteServerCatalog catalog, RemoteHttpBridge bridge, RemoteMediaIdentityResolver identityResolver)
+    public static void Install(Context context, IRemoteMediaCatalog catalog, RemoteHttpBridge bridge, RemoteMediaIdentityResolver identityResolver)
     {
         ExternalStorageHooks.ResolveNativeInputUrl = path =>
         {
