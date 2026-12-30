@@ -19,6 +19,7 @@ internal static class JellyfinEmbeddedRuntime
     private static Task? _serverTask;
     private static RemoteServerCatalog? _remoteCatalog;
     private static RemoteHttpBridge? _remoteBridge;
+    private static RemoteMediaLibraryAdapter? _remoteLibraryAdapter;
 
     public static async Task StartAsync(Context context, CancellationToken token)
     {
@@ -50,6 +51,8 @@ internal static class JellyfinEmbeddedRuntime
                 _remoteCatalog ??= new RemoteServerCatalog(context.ApplicationContext ?? context);
                 _remoteCatalog.InvalidateCache();
                 _remoteBridge ??= new RemoteHttpBridge(context.ApplicationContext ?? context, _remoteCatalog);
+                _remoteLibraryAdapter ??= new RemoteMediaLibraryAdapter(context.ApplicationContext ?? context, _remoteCatalog);
+                _remoteLibraryAdapter.Register();
                 RemoteAwareFileSystem.Install(context.ApplicationContext ?? context, _remoteCatalog, _remoteBridge);
                 var nativeLibraryDirectory = context.ApplicationInfo?.NativeLibraryDir;
                 if (string.IsNullOrWhiteSpace(nativeLibraryDirectory))
