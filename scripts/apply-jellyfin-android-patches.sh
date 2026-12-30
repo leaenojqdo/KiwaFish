@@ -67,7 +67,6 @@ patches=(
   0008-android-ffprobe-library-prefix.patch
   0009-android-virtual-filesystem-hooks.patch
   0011-android-serilog-assembly-resolution.patch
-  0012-jellyfin-unknown-file-length-contract.patch
   0013-jellyfin-remote-media-diagnostics.patch
   0014-first-class-remote-library-hooks.patch
   0015-retire-virtual-filesystem.patch
@@ -104,9 +103,6 @@ grep -Fq 'ExternalStorageHooks.OpenReadStream' "${UPSTREAM_DIR}/Jellyfin.Api/Hel
 grep -Fq 'serv.AddSingleton<IHostLifetime, Jellyfin.Server.EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
 grep -Fq 'CreateAndroidConfigurationReaderOptions()' "${UPSTREAM_DIR}/Jellyfin.Server/Helpers/StartupHelpers.cs"
 grep -Fq 'new ConfigurationReaderOptions(configurationAssemblies)' "${UPSTREAM_DIR}/Jellyfin.Server/Helpers/StartupHelpers.cs"
-grep -Fq 'public bool LengthIsKnown { get; set; } = true;' "${UPSTREAM_DIR}/MediaBrowser.Model/IO/FileSystemMetadata.cs"
-grep -Fq 'info.LengthIsKnown' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/ResolverHelper.cs"
-grep -Fq 'file.LengthIsKnown' "${UPSTREAM_DIR}/MediaBrowser.Providers/Manager/MetadataService.cs"
 # Remote-provider I/O failures must abort Jellyfin's folder reconciliation before existing children are mutated.
 # Remote-provider IOException must abort enumeration before Jellyfin mutates a
 # temporarily unavailable KiwaSync server from being interpreted as an empty library.
