@@ -112,6 +112,8 @@ checks = {
         and "PageSize = 200" in catalog
         and 'GetBoolean("has_more")' in catalog
         and "nextOffset != offset + pageEntries.Length" in catalog
+        and "IsDirectChild(relativePath, entry.RelativePath)" in catalog
+        and "metadatos de otra entrada remota" in catalog
         and "ValidateRelativePath(relativePath)" in catalog
         and "entry.Name" in catalog
     ),
