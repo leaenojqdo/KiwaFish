@@ -97,7 +97,7 @@ internal sealed class RemoteMediaLibraryAdapter
 
     private IReadOnlyList<MediaSourceInfo> GetMediaSources(BaseItem item)
     {
-        if (!RemoteMediaIdentity.TryParseAny(item.Path, out var identity))
+        if (!_identityResolver.TryParse(item.Path, out var identity))
             return [];
 
         var entry = _catalog.GetEntry(identity);
@@ -131,7 +131,7 @@ internal sealed class RemoteMediaLibraryAdapter
         if (folder is CollectionFolder collectionFolder && IsRemoteCollectionFolder(collectionFolder))
         {
             var configuredPaths = collectionFolder.GetLibraryOptions().PathInfos;
-            if (configuredPaths.Any(pathInfo => !RemoteMediaIdentity.TryParseAny(pathInfo.Path, out _)))
+            if (configuredPaths.Any(pathInfo => !_identityResolver.TryParse(pathInfo.Path, out _)))
             {
                 _catalog.Log("REMOTE LIBRARY ERROR: a collection contains both local and remote roots; preserving cached items.");
                 throw new IOException("Remote and local media paths cannot be mixed in one Jellyfin library.");
@@ -140,7 +140,7 @@ internal sealed class RemoteMediaLibraryAdapter
             var combined = new List<BaseItem>();
             foreach (var pathInfo in collectionFolder.GetLibraryOptions().PathInfos)
             {
-                if (!RemoteMediaIdentity.TryParseAny(pathInfo.Path, out var rootIdentity))
+                if (!_identityResolver.TryParse(pathInfo.Path, out var rootIdentity))
                     throw new IOException("La biblioteca remota contiene una identidad de fuente no válida.");
                 try
                 {
@@ -177,7 +177,7 @@ internal sealed class RemoteMediaLibraryAdapter
             return combined;
         }
 
-        if (!RemoteMediaIdentity.TryParseAny(folder.Path, out var identity))
+        if (!_identityResolver.TryParse(folder.Path, out var identity))
             throw new IOException("Jellyfin solicitó enumerar una identidad remota no válida.");
 
         var entries = _catalog.GetChildren(identity).Where(entry => ShouldIncludeEntry(folder, entry)).ToArray();
