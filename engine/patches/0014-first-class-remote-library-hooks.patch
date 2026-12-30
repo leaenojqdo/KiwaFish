@@ -293,16 +293,19 @@ diff --git a/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs b/MediaBrowser
 index 0000000000..0000000000 100644
 --- a/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs
 +++ b/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs
-@@ -161,3 +161,4 @@
+@@ -161,3 +161,7 @@
              var path = item.Path;
              var protocol = item.PathProtocol ?? MediaProtocol.File;
-+            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true) protocol = MediaProtocol.File;
++            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
+            {
+                protocol = MediaProtocol.File;
+            }
  
 diff --git a/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs b/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs
 index 0000000000..0000000000 100644
 --- a/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs
 +++ b/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs
-@@ -92,3 +92,4 @@
+@@ -92,3 +92,7 @@
              var path = item.Path;
              var protocol = item.PathProtocol ?? MediaProtocol.File;
 +            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true) protocol = MediaProtocol.File;
