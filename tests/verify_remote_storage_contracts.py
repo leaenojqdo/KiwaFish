@@ -20,7 +20,8 @@ runtime = read("android-dotnet/JellyfinEmbeddedRuntime.cs")
 webview = read("android-dotnet/JellyfinWebViewActivity.cs")
 patch_script = read("scripts/apply-jellyfin-android-patches.sh")
 library_patch = read("engine/patches/0014-first-class-remote-library-hooks.patch")
-retirement_patch = read("engine/patches/0015-retire-virtual-filesystem.patch")
+stream_patch = read("engine/patches/0009-android-remote-stream-hooks.patch")
+path_validation_patch = read("engine/patches/0015-remote-library-path-validation.patch")
 workflow = read(".github/workflows/android-integrated-host.yml")
 
 
@@ -195,17 +196,28 @@ checks = {
         and "AddMediaInfoWithProbe(mediaSources[0]" in library_patch
         and "RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true" in library_patch
     ),
-    "retirement patch removes filesystem decoration and validates remote library roots": (
-        valid_unified_patch_hunks(retirement_patch)
-        and "ExternalStorageHooks.FileSystemDecorator" in retirement_patch
-        and "ExternalStorageHooks.IsVirtualPath" in retirement_patch
-        and "RemoteLibraryHooks.ValidateRemoteFolderPath" in retirement_patch
-        and "IFileSystem, ManagedFileSystem" in retirement_patch
+    "stream-only upstream patch has no virtual filesystem or IFileSystem decorator": (
+        valid_unified_patch_hunks(stream_patch)
+        and "ResolveNativeInputUrl" in stream_patch
+        and "OpenReadStream" in stream_patch
+        and "IsVirtualPath" not in stream_patch
+        and "DirectoryExists" not in stream_patch
+        and "FileSystemDecorator" not in stream_patch
+        and "ApplicationHost.cs" not in stream_patch
+        and "EnvironmentController.cs" not in stream_patch
     ),
-    "patch pipeline skips the old virtual validation and applies the new contracts": (
+    "remote library path patch validates catalogue roots and avoids local shortcuts": (
+        valid_unified_patch_hunks(path_validation_patch)
+        and "RemoteLibraryHooks.ValidateRemoteFolderPath" in path_validation_patch
+        and "CreateShortcut(virtualFolderPath, pathInfo)" in path_validation_patch
+        and "IsRemotePath?.Invoke(path) != true" in path_validation_patch
+    ),
+    "patch pipeline excludes obsolete virtual validation and applies native remote contracts": (
         "0010-virtual-library-path-validation.patch" not in patch_script
+        and "0012-jellyfin-unknown-file-length-contract.patch" not in patch_script
+        and "0009-android-remote-stream-hooks.patch" in patch_script
         and "0014-first-class-remote-library-hooks.patch" in patch_script
-        and "0015-retire-virtual-filesystem.patch" in patch_script
+        and "0015-remote-library-path-validation.patch" in patch_script
         and "RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this)" in patch_script
         and "ExternalStorageHooks.FileSystemDecorator" in patch_script
     ),
