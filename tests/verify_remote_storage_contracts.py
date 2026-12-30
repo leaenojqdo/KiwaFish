@@ -146,6 +146,8 @@ checks = {
         "IsRemoteCollectionFolder = IsRemoteCollectionFolder" in adapter
         and "collectionFolder.GetLibraryOptions().PathInfos" in adapter
         and "_catalog.GetChildren(rootIdentity)" in adapter
+        and "catch (IOException ex)" in adapter
+        and "cachedItemsPreserved={cached.Length}" in adapter
         and "RemoteLibraryHooks.GetChildren = GetChildren" in adapter
     ),
     "remote media sources retain opaque IDs and use Jellyfin's normal playback pipeline": (
