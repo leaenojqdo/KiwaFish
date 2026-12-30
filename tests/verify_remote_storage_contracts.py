@@ -99,6 +99,9 @@ checks = {
         and "DocumentsContract.GetTreeDocumentId(treeUri)" in identity_resolver
         and "TryParseKiwaSyncDocumentId" in identity_resolver
         and "ComputeLegacyRootId(treeUriString)" in identity_resolver
+        and "ContentResolver" not in identity_resolver
+        and "PersistedUriPermissions" not in identity_resolver
+        and "OpenDocument" not in identity_resolver
         and "RemoteMediaIdentity.TryParseAny(path, out identity)" in identity_resolver
         and "IsRemoteLocator(string? path)" in identity_resolver
         and "IsLegacySafLocator(string? path)" in identity_resolver
