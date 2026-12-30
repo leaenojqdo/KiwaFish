@@ -151,6 +151,8 @@ checks = {
         and "catch (IOException ex)" in adapter
         and "cachedItemsPreserved={cached.Length}" in adapter
         and "GetTopLevelRemoteRoots(collectionFolder)" in adapter
+        and "return paths.Any(pathInfo => RemoteMediaIdentity.TryParse(pathInfo.Path, out _))" in adapter
+        and "a collection contains both local and remote roots" in adapter
         and "root.RelativePath.StartsWith(other.RelativePath + \"/\", StringComparison.Ordinal)" in adapter
         and "RemoteLibraryHooks.GetChildren = GetChildren" in adapter
     ),
