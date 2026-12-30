@@ -134,7 +134,8 @@ internal sealed class RemoteMediaLibraryAdapter
                     // offline KiwaSync server must not block healthy roots or delete its items.
                     var cached = collectionFolder.Children
                         .Where(item => RemoteMediaIdentity.TryParse(item.Path, out var itemIdentity) &&
-                            itemIdentity.ServerId == rootIdentity.ServerId)
+                            itemIdentity.ServerId == rootIdentity.ServerId &&
+                            IsDirectChildOfRoot(rootIdentity.RelativePath, itemIdentity.RelativePath))
                         .ToArray();
                     combined.AddRange(cached);
                     KiwaFishDiagnostics.Append(
@@ -169,6 +170,16 @@ internal sealed class RemoteMediaLibraryAdapter
             $"REMOTE LIBRARY enumerate source={identity.ServerId} path='{identity.RelativePath}' entries={entries.Length} jellyfinItems={children.Count}");
 
         return children;
+    }
+
+    private static bool IsDirectChildOfRoot(string rootPath, string childPath)
+    {
+        var prefix = rootPath.Length == 0 ? string.Empty : rootPath + "/";
+        if (!childPath.StartsWith(prefix, StringComparison.Ordinal))
+            return false;
+
+        var childName = childPath[prefix.Length..];
+        return childName.Length > 0 && !childName.Contains('/');
     }
 
     private static bool ShouldIncludeEntry(Folder folder, RemoteMediaEntry entry)
