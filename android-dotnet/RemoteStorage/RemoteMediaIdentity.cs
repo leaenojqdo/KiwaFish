@@ -64,7 +64,7 @@ internal readonly record struct RemoteMediaIdentity
 
         try
         {
-            var relativePath = segments.Length == 2 ? string.Empty : string.Join('/', segments.Skip(2));
+            var relativePath = segments.Length == 2 ? string.Empty : string.Join("/", segments.Skip(2));
             identity = new RemoteMediaIdentity(segments[1], relativePath);
             return true;
         }
