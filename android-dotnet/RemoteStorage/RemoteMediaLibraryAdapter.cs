@@ -50,6 +50,7 @@ internal sealed class RemoteMediaLibraryAdapter
         RemoteLibraryHooks.ValidateRemoteFolderPath = null;
         RemoteLibraryHooks.GetChildren = null;
         RemoteLibraryHooks.GetMediaSources = null;
+        RemoteLibraryHooks.AllowRemoteTranscoding = null;
     }
 
     public void Register()
@@ -61,6 +62,7 @@ internal sealed class RemoteMediaLibraryAdapter
         RemoteLibraryHooks.ValidateRemoteFolderPath = ValidateRemoteFolderPath;
         RemoteLibraryHooks.GetChildren = GetChildren;
         RemoteLibraryHooks.GetMediaSources = GetMediaSources;
+        RemoteLibraryHooks.AllowRemoteTranscoding = () => RemotePlaybackSettings.IsTranscodingEnabled(_context);
         KiwaFishDiagnostics.Append(_context, "REMOTE LIBRARY: Jellyfin native catalogue hooks registered.");
     }
 
@@ -116,7 +118,7 @@ internal sealed class RemoteMediaLibraryAdapter
             IsRemote = true,
             SupportsDirectPlay = true,
             SupportsDirectStream = true,
-            SupportsTranscoding = true,
+            SupportsTranscoding = false,
             SupportsProbing = true
         };
 
