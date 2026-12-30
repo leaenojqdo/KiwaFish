@@ -127,6 +127,7 @@ PY
   grep -Fq 'RemoteLibraryHooks.GetChildren?.Invoke(this)' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/CollectionFolder.cs"
   grep -Fq 'RemoteLibraryHooks.IsRemoteFolder?.Invoke(this)' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/Folder.cs"
   grep -Fq 'RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(collectionFolder) == true' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/Folder.cs"
+  grep -Fq 'IgnoredDirectoryNames.Contains(entry.Name)' "${ROOT_DIR}/android-dotnet/RemoteStorage/RemoteMediaLibraryAdapter.cs"
   grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item)' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/Folder.cs"
   grep -Fq 'item is CollectionFolder collectionFolder' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/Folder.cs"
   grep -Fq 'RemoteLibraryHooks.GetMediaSources?.Invoke(item)' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
