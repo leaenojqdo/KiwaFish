@@ -48,7 +48,7 @@ def valid_unified_patch_hunks(patch: str) -> bool:
         if line.startswith("@@"):
             if not finish_hunk():
                 return False
-            match = re.match(r"^@@ -([0-9]+)(?:,([0-9]+))? \\+([0-9]+)(?:,([0-9]+))? @@", line)
+            match = re.match(r"^@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@", line)
             if match is None:
                 return False
             expected_old = int(match.group(2) or "1")
