@@ -12,7 +12,7 @@ index 0000000000..0000000000 100644
 +                        ? MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(i.Path) != true
 +                        : !_fileSystem.DirectoryExists(i.Path));
                  if (invalidpath is not null)
-@@ -3962,6 +3965,8 @@
+@@ -3962,8 +3965,10 @@
              if (string.IsNullOrWhiteSpace(path))
              {
                  throw new ArgumentException(nameof(path));
