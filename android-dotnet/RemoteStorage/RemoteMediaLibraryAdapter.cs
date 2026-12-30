@@ -115,6 +115,8 @@ internal sealed class RemoteMediaLibraryAdapter
                 var rootEntries = _catalog.GetChildren(rootIdentity);
                 foreach (var entry in rootEntries)
                 {
+                    if (!ShouldIncludeEntry(collectionFolder, entry))
+                        continue;
                     var item = CreateItem(entry);
                     if (item is not null)
                         combined.Add(item);
@@ -131,7 +133,7 @@ internal sealed class RemoteMediaLibraryAdapter
         if (!RemoteMediaIdentity.TryParse(folder.Path, out var identity))
             throw new IOException("Jellyfin solicitó enumerar una identidad remota no válida.");
 
-        var entries = _catalog.GetChildren(identity);
+        var entries = _catalog.GetChildren(identity).Where(entry => ShouldIncludeEntry(folder, entry)).ToArray();
         var videoEntries = entries.Where(entry => !entry.IsDirectory && VideoExtensions.Contains(Path.GetExtension(entry.Name))).ToArray();
         var singleVideoFolderName = videoEntries.Length == 1 ? folder.Name : null;
         var children = new List<BaseItem>(entries.Count);
@@ -151,6 +153,24 @@ internal sealed class RemoteMediaLibraryAdapter
             $"REMOTE LIBRARY enumerate source={identity.ServerId} path='{identity.RelativePath}' entries={entries.Count} jellyfinItems={children.Count}");
 
         return children;
+    }
+
+    private static bool ShouldIncludeEntry(Folder folder, RemoteMediaEntry entry)
+    {
+        if (entry.IsDirectory)
+            return true;
+
+        var collectionType = BaseItem.LibraryManager.GetContentType(folder).ToString();
+        var extension = Path.GetExtension(entry.Name);
+        if (string.Equals(collectionType, "movies", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(collectionType, "homevideos", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(collectionType, "musicvideos", StringComparison.OrdinalIgnoreCase))
+            return VideoExtensions.Contains(extension);
+
+        if (string.Equals(collectionType, "music", StringComparison.OrdinalIgnoreCase))
+            return AudioExtensions.Contains(extension);
+
+        return VideoExtensions.Contains(extension) || AudioExtensions.Contains(extension);
     }
 
     private static BaseItem? CreateItem(RemoteMediaEntry entry, string? movieDisplayName = null)
