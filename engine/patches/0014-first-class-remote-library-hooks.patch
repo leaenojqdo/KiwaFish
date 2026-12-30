@@ -288,3 +288,34 @@ index 0000000000..0000000000 100644
              {
                  return false;
              }
+
+diff --git a/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs b/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs
+index 0000000000..0000000000 100644
+--- a/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs
++++ b/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs
+@@ -161,2 +161,3 @@
+             var path = item.Path;
+             var protocol = item.PathProtocol ?? MediaProtocol.File;
++            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true) protocol = MediaProtocol.File;
+ 
+diff --git a/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs b/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs
+index 0000000000..0000000000 100644
+--- a/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs
++++ b/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs
+@@ -92,2 +92,3 @@
+             var path = item.Path;
+             var protocol = item.PathProtocol ?? MediaProtocol.File;
++            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true) protocol = MediaProtocol.File;
+ 
+diff --git a/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs b/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
+index 0000000000..0000000000 100644
+--- a/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
++++ b/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
+@@ -78,4 +78,6 @@
+                 VideoType = item.VideoType,
+                 IsoType = item.IsoType,
+-                Protocol = item.PathProtocol ?? MediaProtocol.File,
++                Protocol = MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true
++                    ? MediaProtocol.File
++                    : item.PathProtocol ?? MediaProtocol.File,
+             };
