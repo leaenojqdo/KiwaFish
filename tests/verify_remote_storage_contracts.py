@@ -101,6 +101,7 @@ checks = {
         and "ComputeLegacyRootId(treeUriString)" in identity_resolver
         and "RemoteMediaIdentity.TryParseAny(path, out identity)" in identity_resolver
         and "IsRemoteLocator(string? path)" in identity_resolver
+        and "IsLegacySafLocator(string? path)" in identity_resolver
         and "LegacySafRootPrefix" in identity_resolver
         and "RemoteMediaIdentityResolver" in stream_hooks
         and "_remoteLibraryAdapter.IdentityResolver" in runtime
@@ -171,6 +172,7 @@ checks = {
         and "_identityResolver.TryParse(pathInfo.Path, out identity)" in adapter
         and "return paths.Length > 0 && paths.Any(path => _identityResolver.IsRemoteLocator(path.Path))" in adapter
         and "a collection contains both local and remote roots" in adapter
+        and "A saved KiwaSync source could not be migrated" in adapter
         and "root.RelativePath.StartsWith(other.RelativePath + \"/\", StringComparison.Ordinal)" in adapter
         and "RemoteLibraryHooks.GetChildren = GetChildren" in adapter
     ),
