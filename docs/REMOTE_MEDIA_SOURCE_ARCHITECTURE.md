@@ -1,6 +1,6 @@
 # ADR: abandonar el filesystem virtual y adoptar fuentes multimedia remotas de primera clase
 
-- Estado: implementación en curso; contratos y parches de integración publicados, todavía sin compilación nueva ni validación extremo a extremo en dispositivo.
+- Estado: implementación de código publicada en `main`; preflight y pruebas de contrato ampliados. Todavía sin compilación nueva ni validación extremo a extremo en dispositivo.
 - Fecha: 2026-12-30.
 - Alcance: Jellyfin Server integrado en KiwaFish y fuentes HTTP/WebDAV gestionadas por KiwaSync.
 
@@ -102,40 +102,44 @@ Ya están publicados en `main` estos componentes:
 - `RemoteMediaIdentity`: identidad canónica `kiwafish://remote/<serverId>/<base64url-relative-key>`; el ID del servidor no depende del nombre visible, URL ni credenciales. Las ubicaciones guardadas con `/kiwafish-remote/<serverId>/...` y `/kiwafish-saf/<rootId>/...` se convierten automáticamente al locator nuevo cuando existe el registro antiguo; los elementos anteriores se purgan cuando la fuente vuelve a estar disponible. El registro SAF se lee solo para recuperar el documentId y nunca se usa para acceder al contenido.
 - `RemoteServerCatalog : IRemoteMediaCatalog`: IPC de KiwaSync para descubrir fuentes, paginar hijos, consultar atributos y abrir streams Range. Los fallos del proveedor se propagan como I/O y no como directorios vacíos.
 - `RemoteMediaLibraryAdapter`: crea elementos Jellyfin `Movie`, `Audio` y `Folder` con IDs deterministas. La raíz `CollectionFolder` lee los roots remotos desde `LibraryOptions.PathInfos`; los elementos se guardan como hijos reales de la colección.
-- Parches Jellyfin para `Folder`, `CollectionFolder`, `MediaSourceManager`, `MetadataService`, `EnvironmentController` y `LibraryManager`. El análisis de reproducción usa FFprobe sobre el URL loopback resuelto desde el locator; la reproducción directa abre el stream remoto Range.
-- `RemoteMediaStreamHooks`: reemplaza el decorador del filesystem por apertura/resolución de streams. La antigua clase `RemoteAwareFileSystem` y los parches antiguos `0010`/ `0012` fueron retirados.
+- Parches Jellyfin para `Folder`, `CollectionFolder`, `MediaSourceManager`, `MetadataService`, `EnvironmentController`, `LibraryManager`, `ProbeProvider` y `VideoImageProvider`. El primer escaneo puede analizar medios remotos con FFprobe y generar capturas; los proveedores de metadatos e imágenes de internet de Jellyfin siguen usando el nombre/lookup info del elemento. La reproducción directa abre el stream remoto Range.
+- `RemoteMediaStreamHooks` y `RemoteHttpBridge`: reemplazan el decorador del filesystem por apertura/resolución de streams a partir de identidades opacas; el puente FFmpeg ya no reconstruye rutas `/kiwafish-remote`. La antigua clase `RemoteAwareFileSystem` y los parches antiguos `0010`/ `0012` fueron retirados.
+- `RemotePlaybackSettings`: Direct Play/Direct Stream quedan disponibles por defecto; la transcodificación remota requiere activación explícita.
+- `tests/RemoteMediaIdentity.ContractTests.csproj`: añade pruebas ejecutables de round-trip Unicode, migración de locators antiguos y rechazo de traversal. El workflow ejecuta estas pruebas antes de instalar Android SDK/NDK.
+- `scripts/adapt-jellyfin-patches-by-sha.sh`: prepara una adaptación de la serie de parches a otro SHA con un merge Git de tres vías y comprobaciones semánticas; no cambia el lock activo ni promueve un candidato sin una compilación posterior.
 
 **Restricción explícita de la primera integración:** una biblioteca Jellyfin debe contener roots locales o roots remotos, no ambos mezclados. Se pueden configurar varios roots remotos en una misma biblioteca. Se rechaza una mezcla porque el flujo estándar de `CollectionFolder` no puede enumerar simultáneamente ambos tipos sin un adaptador adicional.
 
-**Pendiente de validar:** aplicar los parches al checkout exacto de Jellyfin 12.4, compilar el host Android, instalarlo y comprobar en el Moto E32 el alta de una biblioteca remota, escaneo recursivo, metadatos/imágenes, persistencia tras reinicio, seek Range, Direct Play y transcodificación. Los tests actuales son contratos estáticos; no sustituyen esas pruebas funcionales. No se ha lanzado GitHub Actions.
+**Pendiente de validar:** aplicar los parches al checkout exacto de Jellyfin 12.4, ejecutar las pruebas ejecutables de identidad, compilar el host Android, instalarlo y comprobar en el Moto E32 el alta de una biblioteca remota, escaneo recursivo, metadatos/imágenes, persistencia tras reinicio, seek Range, Direct Play y transcodificación. Los contratos estáticos y las pruebas de identidad no sustituyen esas pruebas funcionales. No se ha lanzado GitHub Actions.
 
 ## Fases y criterios de salida
 
 ### Fase A — Contrato y mapa de dependencias
-- Enumerar todas las lecturas de `BaseItem.Path`, `System.IO`, `PhysicalFileResult`, `FileStream`, FFprobe, sidecars y subtítulos en el ciclo de biblioteca/reproducción.
-- Clasificar cada uso: filesystem local, lectura de contenido, identidad o presentación.
-- Definir el contrato remoto y el modelo persistente antes de tocar el escáner.
+- [x] Identificar el flujo de escaneo `Folder`/`CollectionFolder` y la resolución de fuentes en `MediaSourceManager`.
+- [x] Separar identidad remota de filesystem local y definir el contrato `IRemoteMediaCatalog`.
+- [x] Localizar y conectar los puntos de entrada de streams, FFprobe y capturas de vídeo.
+- [ ] Seguir ampliando la auditoría de sidecars, subtítulos y usos de `BaseItem.Path` que aún requieran un proveedor remoto específico.
 
 ### Fase B — Integración vertical mínima
-Una fuente de prueba debe poder:
-- aparecer en el selector KiwaSync integrado en el campo de ubicación de biblioteca de Jellyfin; el campo guarda el locator opaco y la enumeración la realiza `CollectionFolder`, no el filesystem;
-- enumerar un único directorio remoto;
-- identificar una película;
-- obtener duración, streams y códecs mediante FFprobe;
-- guardar el elemento en la base de datos con identidad estable;
-- sobrevivir a renombrar el servidor y reiniciar KiwaSync.
+- [x] Selector KiwaSync integrado en el campo de ubicación; guarda el locator opaco.
+- [x] Enumeración desde `CollectionFolder`, sin `IFileSystem` remoto.
+- [x] Creación de elementos `Movie`/`Audio`/`Folder` con IDs deterministas y tamaño/fecha de catálogo.
+- [x] Contratos de FFprobe y reproducción conectados al stream remoto.
+- [ ] Confirmar persistencia real, escaneo y reproducción en una compilación instalada.
 
 ### Fase C — Biblioteca real
-- Escaneo recursivo, paginación, sidecars y errores parciales.
-- Reconciliación segura y escaneo incremental.
-- Proveedores de metadatos e imágenes upstream.
-- Pruebas con WebDAV y HTTP.
+- [x] Escaneo recursivo y paginación IPC.
+- [x] Errores de proveedor conservan elementos cacheados en lugar de simular directorios vacíos.
+- [x] FFprobe durante el primer refresco y soporte de capturas remotas.
+- [x] Los proveedores de metadatos e imágenes de internet de Jellyfin permanecen disponibles.
+- [ ] Sidecars remotos, subtítulos externos y reconciliación incremental por fecha/tamaño.
+- [ ] Pruebas reales con WebDAV y HTTP.
 
 ### Fase D — Reproducción
-- Direct Play con rangos, seek y cancelación.
-- Subtítulos externos.
-- Transcodificación optativa por FFmpeg.
-- Sin exponer credenciales en URLs, logs o argumentos.
+- [x] Direct Play/Direct Stream con puente loopback Range y autenticación efímera.
+- [x] Transcodificación optativa por FFmpeg, desactivada por defecto.
+- [x] Redacción del token del puente en logs/argumentos.
+- [ ] Validar seek, cancelación y subtítulos en el dispositivo.
 
 ### Fase E — Retirada de la arquitectura anterior
 La retirada del filesystem virtual ya se aplicó en el código y la secuencia activa de parches:
