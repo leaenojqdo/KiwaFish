@@ -112,19 +112,35 @@ internal sealed class RemoteMediaLibraryAdapter
             {
                 if (!RemoteMediaIdentity.TryParse(pathInfo.Path, out var rootIdentity))
                     throw new IOException("La biblioteca remota contiene una identidad de fuente no válida.");
-                var rootEntries = _catalog.GetChildren(rootIdentity);
-                foreach (var entry in rootEntries)
+                try
                 {
-                    if (!ShouldIncludeEntry(collectionFolder, entry))
-                        continue;
-                    var item = CreateItem(entry);
-                    if (item is not null)
-                        combined.Add(item);
-                }
+                    var rootEntries = _catalog.GetChildren(rootIdentity);
+                    foreach (var entry in rootEntries)
+                    {
+                        if (!ShouldIncludeEntry(collectionFolder, entry))
+                            continue;
+                        var item = CreateItem(entry);
+                        if (item is not null)
+                            combined.Add(item);
+                    }
 
-                KiwaFishDiagnostics.Append(
-                    _context,
-                    $"REMOTE LIBRARY collection enumerate source={rootIdentity.ServerId} entries={rootEntries.Count}");
+                    KiwaFishDiagnostics.Append(
+                        _context,
+                        $"REMOTE LIBRARY collection enumerate source={rootIdentity.ServerId} entries={rootEntries.Count}");
+                }
+                catch (IOException ex)
+                {
+                    // Keep the last persisted children for this source only. A single
+                    // offline KiwaSync server must not block healthy roots or delete its items.
+                    var cached = collectionFolder.Children
+                        .Where(item => RemoteMediaIdentity.TryParse(item.Path, out var itemIdentity) &&
+                            itemIdentity.ServerId == rootIdentity.ServerId)
+                        .ToArray();
+                    combined.AddRange(cached);
+                    KiwaFishDiagnostics.Append(
+                        _context,
+                        $"REMOTE LIBRARY source unavailable source={rootIdentity.ServerId} cachedItemsPreserved={cached.Length} error={ex.GetType().Name}");
+                }
             }
 
             return combined;
