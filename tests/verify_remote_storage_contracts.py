@@ -236,6 +236,12 @@ checks = {
         and "SupportsDirectPlay = true" in adapter
         and "Path = identity.ToUri()" in adapter
     ),
+    "remote FFprobe and video thumbnail inputs force the stream-hook protocol": (
+        "MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs" in library_patch
+        and "MediaBrowser.Providers/MediaInfo/AudioFileProber.cs" in library_patch
+        and "protocol = MediaProtocol.File" in library_patch
+        and "Protocol = MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true" in library_patch
+    ),
     "remote FFprobe runs during initial library metadata refresh": (
         "RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true" in library_patch
         and library_patch.count("EnableRemoteContentProbe && !item.IsFileProtocol && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true") == 2
