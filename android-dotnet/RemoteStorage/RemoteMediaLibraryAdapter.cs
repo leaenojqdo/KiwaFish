@@ -65,18 +65,18 @@ internal sealed class RemoteMediaLibraryAdapter
     }
 
     private bool IsRemotePath(string path) =>
-        _identityResolver.TryParse(path, out _);
+        _identityResolver.IsRemoteLocator(path);
 
     private bool IsRemoteItem(BaseItem item) =>
-        item is not null && _identityResolver.TryParse(item.Path, out _);
+        item is not null && _identityResolver.IsRemoteLocator(item.Path);
 
     private bool IsRemoteFolder(Folder folder) =>
-        folder is not null && _identityResolver.TryParse(folder.Path, out _);
+        folder is not null && _identityResolver.IsRemoteLocator(folder.Path);
 
     private bool IsRemoteCollectionFolder(CollectionFolder folder)
     {
         var paths = folder.GetLibraryOptions().PathInfos;
-        return paths.Length > 0 && paths.Any(path => _identityResolver.TryParse(path.Path, out _));
+        return paths.Length > 0 && paths.Any(path => _identityResolver.IsRemoteLocator(path.Path));
     }
 
     private bool ValidateRemoteFolderPath(string path)
