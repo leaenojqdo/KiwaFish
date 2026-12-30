@@ -1,6 +1,6 @@
 # RemoteStorage module
 
-This module is the KiwaSync transport/catalogue boundary for Jellyfin's first-class remote library integration. It does **not** emulate a local filesystem and does not use SAF document grants.
+This module is the KiwaSync transport/catalogue boundary for Jellyfin's first-class remote library integration. It does **not** emulate a local filesystem and does not use SAF document grants. The identity resolver reads the former `saf-roots.json` registry only to migrate saved `/kiwafish-saf/...` library locators; it does not open document URIs, query SAF, or request permissions.
 
 ## Components
 
