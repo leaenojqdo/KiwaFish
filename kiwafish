@@ -7,11 +7,12 @@ LOCK_FILE="${ROOT_DIR}/upstream/LOCK.json"
 
 ALLOWED_FILES=(
   README.md
-  android-dotnet/AndroidManifest.xml
+  docs/REMOTE_MEDIA_SOURCE_ARCHITECTURE.md
   docs/REMOTE_ANDROID_LIBRARY_SELECTION.md
   docs/ANDROID_DOTNET_HOST_BRIDGE.md
   docs/INTEGRATED_HOST_BUILD_STATUS.md
   .github/workflows/android-integrated-host.yml
+  android-dotnet/AndroidManifest.xml
   android-dotnet/KiwaFish.AndroidHost.csproj
   android-dotnet/KiwaFishServerService.cs
   android-dotnet/KiwaFishDiagnostics.cs
@@ -19,18 +20,25 @@ ALLOWED_FILES=(
   android-dotnet/JellyfinWebViewActivity.cs
   android-dotnet/MainActivity.cs
   android-dotnet/RemoteStorage/README.md
-  android-dotnet/RemoteStorage/RemoteAwareFileSystem.cs
-  android-dotnet/RemoteStorage/RemoteHttpBridge.cs
+  android-dotnet/RemoteStorage/RemoteMediaIdentity.cs
+  android-dotnet/RemoteStorage/RemoteMediaLibraryAdapter.cs
+  android-dotnet/RemoteStorage/RemoteMediaStreamHooks.cs
   android-dotnet/RemoteStorage/RemoteServerCatalog.cs
+  android-dotnet/RemoteStorage/RemoteHttpBridge.cs
   android-dotnet/RemoteStorage/RemoteHttpRangeStream.cs
+  android-dotnet/RemoteStorage/RemoteAwareFileSystem.cs
+  engine/patches/0009-android-remote-stream-hooks.patch
   engine/patches/0009-android-virtual-filesystem-hooks.patch
   engine/patches/0010-virtual-library-path-validation.patch
   engine/patches/0011-android-serilog-assembly-resolution.patch
   engine/patches/0012-jellyfin-unknown-file-length-contract.patch
   engine/patches/0013-jellyfin-remote-media-diagnostics.patch
+  engine/patches/0014-first-class-remote-library-hooks.patch
+  engine/patches/0015-remote-library-path-validation.patch
+  engine/patches/0015-retire-virtual-filesystem.patch
   engine/patches/README.md
-  tests/verify_remote_storage_contracts.py
   scripts/apply-jellyfin-android-patches.sh
+  tests/verify_remote_storage_contracts.py
   kiwafish
 )
 
@@ -52,11 +60,11 @@ PATCHES=(
   0006-android-host-lifetime.patch
   0007-stop-embedded-setup-server.patch
   0008-android-ffprobe-library-prefix.patch
-  0009-android-virtual-filesystem-hooks.patch
-  0010-virtual-library-path-validation.patch
+  0009-android-remote-stream-hooks.patch
   0011-android-serilog-assembly-resolution.patch
-  0012-jellyfin-unknown-file-length-contract.patch
   0013-jellyfin-remote-media-diagnostics.patch
+  0014-first-class-remote-library-hooks.patch
+  0015-remote-library-path-validation.patch
 )
 
 usage() {
@@ -103,21 +111,33 @@ PY
   grep -Fq 'public string ApplicationProductName { get; } = "Jellyfin";' "${TMP_WORKTREE}/Emby.Server.Implementations/ApplicationHost.cs"
   grep -Fq 'FfprobePathRegex().Replace(_ffmpegPath, "libffprobe$1")' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
   grep -Fq 'public static class ExternalStorageHooks' "${TMP_WORKTREE}/MediaBrowser.Model/IO/ExternalStorageHooks.cs"
-  grep -Fq 'ExternalStorageHooks.FileSystemDecorator' "${TMP_WORKTREE}/Emby.Server.Implementations/ApplicationHost.cs"
   grep -Fq 'ExternalStorageHooks.ResolveNativeInputUrl' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs"
   grep -Fq 'ExternalStorageHooks.OpenReadStream' "${TMP_WORKTREE}/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs"
   grep -Fq 'ExternalStorageHooks.OpenReadStream' "${TMP_WORKTREE}/Jellyfin.Api/Controllers/SubtitleController.cs"
-  grep -Fq 'ExternalStorageHooks.IsVirtualPath' "${TMP_WORKTREE}/Jellyfin.Api/Controllers/EnvironmentController.cs"
-  grep -Fq 'ExternalStorageHooks.DirectoryExists' "${TMP_WORKTREE}/Jellyfin.Api/Controllers/EnvironmentController.cs"
-  grep -Fq 'ExternalStorageHooks.DirectoryExists' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/LibraryManager.cs"
+  grep -Fq 'ExternalStorageHooks.OpenReadStream' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs"
+  grep -Fq 'RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this)' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/CollectionFolder.cs"
+  grep -Fq 'RemoteLibraryHooks.GetChildren?.Invoke(this)' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/CollectionFolder.cs"
+  grep -Fq 'RemoteLibraryHooks.IsRemoteFolder?.Invoke(this)' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/Folder.cs"
+  grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item)' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/Folder.cs"
+  grep -Fq 'RemoteLibraryHooks.GetMediaSources?.Invoke(item)' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
+  grep -Fq 'AddMediaInfoWithProbe(mediaSources[0]' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
+  grep -Fq 'EnableVideoPlaybackTranscoding' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
+  grep -Fq 'RemoteLibraryHooks.IsRemotePath?.Invoke(validatePathDto.Path)' "${TMP_WORKTREE}/Jellyfin.Api/Controllers/EnvironmentController.cs"
+  grep -Fq 'RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(i.Path)' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/LibraryManager.cs"
+  grep -Fq 'Remote and local media paths cannot be mixed in one Jellyfin library.' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/LibraryManager.cs"
+  grep -Fq 'RemoteLibraryHooks.IsRemotePath?.Invoke(path) != true' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/LibraryManager.cs"
   grep -Fq 'CreateAndroidConfigurationReaderOptions()' "${TMP_WORKTREE}/Jellyfin.Server/Helpers/StartupHelpers.cs"
   grep -Fq 'new ConfigurationReaderOptions(configurationAssemblies)' "${TMP_WORKTREE}/Jellyfin.Server/Helpers/StartupHelpers.cs"
-  grep -Fq 'public bool LengthIsKnown { get; set; } = true;' "${TMP_WORKTREE}/MediaBrowser.Model/IO/FileSystemMetadata.cs"
-  grep -Fq 'info.LengthIsKnown' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/ResolverHelper.cs"
-  grep -Fq 'file.LengthIsKnown' "${TMP_WORKTREE}/MediaBrowser.Providers/Manager/MetadataService.cs"
   grep -Fq 'RedactRemoteBridgeToken(args)' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
   grep -Fq 'FFprobe metadata for {PrimaryPath}' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
-  grep -Fq 'ExternalStorageHooks.OpenReadStream' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs"
+
+  if grep -Fq 'ExternalStorageHooks.IsVirtualPath' "${TMP_WORKTREE}/Jellyfin.Api/Controllers/EnvironmentController.cs" ||
+     grep -Fq 'ExternalStorageHooks.FileSystemDecorator' "${TMP_WORKTREE}/Emby.Server.Implementations/ApplicationHost.cs" ||
+     grep -Fq 'ExternalStorageHooks.DirectoryExists' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/LibraryManager.cs"; then
+    echo "ERROR: quedan hooks del filesystem virtual heredado en Jellyfin." >&2
+    exit 1
+  fi
+  grep -Fq 'serviceCollection.AddSingleton<IFileSystem, ManagedFileSystem>();' "${TMP_WORKTREE}/Emby.Server.Implementations/ApplicationHost.cs"
   echo "  OK: símbolos verificados"
 
   echo "Verificando archivos fuente de integración Android..."
@@ -126,7 +146,7 @@ PY
   done
   echo "  OK: ${#ALLOWED_FILES[@]} archivos presentes"
 
-  echo "Verificando contratos de almacenamiento remoto, tamaños desconocidos, recursión, FFprobe y búsqueda..."
+  echo "Verificando identidad remota, escaneo nativo, fuentes de reproducción, Range y parches..."
   python3 "${ROOT_DIR}/tests/verify_remote_storage_contracts.py"
 
   echo "Verificando git diff --check en el repo principal..."
@@ -167,7 +187,7 @@ cmd_remote_publish() {
     echo "No hay cambios en los archivos permitidos; no se creó ningún commit."
     exit 0
   fi
-  git -C "${ROOT_DIR}" commit -m "fix(android): harden remote storage and release pipeline"
+  git -C "${ROOT_DIR}" commit -m "feat(android): integrate first-class remote media sources"
   git -C "${ROOT_DIR}" push origin main
   echo "Publicado en origin/main."
 }
