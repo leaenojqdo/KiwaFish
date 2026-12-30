@@ -131,9 +131,27 @@ index 0000000000..0000000000 100644
  
 +            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
 +            {
-+                return MediaBrowser.Controller.Entities.RemoteLibraryHooks.GetMediaSources?.Invoke(item) ?? [];
-+            }
++                var remoteSources = MediaBrowser.Controller.Entities.RemoteLibraryHooks.GetMediaSources?.Invoke(item) ?? [];
++                if (user is not null)
++                {
++                    foreach (var source in remoteSources)
++                    {
++                        SetDefaultAudioAndSubtitleStreamIndices(item, source, user);
++                        if (item.MediaType == MediaType.Audio)
++                        {
++                            source.SupportsTranscoding = user.HasPermission(PermissionKind.EnableAudioPlaybackTranscoding);
++                        }
++                        else if (item.MediaType == MediaType.Video)
++                        {
++                            source.SupportsTranscoding = user.HasPermission(PermissionKind.EnableVideoPlaybackTranscoding);
++                            source.SupportsDirectStream = user.HasPermission(PermissionKind.EnablePlaybackRemuxing);
++                        }
++                    }
++                }
 +
++                return remoteSources;
++            }
+
              // Clients can ask for the sources of an item that has none (a container queued by mistake).
 diff --git a/MediaBrowser.Providers/Manager/MetadataService.cs b/MediaBrowser.Providers/Manager/MetadataService.cs
 index 0000000000..0000000000 100644
