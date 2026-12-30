@@ -28,7 +28,7 @@ internal static class RemoteMediaStreamHooks
 
         ExternalStorageHooks.OpenReadStream = path =>
         {
-            if (!RemoteMediaIdentity.TryParseAny(path, out var identity) || identity.RelativePath.Length == 0)
+            if (!identityResolver.TryParse(path, out var identity) || identity.RelativePath.Length == 0)
                 return null;
 
             return catalog.OpenRead(identity);
