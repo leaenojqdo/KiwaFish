@@ -192,6 +192,7 @@ checks = {
         "ExternalStorageHooks.OpenReadStream = path" in stream_hooks
         and "catalog.OpenRead(identity)" in stream_hooks
         and "identityResolver.TryParse(path, out var identity)" in stream_hooks
+        and stream_hooks.count("identityResolver.TryParse(path, out var identity)") == 2
         and "ExternalStorageHooks.ResolveNativeInputUrl = path" in stream_hooks
         and "bridge.BuildPlaybackUrl(identity.ServerId, identity.RelativePath)" in stream_hooks
         and "RemoteAwareFileSystem" not in stream_hooks
