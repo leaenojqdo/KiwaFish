@@ -54,7 +54,7 @@ index 0000000000..0000000000 100644
 +                    SyncLibraryOptionsToLocations(virtualFolderPath, libraryOptions);
  
                  CollectionFolder.SaveLibraryOptions(virtualFolderPath, libraryOptions);
-@@ -4000,5 +4019,6 @@
+@@ -4000,5 +4019,7 @@
              var libraryOptions = CollectionFolder.GetLibraryOptions(virtualFolderPath);
  
 -            SyncLibraryOptionsToLocations(virtualFolderPath, libraryOptions);
