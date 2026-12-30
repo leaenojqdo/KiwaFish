@@ -214,6 +214,11 @@ internal static class JellyfinEmbeddedRuntime
             }
             finally
             {
+                // Clear static Jellyfin delegates before disposing the catalogue/bridge.
+                _remoteLibraryAdapter?.Unregister();
+                _remoteLibraryAdapter = null;
+                RemoteMediaStreamHooks.Uninstall();
+
                 // Never leave the loopback media bridge listening after a failed shutdown.
                 _remoteBridge?.Dispose();
                 _remoteBridge = null;
