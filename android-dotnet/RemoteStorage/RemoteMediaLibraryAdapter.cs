@@ -172,6 +172,24 @@ internal sealed class RemoteMediaLibraryAdapter
         return children;
     }
 
+    private static IReadOnlyList<RemoteMediaIdentity> GetTopLevelRemoteRoots(CollectionFolder folder)
+    {
+        var roots = folder.GetLibraryOptions().PathInfos
+            .Select(pathInfo => RemoteMediaIdentity.TryParse(pathInfo.Path, out var identity) ? identity : (RemoteMediaIdentity?)null)
+            .Where(identity => identity.HasValue)
+            .Select(identity => identity!.Value)
+            .Distinct()
+            .ToArray();
+
+        return roots
+            .Where(root => !roots.Any(other =>
+                other.ServerId == root.ServerId &&
+                other.RelativePath.Length < root.RelativePath.Length &&
+                (other.RelativePath.Length == 0 ||
+                 root.RelativePath.StartsWith(other.RelativePath + "/", StringComparison.Ordinal))))
+            .ToArray();
+    }
+
     private static bool IsDirectChildOfRoot(string rootPath, string childPath)
     {
         var prefix = rootPath.Length == 0 ? string.Empty : rootPath + "/";
