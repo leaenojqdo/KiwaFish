@@ -15,11 +15,11 @@ internal static class RemoteMediaStreamHooks
         ExternalStorageHooks.OpenReadStream = null;
     }
 
-    public static void Install(Context context, RemoteServerCatalog catalog, RemoteHttpBridge bridge)
+    public static void Install(Context context, RemoteServerCatalog catalog, RemoteHttpBridge bridge, RemoteMediaIdentityResolver identityResolver)
     {
         ExternalStorageHooks.ResolveNativeInputUrl = path =>
         {
-            if (!RemoteMediaIdentity.TryParseAny(path, out var identity) || identity.RelativePath.Length == 0)
+            if (!identityResolver.TryParse(path, out var identity) || identity.RelativePath.Length == 0)
                 return null;
 
             catalog.Log($"REMOTE NATIVE INPUT resolved source={identity.ServerId} mode=loopback-range");
