@@ -121,6 +121,8 @@ grep -Fq 'RemoteLibraryHooks.GetChildren?.Invoke(this)' "${UPSTREAM_DIR}/MediaBr
 grep -Fq 'RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this)' "${UPSTREAM_DIR}/MediaBrowser.Controller/Entities/CollectionFolder.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item)' "${folder_source}"
 grep -Fq 'public static class RemoteLibraryHooks' "${UPSTREAM_DIR}/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs"
+grep -Fq 'AllowRemoteTranscoding' "${UPSTREAM_DIR}/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs"
+grep -Fq 'AllowRemoteTranscoding?.Invoke() == true' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
 grep -Fq 'RemoteLibraryHooks.GetMediaSources?.Invoke(item)' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
 grep -Fq 'AddMediaInfoWithProbe(mediaSources[0]' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemotePath?.Invoke(source.Path) != true' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
