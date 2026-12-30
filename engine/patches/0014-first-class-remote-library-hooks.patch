@@ -32,7 +32,7 @@ index 0000000000..c92f4a7a11
 +    public static Func<string, bool>? ValidateRemoteFolderPath { get; set; }
 +
 +    /// <summary>Returns playback sources for a remote library item.</summary>
-+    public static Func<BaseItem, IReadOnlyList<MediaSourceInfo>>? GetMediaSources { get; set; }
++    public static Func<BaseItem, IReadOnlyList<MediaSourceInfo>?>? GetMediaSources { get; set; }
 +
 +    /// <summary>Whether the host explicitly allows remote transcoding.</summary>
 +    public static Func<bool>? AllowRemoteTranscoding { get; set; }
