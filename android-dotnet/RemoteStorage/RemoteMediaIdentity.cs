@@ -38,6 +38,7 @@ internal readonly record struct RemoteMediaIdentity
     {
         var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(RelativePath))
             .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        if (payload.Length == 0) payload = "0";
         return $"kiwafish://remote/{ServerId}/{payload}";
     }
 
@@ -53,9 +54,13 @@ internal readonly record struct RemoteMediaIdentity
         if (segments.Length != 2) return false;
         try
         {
-            var encoded = segments[1].Replace('-', '+').Replace('_', '/');
-            encoded += new string('=', (4 - encoded.Length % 4) % 4);
-            var relativePath = new UTF8Encoding(false, true).GetString(Convert.FromBase64String(encoded));
+            var relativePath = string.Empty;
+            if (segments[1] != "0")
+            {
+                var encoded = segments[1].Replace('-', '+').Replace('_', '/');
+                encoded += new string('=', (4 - encoded.Length % 4) % 4);
+                relativePath = new UTF8Encoding(false, true).GetString(Convert.FromBase64String(encoded));
+            }
             identity = new RemoteMediaIdentity(segments[0], relativePath);
             return string.Equals(identity.ToUri(), value, StringComparison.Ordinal);
         }
