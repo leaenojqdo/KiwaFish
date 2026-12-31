@@ -3,10 +3,11 @@ new file mode 100644
 index 0000000000..c92f4a7a11
 --- /dev/null
 +++ b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,43 @@
 +using System;
 +using System.Collections.Generic;
 +using MediaBrowser.Model.Dto;
++using MediaBrowser.Model.IO;
 +
 +namespace MediaBrowser.Controller.Entities;
 +
@@ -30,6 +31,12 @@ index 0000000000..c92f4a7a11
 +
 +    /// <summary>Validates that a remote identity points to a directory.</summary>
 +    public static Func<string, bool>? ValidateRemoteFolderPath { get; set; }
++
++    /// <summary>Lists remote entries for Jellyfin's directory picker.</summary>
++    public static Func<string, bool, bool, IEnumerable<FileSystemEntryInfo>?>? GetDirectoryContents { get; set; }
++
++    /// <summary>Returns the parent opaque locator for Jellyfin's directory picker.</summary>
++    public static Func<string, string?>? GetParentPath { get; set; }
 +
 +    /// <summary>Returns playback sources for a remote library item.</summary>
 +    public static Func<BaseItem, IReadOnlyList<MediaSourceInfo>?>? GetMediaSources { get; set; }
