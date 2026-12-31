@@ -33,6 +33,10 @@ ALLOWED_FILES=(
   engine/patches/0013-jellyfin-remote-media-diagnostics.patch
   engine/patches/0014-first-class-remote-library-hooks.patch
   engine/patches/0015-remote-library-path-validation.patch
+  engine/patches/0016-remote-nfo-sidecar-support.patch
+  engine/patches/0017-remote-image-sidecars.patch
+  engine/patches/0018-remote-external-subtitles.patch
+  engine/patches/0019-remote-media-encoder-inputs.patch
   engine/patches/README.md
   scripts/apply-jellyfin-android-patches.sh
   scripts/adapt-jellyfin-patches-by-sha.sh
@@ -73,6 +77,10 @@ PATCHES=(
   0013-jellyfin-remote-media-diagnostics.patch
   0014-first-class-remote-library-hooks.patch
   0015-remote-library-path-validation.patch
+  0016-remote-nfo-sidecar-support.patch
+  0017-remote-image-sidecars.patch
+  0018-remote-external-subtitles.patch
+  0019-remote-media-encoder-inputs.patch
 )
 
 usage() {
@@ -155,6 +163,14 @@ PY
   grep -Fq 'new ConfigurationReaderOptions(configurationAssemblies)' "${TMP_WORKTREE}/Jellyfin.Server/Helpers/StartupHelpers.cs"
   grep -Fq 'RedactRemoteBridgeToken(args)' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
   grep -Fq 'FFprobe metadata for {PrimaryPath}' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
+  grep -Fq 'RemoteLibraryHooks.GetRemoteNfoFile' "${TMP_WORKTREE}/MediaBrowser.XbmcMetadata/Providers/BaseVideoNfoProvider.cs"
+  grep -Fq 'MaterializeRemoteSidecar' "${TMP_WORKTREE}/MediaBrowser.XbmcMetadata/Providers/BaseNfoProvider.cs"
+  grep -Fq 'GetRemoteImageFiles?.Invoke(item.Path)' "${TMP_WORKTREE}/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs"
+  grep -Fq 'GetRemoteFileNameWithoutExtension?.Invoke(item.Path)' "${TMP_WORKTREE}/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs"
+  grep -Fq 'IsRemoteItemInMixedFolder?.Invoke(item.Path)' "${TMP_WORKTREE}/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs"
+  grep -Fq 'GetDirectoryContents?.Invoke(parentPath, true, false)' "${TMP_WORKTREE}/MediaBrowser.Providers/MediaInfo/MediaInfoResolver.cs"
+  grep -Fq 'ExternalStorageHooks.ResolveNativeInputUrl?.Invoke(inputFile)' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
+  grep -Fq 'MediaProtocol.Http' "${TMP_WORKTREE}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 
   if grep -Fq 'ExternalStorageHooks.IsVirtualPath' "${TMP_WORKTREE}/Jellyfin.Api/Controllers/EnvironmentController.cs" ||
      grep -Fq 'ExternalStorageHooks.FileSystemDecorator' "${TMP_WORKTREE}/Emby.Server.Implementations/ApplicationHost.cs" ||
