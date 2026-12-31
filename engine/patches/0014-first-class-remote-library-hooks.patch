@@ -1,6 +1,5 @@
 diff --git a/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
 new file mode 100644
-index 0000000000..c92f4a7a11
 --- /dev/null
 +++ b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
 @@ -0,0 +1,43 @@
@@ -48,7 +47,6 @@ index 0000000000..c92f4a7a11
 +    public static Func<Folder, IEnumerable<BaseItem>>? GetChildren { get; set; }
 +}
 diff --git a/MediaBrowser.Controller/Entities/Folder.cs b/MediaBrowser.Controller/Entities/Folder.cs
-index 626bc0d5a1..626bc0d5a1 100644
 --- a/MediaBrowser.Controller/Entities/Folder.cs
 +++ b/MediaBrowser.Controller/Entities/Folder.cs
 @@ -400,5 +400,11 @@
@@ -87,7 +85,6 @@ index 626bc0d5a1..626bc0d5a1 100644
              var collectionType = LibraryManager.GetContentType(this);
              var libraryOptions = LibraryManager.GetLibraryOptions(this);
 diff --git a/Jellyfin.Api/Controllers/EnvironmentController.cs b/Jellyfin.Api/Controllers/EnvironmentController.cs
-index 0000000000..0000000000 100644
 --- a/Jellyfin.Api/Controllers/EnvironmentController.cs
 +++ b/Jellyfin.Api/Controllers/EnvironmentController.cs
 @@ -79,3 +79,16 @@
@@ -109,7 +106,6 @@ index 0000000000..0000000000 100644
 +
 +        if (validatePathDto.IsFile.HasValue)
 diff --git a/Emby.Server.Implementations/Library/MediaSourceManager.cs b/Emby.Server.Implementations/Library/MediaSourceManager.cs
-index 0000000000..0000000000 100644
 --- a/Emby.Server.Implementations/Library/MediaSourceManager.cs
 +++ b/Emby.Server.Implementations/Library/MediaSourceManager.cs
 @@ -179,6 +179,22 @@
@@ -174,7 +170,6 @@ index 0000000000..0000000000 100644
  
              // Clients can ask for the sources of an item that has none (a container queued by mistake).
 diff --git a/MediaBrowser.Providers/Manager/MetadataService.cs b/MediaBrowser.Providers/Manager/MetadataService.cs
-index 0000000000..0000000000 100644
 --- a/MediaBrowser.Providers/Manager/MetadataService.cs
 +++ b/MediaBrowser.Providers/Manager/MetadataService.cs
 @@ -373,4 +373,4 @@
@@ -184,7 +179,6 @@ index 0000000000..0000000000 100644
 +            if (!string.IsNullOrEmpty(itemPath) && MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
              {
 diff --git a/MediaBrowser.Controller/Entities/CollectionFolder.cs b/MediaBrowser.Controller/Entities/CollectionFolder.cs
-index 626bc0d5a1..626bc0d5a1 100644
 --- a/MediaBrowser.Controller/Entities/CollectionFolder.cs
 +++ b/MediaBrowser.Controller/Entities/CollectionFolder.cs
 @@ -93,5 +93,11 @@
@@ -250,7 +244,6 @@ index 626bc0d5a1..626bc0d5a1 100644
          }
 
 diff --git a/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs b/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs
-index 0000000000..0000000000 100644
 --- a/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs
 +++ b/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs
 @@ -184,10 +184,10 @@
@@ -277,7 +270,6 @@ index 0000000000..0000000000 100644
                  return _cachedTask;
 
 diff --git a/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs b/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs
-index 0000000000..0000000000 100644
 --- a/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs
 +++ b/MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs
 @@ -161,3 +161,7 @@
@@ -289,7 +281,6 @@ index 0000000000..0000000000 100644
 +            }
  
 diff --git a/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs b/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs
-index 0000000000..0000000000 100644
 --- a/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs
 +++ b/MediaBrowser.Providers/MediaInfo/AudioFileProber.cs
 @@ -92,3 +92,7 @@
@@ -301,7 +292,6 @@ index 0000000000..0000000000 100644
 +            }
  
 diff --git a/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs b/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
-index 0000000000..0000000000 100644
 --- a/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
 +++ b/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
 @@ -81,4 +81,6 @@
@@ -319,7 +309,6 @@ index 0000000000..0000000000 100644
                  return false;
              }
 diff --git a/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs b/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
-index 0000000000..0000000000 100644
 --- a/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
 +++ b/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
 @@ -148,4 +148,4 @@
@@ -330,7 +319,6 @@ index 0000000000..0000000000 100644
              }
 
 diff --git a/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs b/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs
-index 0000000000..0000000000 100644
 --- a/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs
 +++ b/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs
 @@ -117,4 +117,6 @@
