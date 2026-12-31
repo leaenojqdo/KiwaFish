@@ -172,12 +172,13 @@ internal sealed class RemoteMediaLibraryAdapter
             catch (IOException) { continue; }
             if (cachedPath is null)
                 continue;
-            var modified = entry.LastModified?.UtcDateTime ?? DateTime.UnixEpoch;
+            var cachedFile = new FileInfo(cachedPath);
+            var modified = entry.LastModified?.UtcDateTime ?? cachedFile.LastWriteTimeUtc;
             files.Add(new FileSystemMetadata
             {
-                Exists = true, IsDirectory = false, FullName = cachedPath, Name = entry.Name,
-                Extension = Path.GetExtension(entry.Name), Length = entry.Size ?? 0,
-                LastWriteTimeUtc = modified, CreationTimeUtc = modified
+                Exists = cachedFile.Exists, IsDirectory = false, FullName = cachedPath, Name = entry.Name,
+                Extension = Path.GetExtension(entry.Name), Length = cachedFile.Length,
+                LastWriteTimeUtc = modified, CreationTimeUtc = cachedFile.CreationTimeUtc
             });
         }
         return files.OrderBy(file => Array.IndexOf(BaseItem.SupportedImageExtensions, file.Extension)).ToArray();
