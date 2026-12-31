@@ -155,7 +155,7 @@ def patch_hunks_do_not_overlap(patch: str) -> bool:
             continue
         if not line.startswith("@@"):
             continue
-        match = re.match(r"^@@ -([0-9]+)(?:,([0-9]+))? \\+[0-9]+(?:,[0-9]+)? @@", line)
+        match = re.match(r"^@@ -([0-9]+)(?:,([0-9]+))? \+[0-9]+(?:,[0-9]+)? @@", line)
         if match is None:
             return False
         old_start = int(match.group(1))
@@ -564,7 +564,7 @@ checks["patch ledger matches apply order and every patch has non-overlapping hun
     [name[:4] for name in patch_series_names if f"| {name[:4]} |" in patch_series_ledger]
     == [name[:4] for name in patch_series_names]
     and all(
-        read("engine/patches/" + name).endswith("\\n")
+        read("engine/patches/" + name).endswith("\n")
         and patch_hunks_are_well_formed(read("engine/patches/" + name))
         and patch_hunks_do_not_overlap(read("engine/patches/" + name))
         for name in patch_series_names
