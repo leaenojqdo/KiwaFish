@@ -345,6 +345,10 @@ internal sealed class RemoteMediaLibraryAdapter
                         _context,
                         $"REMOTE LIBRARY collection enumerate source={rootIdentity.ServerId} entries={rootEntries.Count}");
                 }
+                catch (FileNotFoundException ex)
+                {
+                    KiwaFishDiagnostics.Append(_context, $"REMOTE LIBRARY root removed source={rootIdentity.ServerId} error={ex.GetType().Name}");
+                }
                 catch (IOException ex)
                 {
                     // Keep the last persisted children for this source only. A single
@@ -375,7 +379,23 @@ internal sealed class RemoteMediaLibraryAdapter
         if (!_identityResolver.TryParse(folder.Path, out var identity))
             throw new IOException("Jellyfin solicitó enumerar una identidad remota no válida.");
 
-        var entries = _catalog.GetChildren(identity).Where(entry => ShouldIncludeEntry(folder, entry)).ToArray();
+        IReadOnlyList<RemoteMediaEntry> remoteEntries;
+        try
+        {
+            remoteEntries = _catalog.GetChildren(identity);
+        }
+        catch (FileNotFoundException ex)
+        {
+            KiwaFishDiagnostics.Append(_context, $"REMOTE LIBRARY directory removed source={identity.ServerId} path='{identity.RelativePath}'");
+            return [];
+        }
+        catch (IOException ex)
+        {
+            KiwaFishDiagnostics.Append(_context, $"REMOTE LIBRARY directory unavailable source={identity.ServerId} path='{identity.RelativePath}' cachedChildrenPreserved={folder.Children.Count} error={ex.GetType().Name}");
+            return folder.Children.ToArray();
+        }
+
+        var entries = remoteEntries.Where(entry => ShouldIncludeEntry(folder, entry)).ToArray();
         var videoEntries = entries.Where(entry => !entry.IsDirectory && VideoExtensions.Contains(Path.GetExtension(entry.Name))).ToArray();
         var singleVideoFolderName = videoEntries.Length == 1 ? folder.Name : null;
         var children = new List<BaseItem>(entries.Length);

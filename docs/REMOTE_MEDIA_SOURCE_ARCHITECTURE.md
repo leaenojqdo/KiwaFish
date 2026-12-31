@@ -141,6 +141,7 @@ Ya están publicados en `main` estos componentes:
 - [x] `MediaEncoder` resuelve los locators remotos a URLs HTTP Range de loopback antes de invocar FFprobe/FFmpeg; cubre análisis, subtítulos externos y extracción de imágenes embebidas/generadas.
 - [ ] Reconciliación incremental por fecha/tamaño.
 - [x] Catálogo remoto con caché de directorios de 3 segundos (compartida entre enumeración, NFO e imágenes) y límite de 512 directorios; el puente Range valida unidad, offsets y longitud anunciada.
+- [x] Reconciliación segura: una caída IPC/servidor conserva los hijos ya guardados; una carpeta eliminada o reemplazada por un archivo se retira sin borrar el resto de la biblioteca.
 - [ ] Pruebas reales con WebDAV y HTTP.
 
 ### Fase D — Reproducción

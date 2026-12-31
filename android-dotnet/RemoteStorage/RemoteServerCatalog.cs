@@ -117,7 +117,7 @@ internal sealed class RemoteServerCatalog : IRemoteMediaCatalog
 
         var parent = GetEntry(directory, cancellationToken);
         if (!parent.IsDirectory)
-            throw new IOException("La fuente remota solicitada no es un directorio.");
+            throw new FileNotFoundException("El directorio remoto ya no existe o fue reemplazado por un archivo.");
 
         var entries = CallChildren(directory.ServerId, directory.RelativePath)
             .Select(entry => ToMediaEntry(directory.ServerId, entry))

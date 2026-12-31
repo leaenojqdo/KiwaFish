@@ -464,6 +464,16 @@ checks["remote NFO, artwork, subtitle and encoder patches have valid unified hun
     )
 )
 
+checks["nested remote folders preserve cached children on IPC/offline failures but remove missing folders"] = (
+    "catch (FileNotFoundException ex)" in adapter
+    and "catch (IOException ex)" in adapter
+    and "return folder.Children.ToArray();" in adapter
+    and "directory removed" in adapter
+)
+checks["remote catalog distinguishes a removed/non-directory root from an unavailable server"] = (
+    "throw new FileNotFoundException(\"El directorio remoto ya no existe" in catalog
+)
+
 failed = 0
 for description, passed in checks.items():
     print(f"[{'PASS' if passed else 'FAIL'}] {description}")
