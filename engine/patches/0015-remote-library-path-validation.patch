@@ -68,7 +68,16 @@ diff --git a/Jellyfin.Api/Controllers/EnvironmentController.cs b/Jellyfin.Api/Co
 index 0000000000..0000000000 100644
 --- a/Jellyfin.Api/Controllers/EnvironmentController.cs
 +++ b/Jellyfin.Api/Controllers/EnvironmentController.cs
-@@ -79,3 +79,14 @@
+@@ -50,5 +50,7 @@
+     public IEnumerable<FileSystemEntryInfo> GetDirectoryContents(
+         [FromQuery, Required] string path,
+         [FromQuery] bool includeFiles = false,
+         [FromQuery] bool includeDirectories = false)
+     {
++        if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true)
++            return MediaBrowser.Controller.Entities.RemoteLibraryHooks.GetDirectoryContents?.Invoke(path, includeFiles, includeDirectories) ?? Array.Empty<FileSystemEntryInfo>();
+         if (path.StartsWith(UncStartPrefix, StringComparison.OrdinalIgnoreCase)
+@@ -79,3 +81,14 @@
      public ActionResult ValidatePath([FromBody, Required] ValidatePathDto validatePathDto)
      {
 +        if (validatePathDto.Path is not null &&
@@ -83,3 +92,9 @@ index 0000000000..0000000000 100644
 +        }
 +
          if (validatePathDto.IsFile.HasValue)
+@@ -149,3 +162,5 @@
+     public ActionResult<string?> GetParentPath([FromQuery, Required] string path)
+     {
++        if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true)
++            return MediaBrowser.Controller.Entities.RemoteLibraryHooks.GetParentPath?.Invoke(path);
+         string? parent = Path.GetDirectoryName(path);
