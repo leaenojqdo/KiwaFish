@@ -51,7 +51,7 @@ diff --git a/MediaBrowser.XbmcMetadata/Providers/BaseNfoProvider.cs b/MediaBrows
 +            if (RemoteLibraryHooks.IsRemotePath?.Invoke(file.FullName) == true)
 +            {
 +                return file.LastWriteTimeUtc == DateTime.UnixEpoch ||
-+                    (file.LastWriteTimeUtc - item.DateLastSaved) > TimeSpan.FromMinutes(1);
++                    file.LastWriteTimeUtc > item.DateLastSaved.AddSeconds(1);
 +            }
 +
              var fileTime = _fileSystem.GetLastWriteTimeUtc(file);

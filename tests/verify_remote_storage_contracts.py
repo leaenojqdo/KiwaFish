@@ -425,6 +425,16 @@ checks["remote directory listings use a short bounded cache shared by sidecar lo
     and "_directoryCache.Clear()" in catalog
 )
 
+checks["remote NFO refresh notices sidecar timestamp changes without a one-minute blind spot"] = (
+    "file.LastWriteTimeUtc > item.DateLastSaved.AddSeconds(1)" in read("engine/patches/0016-remote-nfo-sidecar-support.patch")
+    and "TimeSpan.FromMinutes(1)" not in read("engine/patches/0016-remote-nfo-sidecar-support.patch")
+)
+checks["remote sidecar lookups fail soft while the source is offline"] = (
+    "catch (IOException) { return null; }" in adapter
+    and "catch (IOException) { return []; }" in adapter
+    and "catch (IOException) { return true; }" in adapter
+)
+
 failed = 0
 for description, passed in checks.items():
     print(f"[{'PASS' if passed else 'FAIL'}] {description}")
