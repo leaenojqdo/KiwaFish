@@ -371,7 +371,7 @@ checks = {
 checks["remote NFO sidecars reuse Jellyfin's upstream Kodi parser with a bounded private cache"] = (
     "RemoteLibraryHooks.GetRemoteNfoFile = GetRemoteNfoFile" in adapter
     and "RemoteLibraryHooks.MaterializeRemoteSidecar = MaterializeRemoteSidecar" in adapter
-    and "maximumBytes = 4 * 1024 * 1024" in adapter
+    and "isNfo ? 4L * 1024 * 1024" in adapter
     and "0016-remote-nfo-sidecar-support.patch" in patch_script
     and "GetRemoteNfoFile" in read("engine/patches/0016-remote-nfo-sidecar-support.patch")
     and "MaterializeRemoteSidecar" in read("engine/patches/0016-remote-nfo-sidecar-support.patch")
