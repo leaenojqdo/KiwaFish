@@ -561,7 +561,7 @@ patch_series_names = re.findall(
 )
 patch_series_ledger = read("engine/patches/PATCH-SERIES.md")
 checks["patch ledger matches apply order and every patch has non-overlapping hunks"] = (
-    [name[:4] for name in patch_series_names if f"| {name[:4]} |" in patch_series_ledger]
+    re.findall(r"^\\|\\s*(00[0-9][0-9])\\s*\\|", patch_series_ledger, re.MULTILINE)
     == [name[:4] for name in patch_series_names]
     and all(
         read("engine/patches/" + name).endswith("\n")
