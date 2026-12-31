@@ -87,10 +87,87 @@ diff --git a/MediaBrowser.Controller/Entities/Folder.cs b/MediaBrowser.Controlle
 diff --git a/Jellyfin.Api/Controllers/EnvironmentController.cs b/Jellyfin.Api/Controllers/EnvironmentController.cs
 --- a/Jellyfin.Api/Controllers/EnvironmentController.cs
 +++ b/Jellyfin.Api/Controllers/EnvironmentController.cs
-@@ -79,3 +79,16 @@
+@@ -1,182 +1,195 @@
+ using System;
+ using System.Collections.Generic;
+ using System.ComponentModel.DataAnnotations;
+ using System.IO;
+ using System.Linq;
+ using Jellyfin.Api.Models.EnvironmentDtos;
+ using MediaBrowser.Common.Api;
+ using MediaBrowser.Common.Extensions;
+ using MediaBrowser.Model.IO;
+ using Microsoft.AspNetCore.Authorization;
+ using Microsoft.AspNetCore.Http;
+ using Microsoft.AspNetCore.Mvc;
+ using Microsoft.Extensions.Logging;
+ 
+ namespace Jellyfin.Api.Controllers;
+ 
+ /// <summary>
+ /// Environment Controller.
+ /// </summary>
+ [Authorize(Policy = Policies.FirstTimeSetupOrElevated)]
+ public class EnvironmentController : BaseJellyfinApiController
+ {
+     private const char UncSeparator = '\\';
+     private const string UncStartPrefix = @"\\";
+ 
+     private readonly IFileSystem _fileSystem;
+     private readonly ILogger<EnvironmentController> _logger;
+ 
+     /// <summary>
+     /// Initializes a new instance of the <see cref="EnvironmentController"/> class.
+     /// </summary>
+     /// <param name="fileSystem">Instance of the <see cref="IFileSystem"/> interface.</param>
+     /// <param name="logger">Instance of the <see cref="ILogger{EnvironmentController}"/> interface.</param>
+     public EnvironmentController(IFileSystem fileSystem, ILogger<EnvironmentController> logger)
+     {
+         _fileSystem = fileSystem;
+         _logger = logger;
+     }
+ 
+     /// <summary>
+     /// Gets the contents of a given directory in the file system.
+     /// </summary>
+     /// <param name="path">The path.</param>
+     /// <param name="includeFiles">An optional filter to include or exclude files from the results. true/false.</param>
+     /// <param name="includeDirectories">An optional filter to include or exclude folders from the results. true/false.</param>
+     /// <response code="200">Directory contents returned.</response>
+     /// <returns>Directory contents.</returns>
+     [HttpGet("DirectoryContents")]
+     [ProducesResponseType(StatusCodes.Status200OK)]
+     public IEnumerable<FileSystemEntryInfo> GetDirectoryContents(
+         [FromQuery, Required] string path,
+         [FromQuery] bool includeFiles = false,
+         [FromQuery] bool includeDirectories = false)
+     {
+         if (path.StartsWith(UncStartPrefix, StringComparison.OrdinalIgnoreCase)
+             && path.LastIndexOf(UncSeparator) == 1)
+         {
+             return Array.Empty<FileSystemEntryInfo>();
+         }
+ 
+         var entries =
+             _fileSystem.GetFileSystemEntries(path)
+                 .Where(i => (i.IsDirectory && includeDirectories) || (!i.IsDirectory && includeFiles))
+                 .OrderBy(i => i.FullName);
+ 
+         return entries.Select(f => new FileSystemEntryInfo(f.Name, f.FullName, f.IsDirectory ? FileSystemEntryType.Directory : FileSystemEntryType.File));
+     }
+ 
+     /// <summary>
+     /// Validates path.
+     /// </summary>
+     /// <param name="validatePathDto">Validate request object.</param>
+     /// <response code="204">Path validated.</response>
+     /// <response code="404">Path not found.</response>
+     /// <returns>Validation status.</returns>
+     [HttpPost("ValidatePath")]
+     [ProducesResponseType(StatusCodes.Status204NoContent)]
+     [ProducesResponseType(StatusCodes.Status404NotFound)]
      public ActionResult ValidatePath([FromBody, Required] ValidatePathDto validatePathDto)
      {
--        if (validatePathDto.IsFile.HasValue)
 +        if (validatePathDto.Path is not null &&
 +            MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(validatePathDto.Path) == true)
 +        {
@@ -104,7 +181,108 @@ diff --git a/Jellyfin.Api/Controllers/EnvironmentController.cs b/Jellyfin.Api/Co
 +                : NotFound();
 +        }
 +
-+        if (validatePathDto.IsFile.HasValue)
+         if (validatePathDto.IsFile.HasValue)
+         {
+             if (validatePathDto.IsFile.Value)
+             {
+                 if (!System.IO.File.Exists(validatePathDto.Path))
+                 {
+                     return NotFound();
+                 }
+             }
+             else
+             {
+                 if (!Directory.Exists(validatePathDto.Path))
+                 {
+                     return NotFound();
+                 }
+             }
+         }
+         else
+         {
+             if (!System.IO.File.Exists(validatePathDto.Path) && !Directory.Exists(validatePathDto.Path))
+             {
+                 return NotFound();
+             }
+ 
+             if (validatePathDto.ValidateWritable)
+             {
+                 if (validatePathDto.Path is null)
+                 {
+                     throw new ResourceNotFoundException(nameof(validatePathDto.Path));
+                 }
+ 
+                 var file = Path.Combine(validatePathDto.Path, Guid.NewGuid().ToString());
+                 try
+                 {
+                     System.IO.File.WriteAllText(file, string.Empty);
+                 }
+                 finally
+                 {
+                     if (System.IO.File.Exists(file))
+                     {
+                         System.IO.File.Delete(file);
+                     }
+                 }
+             }
+         }
+ 
+         return NoContent();
+     }
+ 
+     /// <summary>
+     /// Gets available drives from the server's file system.
+     /// </summary>
+     /// <response code="200">List of entries returned.</response>
+     /// <returns>List of entries.</returns>
+     [HttpGet("Drives")]
+     [ProducesResponseType(StatusCodes.Status200OK)]
+     public IEnumerable<FileSystemEntryInfo> GetDrives()
+     {
+         return _fileSystem.GetDrives().Select(d => new FileSystemEntryInfo(d.Name, d.FullName, FileSystemEntryType.Directory));
+     }
+ 
+     /// <summary>
+     /// Gets the parent path of a given path.
+     /// </summary>
+     /// <param name="path">The path.</param>
+     /// <returns>Parent path.</returns>
+     [HttpGet("ParentPath")]
+     [ProducesResponseType(StatusCodes.Status200OK)]
+     public ActionResult<string?> GetParentPath([FromQuery, Required] string path)
+     {
+         string? parent = Path.GetDirectoryName(path);
+         if (string.IsNullOrEmpty(parent))
+         {
+             // Check if unc share
+             var index = path.LastIndexOf(UncSeparator);
+ 
+             if (index != -1 && path[0] == UncSeparator)
+             {
+                 parent = path.Substring(0, index);
+ 
+                 if (string.IsNullOrWhiteSpace(parent.TrimStart(UncSeparator)))
+                 {
+                     parent = null;
+                 }
+             }
+         }
+ 
+         return parent;
+     }
+ 
+     /// <summary>
+     /// Get Default directory browser.
+     /// </summary>
+     /// <response code="200">Default directory browser returned.</response>
+     /// <returns>Default directory browser.</returns>
+     [HttpGet("DefaultDirectoryBrowser")]
+     [ProducesResponseType(StatusCodes.Status200OK)]
+     public ActionResult<DefaultDirectoryBrowserInfoDto> GetDefaultDirectoryBrowser()
+     {
+         return new DefaultDirectoryBrowserInfoDto();
+     }
+ }
 diff --git a/Emby.Server.Implementations/Library/MediaSourceManager.cs b/Emby.Server.Implementations/Library/MediaSourceManager.cs
 --- a/Emby.Server.Implementations/Library/MediaSourceManager.cs
 +++ b/Emby.Server.Implementations/Library/MediaSourceManager.cs
@@ -181,7 +359,99 @@ diff --git a/MediaBrowser.Providers/Manager/MetadataService.cs b/MediaBrowser.Pr
 diff --git a/MediaBrowser.Controller/Entities/CollectionFolder.cs b/MediaBrowser.Controller/Entities/CollectionFolder.cs
 --- a/MediaBrowser.Controller/Entities/CollectionFolder.cs
 +++ b/MediaBrowser.Controller/Entities/CollectionFolder.cs
-@@ -93,5 +93,11 @@
+@@ -1,393 +1,426 @@
+ #nullable disable
+ 
+ #pragma warning disable CS1591
+ 
+ using System;
+ using System.Collections.Concurrent;
+ using System.Collections.Generic;
+ using System.IO;
+ using System.Linq;
+ using System.Text.Json;
+ using System.Text.Json.Serialization;
+ using System.Threading;
+ using System.Threading.Tasks;
+ using Jellyfin.Data.Enums;
+ using Jellyfin.Database.Implementations.Entities;
+ using Jellyfin.Extensions.Json;
+ using MediaBrowser.Controller.IO;
+ using MediaBrowser.Controller.Library;
+ using MediaBrowser.Controller.Providers;
+ using MediaBrowser.Model.Configuration;
+ using MediaBrowser.Model.IO;
+ using MediaBrowser.Model.Serialization;
+ 
+ using Microsoft.Extensions.Logging;
+ 
+ namespace MediaBrowser.Controller.Entities
+ {
+     /// <summary>
+     /// Specialized Folder class that points to a subset of the physical folders in the system.
+     /// It is created from the user-specific folders within the system root.
+     /// </summary>
+     public class CollectionFolder : Folder, ICollectionFolder
+     {
+         private static readonly JsonSerializerOptions _jsonOptions = JsonDefaults.Options;
+         private static readonly ConcurrentDictionary<string, LibraryOptions> _libraryOptions = new ConcurrentDictionary<string, LibraryOptions>();
+         private bool _requiresRefresh;
+ 
+         /// <summary>
+         /// Initializes a new instance of the <see cref="CollectionFolder"/> class.
+         /// </summary>
+         public CollectionFolder()
+         {
+             PhysicalLocationsList = Array.Empty<string>();
+             PhysicalFolderIds = Array.Empty<Guid>();
+         }
+ 
+         /// <summary>
+         /// Event raised when library options are updated for any collection folder.
+         /// </summary>
+         public static event EventHandler<LibraryOptionsUpdatedEventArgs> LibraryOptionsUpdated;
+ 
+         /// <summary>
+         /// Gets the display preferences id.
+         /// </summary>
+         /// <remarks>
+         /// Allow different display preferences for each collection folder.
+         /// </remarks>
+         /// <value>The display prefs id.</value>
+         [JsonIgnore]
+         public override Guid DisplayPreferencesId => Id;
+ 
+         [JsonIgnore]
+         public override string[] PhysicalLocations => PhysicalLocationsList;
+ 
+         public string[] PhysicalLocationsList { get; set; }
+ 
+         public Guid[] PhysicalFolderIds { get; set; }
+ 
+         public static IXmlSerializer XmlSerializer { get; set; }
+ 
+         public static IServerApplicationHost ApplicationHost { get; set; }
+ 
+         [JsonIgnore]
+         public override bool SupportsPlayedStatus => false;
+ 
+         [JsonIgnore]
+         public override bool SupportsInheritedParentImages => false;
+ 
+         public CollectionType? CollectionType { get; set; }
+ 
+         /// <summary>
+         /// Gets or sets the item's children.
+         /// </summary>
+         /// <remarks>
+         /// Our children are actually just references to the ones in the physical root...
+         /// Setting to null propagates invalidation to physical folders since the getter
+         /// always delegates to <see cref="GetActualChildren"/> and never reads the backing field.
+         /// </remarks>
+         /// <value>The actual children.</value>
+         [JsonIgnore]
+         public override IEnumerable<BaseItem> Children
+         {
              get => GetActualChildren();
              set
              {
@@ -193,12 +463,114 @@ diff --git a/MediaBrowser.Controller/Entities/CollectionFolder.cs b/MediaBrowser
 +
                  // The getter delegates to physical folders, so invalidate their caches.
                  foreach (var folder in GetPhysicalFolders(true))
-@@ -201,4 +207,12 @@
+                 {
+                     folder.Children = null;
+                 }
+             }
+         }
+ 
+         [JsonIgnore]
+         public override bool SupportsPeople => false;
+ 
+         public override bool CanDelete()
+         {
+             return false;
+         }
+ 
+         public LibraryOptions GetLibraryOptions()
+         {
+             return GetLibraryOptions(Path);
+         }
+ 
+         public override bool IsVisible(User user, bool skipAllowedTagsCheck = false)
+         {
+             if (GetLibraryOptions().Enabled)
+             {
+                 return base.IsVisible(user, skipAllowedTagsCheck);
+             }
+ 
+             return false;
+         }
+ 
+         private static LibraryOptions LoadLibraryOptions(string path)
+         {
+             try
+             {
+                 if (XmlSerializer.DeserializeFromFile(typeof(LibraryOptions), GetLibraryOptionsPath(path)) is not LibraryOptions result)
+                 {
+                     return new LibraryOptions();
+                 }
+ 
+                 foreach (var mediaPath in result.PathInfos)
+                 {
+                     if (!string.IsNullOrEmpty(mediaPath.Path))
+                     {
+                         mediaPath.Path = ApplicationHost.ExpandVirtualPath(mediaPath.Path);
+                     }
+                 }
+ 
+                 return result;
+             }
+             catch (FileNotFoundException)
+             {
+                 return new LibraryOptions();
+             }
+             catch (IOException)
+             {
+                 return new LibraryOptions();
+             }
+             catch (Exception ex)
+             {
+                 Logger.LogError(ex, "Error loading library options");
+ 
+                 return new LibraryOptions();
+             }
+         }
+ 
+         private static string GetLibraryOptionsPath(string path)
+         {
+             return System.IO.Path.Combine(path, "options.xml");
+         }
+ 
+         public void UpdateLibraryOptions(LibraryOptions options)
+         {
+             SaveLibraryOptions(Path, options);
+         }
+ 
+         public static LibraryOptions GetLibraryOptions(string path)
+             => _libraryOptions.GetOrAdd(path, LoadLibraryOptions);
+ 
+         public static void SaveLibraryOptions(string path, LibraryOptions options)
+         {
+             _libraryOptions[path] = options;
+ 
+             var clone = JsonSerializer.Deserialize<LibraryOptions>(JsonSerializer.SerializeToUtf8Bytes(options, _jsonOptions), _jsonOptions);
+             foreach (var mediaPath in clone.PathInfos)
+             {
+                 if (!string.IsNullOrEmpty(mediaPath.Path))
+                 {
+                     mediaPath.Path = ApplicationHost.ReverseVirtualPath(mediaPath.Path);
+                 }
+             }
+ 
+             XmlSerializer.SerializeToFile(clone, GetLibraryOptionsPath(path));
+ 
+             LibraryOptionsUpdated?.Invoke(null, new LibraryOptionsUpdatedEventArgs(path, options));
+         }
+ 
+         public static void OnCollectionFolderChange()
+             => _libraryOptions.Clear();
+ 
+         public override bool IsSaveLocalMetadataEnabled()
+         {
+             return true;
+         }
+ 
          protected override FileSystemMetadata[] GetFileSystemChildren(IDirectoryService directoryService)
          {
              return CreateResolveArgs(directoryService, true).FileSystemChildren;
          }
-+
+ 
 +        protected override IEnumerable<BaseItem> GetNonCachedChildren(IDirectoryService directoryService)
 +        {
 +            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
@@ -206,7 +578,7 @@ diff --git a/MediaBrowser.Controller/Entities/CollectionFolder.cs b/MediaBrowser
 +                    ?? throw new IOException("Remote collection catalogue provider is not installed.");
 +            return base.GetNonCachedChildren(directoryService);
 +        }
-@@ -206,3 +220,8 @@
++
          public override bool RequiresRefresh()
          {
 +            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
@@ -215,11 +587,144 @@ diff --git a/MediaBrowser.Controller/Entities/CollectionFolder.cs b/MediaBrowser
 +            }
 +
              var changed = base.RequiresRefresh() || _requiresRefresh;
-@@ -344,9 +363,23 @@
--        protected override Task ValidateChildrenInternal(IProgress<double> progress, bool recursive, bool refreshChildMetadata, bool allowRemoveRoot, MetadataRefreshOptions refreshOptions, IDirectoryService directoryService, CancellationToken cancellationToken)
-+        protected override async Task ValidateChildrenInternal(IProgress<double> progress, bool recursive, bool refreshChildMetadata, bool allowRemoveRoot, MetadataRefreshOptions refreshOptions, IDirectoryService directoryService, CancellationToken cancellationToken)
+ 
+             if (!changed)
+             {
+                 var locations = PhysicalLocations;
+ 
+                 var newLocations = CreateResolveArgs(new DirectoryService(FileSystem), false).PhysicalLocations;
+ 
+                 if (!locations.SequenceEqual(newLocations))
+                 {
+                     changed = true;
+                 }
+             }
+ 
+             if (!changed)
+             {
+                 var folderIds = PhysicalFolderIds;
+ 
+                 var newFolderIds = GetPhysicalFolders(false).Select(i => i.Id).ToList();
+ 
+                 if (!folderIds.SequenceEqual(newFolderIds))
+                 {
+                     changed = true;
+                 }
+             }
+ 
+             return changed;
+         }
+ 
+         public override bool BeforeMetadataRefresh(bool replaceAllMetadata)
          {
--            return Task.CompletedTask;
+             var changed = base.BeforeMetadataRefresh(replaceAllMetadata) || _requiresRefresh;
+             _requiresRefresh = false;
+             return changed;
+         }
+ 
+         public override double? GetRefreshProgress()
+         {
+             var folders = GetPhysicalFolders(true).ToList();
+             double totalProgresses = 0;
+             var foldersWithProgress = 0;
+ 
+             foreach (var folder in folders)
+             {
+                 var progress = ProviderManager.GetRefreshProgress(folder.Id);
+                 if (progress.HasValue)
+                 {
+                     totalProgresses += progress.Value;
+                     foldersWithProgress++;
+                 }
+             }
+ 
+             if (foldersWithProgress == 0)
+             {
+                 return null;
+             }
+ 
+             return totalProgresses / foldersWithProgress;
+         }
+ 
+         protected override bool RefreshLinkedChildren(IEnumerable<FileSystemMetadata> fileSystemChildren)
+         {
+             return RefreshLinkedChildrenInternal(true);
+         }
+ 
+         private bool RefreshLinkedChildrenInternal(bool setFolders)
+         {
+             var physicalFolders = GetPhysicalFolders(false)
+                 .ToList();
+ 
+             var linkedChildren = physicalFolders
+                 .SelectMany(c => c.LinkedChildren)
+                 .ToList();
+ 
+             var changed = !linkedChildren.SequenceEqual(LinkedChildren, new LinkedChildComparer(FileSystem));
+ 
+             LinkedChildren = linkedChildren.ToArray();
+ 
+             var folderIds = PhysicalFolderIds;
+             var newFolderIds = physicalFolders.Select(i => i.Id).ToArray();
+ 
+             if (!folderIds.SequenceEqual(newFolderIds))
+             {
+                 changed = true;
+                 if (setFolders)
+                 {
+                     PhysicalFolderIds = newFolderIds;
+                 }
+             }
+ 
+             return changed;
+         }
+ 
+         private ItemResolveArgs CreateResolveArgs(IDirectoryService directoryService, bool setPhysicalLocations)
+         {
+             var path = ContainingFolderPath;
+ 
+             var args = new ItemResolveArgs(ConfigurationManager.ApplicationPaths, LibraryManager)
+             {
+                 FileInfo = FileSystem.GetDirectoryInfo(path),
+                 Parent = GetParent() as Folder,
+                 CollectionType = CollectionType
+             };
+ 
+             // Gather child folder and files
+             if (args.IsDirectory)
+             {
+                 var flattenFolderDepth = 0;
+ 
+                 var files = FileData.GetFilteredFileSystemEntries(directoryService, args.Path, FileSystem, ApplicationHost, Logger, args, flattenFolderDepth: flattenFolderDepth, resolveShortcuts: true);
+ 
+                 args.FileSystemChildren = files;
+             }
+ 
+             _requiresRefresh = _requiresRefresh || !args.PhysicalLocations.SequenceEqual(PhysicalLocations);
+ 
+             if (setPhysicalLocations)
+             {
+                 PhysicalLocationsList = args.PhysicalLocations;
+             }
+ 
+             return args;
+         }
+ 
+         /// <summary>
+         /// Compare our current children (presumably just read from the repo) with the current state of the file system and adjust for any changes
+         /// ***Currently does not contain logic to maintain items that are unavailable in the file system***.
+         /// </summary>
+         /// <param name="progress">The progress.</param>
+         /// <param name="recursive">if set to <c>true</c> [recursive].</param>
+         /// <param name="refreshChildMetadata">if set to <c>true</c> [refresh child metadata].</param>
+         /// <param name="allowRemoveRoot">remove item even this folder is root.</param>
+         /// <param name="refreshOptions">The refresh options.</param>
+         /// <param name="directoryService">The directory service.</param>
+         /// <param name="cancellationToken">The cancellation token.</param>
+         /// <returns>Task.</returns>
++        protected override async Task ValidateChildrenInternal(IProgress<double> progress, bool recursive, bool refreshChildMetadata, bool allowRemoveRoot, MetadataRefreshOptions refreshOptions, IDirectoryService directoryService, CancellationToken cancellationToken)
+-        protected override Task ValidateChildrenInternal(IProgress<double> progress, bool recursive, bool refreshChildMetadata, bool allowRemoveRoot, MetadataRefreshOptions refreshOptions, IDirectoryService directoryService, CancellationToken cancellationToken)
+         {
 +            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
 +            {
 +                await base.ValidateChildrenInternal(progress, recursive, refreshChildMetadata, allowRemoveRoot, refreshOptions, directoryService, cancellationToken).ConfigureAwait(false);
@@ -233,16 +738,56 @@ diff --git a/MediaBrowser.Controller/Entities/CollectionFolder.cs b/MediaBrowser
 +                return;
 +            }
 +            return;
+-            return Task.CompletedTask;
          }
  
          public IEnumerable<BaseItem> GetActualChildren()
          {
--            return GetPhysicalFolders(true).SelectMany(c => c.Children);
 +            if (RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(this) == true)
 +                return GetCachedChildren().Concat(GetPhysicalFolders(true).SelectMany(c => c.Children));
-+            return GetPhysicalFolders(true).SelectMany(c => c.Children);
+             return GetPhysicalFolders(true).SelectMany(c => c.Children);
          }
-
+ 
+         public IEnumerable<Folder> GetPhysicalFolders()
+         {
+             return GetPhysicalFolders(true);
+         }
+ 
+         private IEnumerable<Folder> GetPhysicalFolders(bool enableCache)
+         {
+             if (enableCache)
+             {
+                 return PhysicalFolderIds.Select(i => LibraryManager.GetItemById(i)).OfType<Folder>();
+             }
+ 
+             var rootChildren = LibraryManager.RootFolder.Children
+                 .OfType<Folder>()
+                 .ToList();
+ 
+             return PhysicalLocations
+                     .Where(i => !FileSystem.AreEqual(i, Path))
+                     .SelectMany(i => GetPhysicalParents(i, rootChildren))
+                     .DistinctBy(x => x.Id);
+         }
+ 
+         private IEnumerable<Folder> GetPhysicalParents(string path, List<Folder> rootChildren)
+         {
+             var result = rootChildren
+                 .Where(i => FileSystem.AreEqual(i.Path, path))
+                 .ToList();
+ 
+             if (result.Count == 0)
+             {
+                 if (LibraryManager.FindByPath(path, true) is Folder folder)
+                 {
+                     result.Add(folder);
+                 }
+             }
+ 
+             return result;
+         }
+     }
+ }
 diff --git a/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs b/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs
 --- a/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs
 +++ b/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs
