@@ -14,6 +14,12 @@ Los parches activos se aplican únicamente al checkout efímero del Jellyfin fij
 10. `0013-jellyfin-remote-media-diagnostics.patch` — registra resultados técnicos de FFprobe remoto y redacta el token del puente antes de registrar argumentos o errores.
 11. `0014-first-class-remote-library-hooks.patch` — integra el catálogo remoto en `Folder` y `CollectionFolder`, crea elementos Jellyfin persistibles, conecta fuentes de reproducción, permite FFprobe durante el primer escaneo, normaliza el protocolo de entrada para que el hook de stream reciba vídeo/audio remotos y habilita capturas de vídeo y arte incrustado de audio; evita que el metadata service trate identidades remotas como rutas locales y exige opt-in del host para permitir transcodificación remota.
 12. `0015-remote-library-path-validation.patch` — valida roots remotos mediante el catálogo, evita shortcuts/sincronización de ubicaciones locales y rechaza mezclar roots locales y remotos en una misma biblioteca.
+13. `0016-remote-nfo-sidecar-support.patch` — expone NFO remotos al parser Kodi de Jellyfin mediante materialización acotada en caché privada.
+14. `0017-remote-image-sidecars.patch` — descubre artwork remoto, conserva el nombre base real del medio y distingue carpetas mixtas de carpetas dedicadas.
+15. `0018-remote-external-subtitles.patch` — enumera subtítulos externos remotos y mapea sus rutas al catálogo KiwaSync.
+16. `0019-remote-media-encoder-inputs.patch` — resuelve identidades opacas a URL Range local para FFmpeg/FFprobe y selecciona protocolo HTTP.
+
+El inventario de responsabilidades, archivos tocados, dependencias y reglas de mantenimiento está en [`PATCH-SERIES.md`](PATCH-SERIES.md). El script de adaptación por SHA aplica la misma serie completa que la compilación y el preflight.
 
 ## Arquitectura resultante
 
