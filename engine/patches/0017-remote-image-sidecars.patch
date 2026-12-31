@@ -1,7 +1,7 @@
 diff --git a/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
 --- a/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
 +++ b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
-@@ -45,3 +45,11 @@ public static class RemoteLibraryHooks
+@@ -45,2 +45,10 @@ public static class RemoteLibraryHooks
      public static Func<string, string?>? MaterializeRemoteSidecar { get; set; }
 +
 +    /// <summary>Returns remote image sidecars materialized in the private cache.</summary>
