@@ -99,6 +99,8 @@ require_symbol Emby.Server.Implementations/Library/MediaSourceManager.cs "Remote
 require_symbol Emby.Server.Implementations/Library/MediaSourceManager.cs "AllowRemoteTranscoding?.Invoke() == true"
 require_symbol Emby.Server.Implementations/Library/LibraryManager.cs "RemoteLibraryHooks.ValidateRemoteFolderPath"
 require_symbol Jellyfin.Api/Controllers/EnvironmentController.cs "RemoteLibraryHooks.IsRemotePath?.Invoke(validatePathDto.Path)"
+require_symbol Jellyfin.Api/Controllers/EnvironmentController.cs "RemoteLibraryHooks.GetDirectoryContents?.Invoke(path, includeFiles, includeDirectories)"
+require_symbol Jellyfin.Api/Controllers/EnvironmentController.cs "RemoteLibraryHooks.GetParentPath?.Invoke(path)"
 require_symbol Emby.Server.Implementations/Library/LibraryManager.cs "Remote and local media paths cannot be mixed in one Jellyfin library."
 require_symbol MediaBrowser.Providers/MediaInfo/ProbeProvider.cs "RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true"
 require_symbol MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs "RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true"
