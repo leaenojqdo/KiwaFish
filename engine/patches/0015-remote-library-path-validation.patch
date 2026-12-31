@@ -53,7 +53,7 @@ diff --git a/Emby.Server.Implementations/Library/LibraryManager.cs b/Emby.Server
 +                    SyncLibraryOptionsToLocations(virtualFolderPath, libraryOptions);
  
                  CollectionFolder.SaveLibraryOptions(virtualFolderPath, libraryOptions);
-@@ -4000,5 +4019,7 @@
+@@ -4000,6 +4019,8 @@
              var libraryOptions = CollectionFolder.GetLibraryOptions(virtualFolderPath);
  
 -            SyncLibraryOptionsToLocations(virtualFolderPath, libraryOptions);
