@@ -1,5 +1,4 @@
 diff --git a/Emby.Server.Implementations/Library/LibraryManager.cs b/Emby.Server.Implementations/Library/LibraryManager.cs
-index 0000000000..0000000000 100644
 --- a/Emby.Server.Implementations/Library/LibraryManager.cs
 +++ b/Emby.Server.Implementations/Library/LibraryManager.cs
 @@ -3828,5 +3828,13 @@
@@ -65,7 +64,6 @@ index 0000000000..0000000000 100644
              CollectionFolder.SaveLibraryOptions(virtualFolderPath, libraryOptions);
 
 diff --git a/Jellyfin.Api/Controllers/EnvironmentController.cs b/Jellyfin.Api/Controllers/EnvironmentController.cs
-index 0000000000..0000000000 100644
 --- a/Jellyfin.Api/Controllers/EnvironmentController.cs
 +++ b/Jellyfin.Api/Controllers/EnvironmentController.cs
 @@ -50,6 +50,8 @@
