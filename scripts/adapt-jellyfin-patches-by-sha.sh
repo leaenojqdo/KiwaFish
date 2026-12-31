@@ -43,6 +43,10 @@ PATCHES=(
   0013-jellyfin-remote-media-diagnostics.patch
   0014-first-class-remote-library-hooks.patch
   0015-remote-library-path-validation.patch
+  0016-remote-nfo-sidecar-support.patch
+  0017-remote-image-sidecars.patch
+  0018-remote-external-subtitles.patch
+  0019-remote-media-encoder-inputs.patch
 )
 
 TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/kiwafish-jellyfin-adapt.XXXXXX")"
@@ -60,6 +64,9 @@ trap cleanup EXIT
 
 echo "Base SHA:      ${BASE_SHA}"
 echo "Candidate SHA: ${TARGET_SHA}"
+
+echo "Validando contratos y ledger de parches antes de crear worktrees..."
+python3 "${ROOT_DIR}/tests/verify_remote_storage_contracts.py"
 git -C "${UPSTREAM_DIR}" worktree add --detach "${BASE_WORKTREE}" "${BASE_SHA}" >/dev/null
 
 echo "Aplicando la serie KiwaFish sobre la base conocida..."
@@ -113,6 +120,14 @@ require_symbol MediaBrowser.Providers/MediaInfo/FFProbeVideoInfo.cs "protocol = 
 require_symbol MediaBrowser.Providers/MediaInfo/AudioFileProber.cs "protocol = MediaProtocol.File"
 require_symbol MediaBrowser.Model/IO/ExternalStorageHooks.cs "ResolveNativeInputUrl"
 require_symbol MediaBrowser.Model/IO/ExternalStorageHooks.cs "OpenReadStream"
+require_symbol MediaBrowser.XbmcMetadata/Providers/BaseVideoNfoProvider.cs "RemoteLibraryHooks.GetRemoteNfoFile"
+require_symbol MediaBrowser.XbmcMetadata/Providers/BaseNfoProvider.cs "MaterializeRemoteSidecar"
+require_symbol MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs "GetRemoteImageFiles?.Invoke(item.Path)"
+require_symbol MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs "GetRemoteFileNameWithoutExtension?.Invoke(item.Path)"
+require_symbol MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs "IsRemoteItemInMixedFolder?.Invoke(item.Path)"
+require_symbol MediaBrowser.Providers/MediaInfo/MediaInfoResolver.cs "GetDirectoryContents?.Invoke(parentPath, true, false)"
+require_symbol MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs "ExternalStorageHooks.ResolveNativeInputUrl?.Invoke(inputFile)"
+require_symbol MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs "MediaProtocol.Http"
 
 if grep -R -n -E 'ExternalStorageHooks\.(IsVirtualPath|FileSystemDecorator|DirectoryExists)|RemoteAwareFileSystem' "${CANDIDATE_WORKTREE}/MediaBrowser.Controller" "${CANDIDATE_WORKTREE}/Emby.Server.Implementations" "${CANDIDATE_WORKTREE}/Jellyfin.Api"; then
   echo "ERROR: el candidato conserva dependencias del filesystem virtual retirado." >&2
