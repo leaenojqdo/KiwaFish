@@ -74,7 +74,6 @@ patches=(
   0017-remote-image-sidecars.patch
   0018-remote-external-subtitles.patch
   0019-remote-media-encoder-inputs.patch
-  0020-remote-image-provider-support.patch
 )
 
 for patch in "${patches[@]}"; do

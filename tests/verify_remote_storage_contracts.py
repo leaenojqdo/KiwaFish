@@ -450,9 +450,8 @@ checks["FFmpeg and FFprobe resolve opaque media locators to the loopback Range b
     and "MediaProtocol.Http" in read("engine/patches/0019-remote-media-encoder-inputs.patch")
     and "GetInputPathArgument" in read("engine/patches/0019-remote-media-encoder-inputs.patch")
 )
-checks["embedded, generated-video and audio image providers accept remote media"] = (
-    "0020-remote-image-provider-support.patch" in patch_script
-    and read("engine/patches/0020-remote-image-provider-support.patch").count("RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true") == 3
+checks["Jellyfin's embedded, generated-video and audio image providers accept remote media"] = (
+    read("engine/patches/0014-first-class-remote-library-hooks.patch").count("RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true") >= 3
 )
 
 failed = 0

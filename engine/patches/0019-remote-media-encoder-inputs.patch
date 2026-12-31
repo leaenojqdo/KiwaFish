@@ -41,7 +41,7 @@ diff --git a/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs b/MediaBrowser.M
 -            return EncodingUtils.GetInputArgument(Prefix, new[] { inputFile }, MediaProtocol.File);
 +            return EncodingUtils.GetInputArgument(Prefix, new[] { resolvedInputFile ?? inputFile }, protocol);
          }
-@@ -1316,9 +1331,13 @@ namespace MediaBrowser.MediaEncoding.Encoder
+@@ -1316,9 +1364,13 @@ namespace MediaBrowser.MediaEncoding.Encoder
          public string GetInputPathArgument(string path, MediaSourceInfo mediaSource)
          {
 +            var remoteInput = ExternalStorageHooks.ResolveNativeInputUrl?.Invoke(path);
