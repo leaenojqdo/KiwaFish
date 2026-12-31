@@ -136,7 +136,7 @@ Ya están publicados en `main` estos componentes:
 - [x] Los proveedores de metadatos e imágenes de internet de Jellyfin permanecen disponibles.
 - [x] NFO remotos: sidecar por nombre de archivo y `movie.nfo` solo cuando hay una película en la carpeta; caché privada de XML limitada a 4 MiB.
 - [x] Identificación de películas remotas: limpiar nombre/año con `LibraryManager.ParseName` y recuperar IDs TMDb/TVDb del nombre de película/carpeta con fallback al archivo e IMDb de la ruta relativa, siguiendo el alcance de `MovieResolver`.
-- [x] Imágenes sidecar remotas: `LocalImageProvider` recibe imágenes remotas en caché privada, respeta el nombre real del archivo y distingue carpetas con una película de carpetas mixtas. Límite de 20 MiB por imagen.
+- [x] Imágenes sidecar remotas: `LocalImageProvider` recibe imágenes remotas en caché privada, respeta el nombre real del archivo y distingue carpetas con una película de carpetas mixtas. Límite de 20 MiB por imagen; la caché conserva el nombre original en un directorio aislado por identidad para que Jellyfin pueda reconocer `poster.jpg`, `folder.jpg` y los nombres prefijados.
 - [x] Subtítulos externos remotos con los sufijos e idiomas que reconoce Jellyfin; el resolver conserva el locator remoto al pasar al parser de streams. VobSub `.idx/.sub` se empareja por nombre exacto dentro del mismo directorio y se presenta a FFmpeg mediante sus locators remotos.
 - [ ] Reconciliación incremental por fecha/tamaño.
 - [x] Catálogo remoto con caché de directorios de 3 segundos (compartida entre enumeración, NFO e imágenes) y límite de 512 directorios; el puente Range valida unidad, offsets y longitud anunciada.

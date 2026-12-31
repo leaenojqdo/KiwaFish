@@ -247,9 +247,12 @@ internal sealed class RemoteMediaLibraryAdapter
         if (entry.IsDirectory || (entry.Size.HasValue && entry.Size.Value > maximumBytes))
             throw new IOException($"El sidecar remoto supera el límite permitido de {maximumBytes / (1024 * 1024)} MiB.");
         var cacheRoot = Path.Combine(_context.CacheDir?.AbsolutePath ?? _context.FilesDir!.AbsolutePath, "remote-sidecars");
-        Directory.CreateDirectory(cacheRoot);
         var cacheKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity.ToUri() + "|" + entry.Size + "|" + entry.LastModified?.UtcDateTime.Ticks))).ToLowerInvariant();
-        var destination = Path.Combine(cacheRoot, cacheKey + extension.ToLowerInvariant());
+        var cacheDirectory = Path.Combine(cacheRoot, cacheKey);
+        Directory.CreateDirectory(cacheDirectory);
+        // Jellyfin's LocalImageProvider matches artwork using Path.GetFileNameWithoutExtension(FullName),
+        // so keep the original sidecar basename inside an identity-isolated cache directory.
+        var destination = Path.Combine(cacheDirectory, Path.GetFileName(identity.RelativePath));
         if (File.Exists(destination) && entry.LastModified.HasValue) return destination;
         var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
