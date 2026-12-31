@@ -135,6 +135,8 @@ PY
   grep -Fq 'EnableVideoPlaybackTranscoding' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
   grep -Fq 'AllowRemoteTranscoding?.Invoke() == true' "${TMP_WORKTREE}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
   grep -Fq 'AllowRemoteTranscoding' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs"
+  grep -Fq 'GetDirectoryContents' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs"
+  grep -Fq 'GetParentPath' "${TMP_WORKTREE}/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs"
   grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${TMP_WORKTREE}/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs"
   grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${TMP_WORKTREE}/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs"
   grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${TMP_WORKTREE}/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs"
