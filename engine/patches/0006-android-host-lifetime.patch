@@ -18,7 +18,7 @@
 +                        }
 +                    })
                      .ConfigureWebHostDefaults(webHostBuilder =>
-@@ -479,2 +491,12 @@
+@@ -479,3 +491,13 @@
      }
 +
 +    internal sealed class EmbeddedHostLifetime : IHostLifetime
