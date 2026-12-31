@@ -1,7 +1,7 @@
 diff --git a/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
 --- a/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
 +++ b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
-@@ -39,4 +39,10 @@ public static class RemoteLibraryHooks
+@@ -39,3 +39,9 @@ public static class RemoteLibraryHooks
      /// <summary>Enumerates actual Jellyfin entities from a remote catalogue.</summary>
      public static Func<Folder, IEnumerable<BaseItem>>? GetChildren { get; set; }
 +
@@ -14,7 +14,7 @@ diff --git a/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs b/MediaBrows
 diff --git a/MediaBrowser.XbmcMetadata/Providers/BaseVideoNfoProvider.cs b/MediaBrowser.XbmcMetadata/Providers/BaseVideoNfoProvider.cs
 --- a/MediaBrowser.XbmcMetadata/Providers/BaseVideoNfoProvider.cs
 +++ b/MediaBrowser.XbmcMetadata/Providers/BaseVideoNfoProvider.cs
-@@ -69,7 +69,13 @@ namespace MediaBrowser.XbmcMetadata.Providers
+@@ -69,6 +69,12 @@ namespace MediaBrowser.XbmcMetadata.Providers
          protected override FileSystemMetadata? GetXmlFile(ItemInfo info, IDirectoryService directoryService)
          {
 +            if (info.Path is not null &&
