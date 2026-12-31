@@ -63,3 +63,22 @@ index 0000000000..0000000000 100644
 +                SyncLibraryOptionsToLocations(virtualFolderPath, libraryOptions);
  
              CollectionFolder.SaveLibraryOptions(virtualFolderPath, libraryOptions);
+
+diff --git a/Jellyfin.Api/Controllers/EnvironmentController.cs b/Jellyfin.Api/Controllers/EnvironmentController.cs
+index 0000000000..0000000000 100644
+--- a/Jellyfin.Api/Controllers/EnvironmentController.cs
++++ b/Jellyfin.Api/Controllers/EnvironmentController.cs
+@@ -79,3 +79,10 @@
+     public ActionResult ValidatePath([FromBody, Required] ValidatePathDto validatePathDto)
+     {
++        if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(validatePathDto.Path) == true)
++        {
++            if (validatePathDto.ValidateWritable || validatePathDto.IsFile == true)
++                return BadRequest("Remote media roots are read-only directories.");
++
++            return MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(validatePathDto.Path) == true
++                ? NoContent()
++                : NotFound();
++        }
++
+         if (validatePathDto.IsFile.HasValue)
