@@ -454,6 +454,16 @@ checks["Jellyfin's embedded, generated-video and audio image providers accept re
     read("engine/patches/0014-first-class-remote-library-hooks.patch").count("RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true") >= 3
 )
 
+checks["remote NFO, artwork, subtitle and encoder patches have valid unified hunks"] = all(
+    valid_unified_patch_hunks(read(path))
+    for path in (
+        "engine/patches/0016-remote-nfo-sidecar-support.patch",
+        "engine/patches/0017-remote-image-sidecars.patch",
+        "engine/patches/0018-remote-external-subtitles.patch",
+        "engine/patches/0019-remote-media-encoder-inputs.patch",
+    )
+)
+
 failed = 0
 for description, passed in checks.items():
     print(f"[{'PASS' if passed else 'FAIL'}] {description}")
