@@ -135,6 +135,7 @@ Ya están publicados en `main` estos componentes:
 - [x] FFprobe durante el primer refresco y soporte de capturas remotas.
 - [x] Los proveedores de metadatos e imágenes de internet de Jellyfin permanecen disponibles.
 - [x] NFO remotos: sidecar por nombre de archivo y `movie.nfo` solo cuando hay una película en la carpeta; caché privada de XML limitada a 4 MiB.
+- [x] Identificación de películas remotas: limpiar nombre/año con `LibraryManager.ParseName` y recuperar IDs TMDb/TVDb/IMDb de los segmentos reales de la fuente (el locator opaco no contiene esos nombres).
 - [ ] Imágenes sidecar remotas, subtítulos externos y reconciliación incremental por fecha/tamaño.
 - [ ] Pruebas reales con WebDAV y HTTP.
 

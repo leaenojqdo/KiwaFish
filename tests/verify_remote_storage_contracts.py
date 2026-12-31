@@ -377,6 +377,15 @@ checks["remote NFO sidecars reuse Jellyfin's upstream Kodi parser with a bounded
     and "MaterializeRemoteSidecar" in read("engine/patches/0016-remote-nfo-sidecar-support.patch")
 )
 
+checks["remote movies use Jellyfin's filename parser and preserve provider IDs from source paths"] = (
+    "BaseItem.LibraryManager.ParseName(movie.Name)" in adapter
+    and "movie.ProductionYear ??= parsed.Year" in adapter
+    and "MetadataProvider.Tmdb" in adapter
+    and "MetadataProvider.Tvdb" in adapter
+    and "MetadataProvider.Imdb" in adapter
+    and 'ExtractPathAttribute(identity.RelativePath, "imdbid")' in adapter
+)
+
 failed = 0
 for description, passed in checks.items():
     print(f"[{'PASS' if passed else 'FAIL'}] {description}")

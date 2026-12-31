@@ -425,14 +425,51 @@ internal sealed class RemoteMediaLibraryAdapter
             item.Size = entry.Size.Value;
         if (item is Movie movie)
         {
-            // Movie.GetLookupInfo normally derives its title from a local containing-folder path.
-            // Remote catalogue entries have no such path, so use the catalogue's explicit Name.
+            // Opaque kiwafish:// locators cannot be parsed by MovieResolver. Reuse Jellyfin's
+            // own naming parser here so TMDb receives a clean title and the extracted year.
             movie.IsInMixedFolder = true;
             movie.VideoType = string.Equals(extension, ".iso", StringComparison.OrdinalIgnoreCase)
                 ? VideoType.Iso
                 : VideoType.VideoFile;
+            ApplyMovieLookupIdentity(movie, entry.Identity);
         }
         return item;
+    }
+
+    private static void ApplyMovieLookupIdentity(Movie movie, RemoteMediaIdentity identity)
+    {
+        var parsed = BaseItem.LibraryManager.ParseName(movie.Name);
+        if (!string.IsNullOrWhiteSpace(parsed.Name))
+            movie.Name = parsed.Name;
+        movie.ProductionYear ??= parsed.Year;
+
+        // MovieResolver normally extracts these IDs from the real filesystem path.
+        // A remote locator is opaque, so inspect the source's relative path instead.
+        var segments = identity.RelativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var segment in segments.Reverse())
+        {
+            movie.TrySetProviderId(MetadataProvider.Tmdb, ExtractPathAttribute(segment, "tmdbid"));
+            movie.TrySetProviderId(MetadataProvider.Tvdb, ExtractPathAttribute(segment, "tvdbid"));
+        }
+
+        movie.TrySetProviderId(MetadataProvider.Imdb, ExtractPathAttribute(identity.RelativePath, "imdbid"));
+    }
+
+    private static string? ExtractPathAttribute(string value, string attribute)
+    {
+        var marker = attribute + "-";
+        var start = value.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (start < 0)
+            return null;
+
+        start += marker.Length;
+        var end = start;
+        while (end < value.Length &&
+            !char.IsWhiteSpace(value[end]) &&
+            value[end] is not (']' or ')' or '/' or '\\\\' or ';'))
+            end++;
+
+        return end > start ? value[start..end] : null;
     }
 
     private static Guid CreateStableId(RemoteMediaIdentity identity)
