@@ -91,8 +91,68 @@ def valid_unified_patch_hunks(patch: str) -> bool:
 
     return found and finish()
 
+def patch_hunks_are_well_formed(patch: str) -> bool:
+    expected_old = expected_new = None
+    seen_old = seen_new = 0
+    completed = True
+    found = False
+
+    def finish() -> bool:
+        return expected_old is None or (seen_old == expected_old and seen_new == expected_new)
+
+    for line in patch.splitlines():
+        if line.startswith("@@"):
+            if not finish():
+                return False
+            match = re.match(r"^@@ -[0-9]+(?:,([0-9]+))? \+[0-9]+(?:,([0-9]+))? @@", line)
+            if match is None:
+                return False
+            expected_old = int(match.group(1) or "1")
+            expected_new = int(match.group(2) or "1")
+            seen_old = seen_new = 0
+            completed = False
+            found = True
+            if expected_old == 0 and expected_new == 0:
+                completed = True
+            continue
+
+        if expected_old is None:
+            continue
+        if completed:
+            if line.startswith(" ") or line.startswith("+") or line.startswith("-"):
+                if not (line.startswith("--- ") or line.startswith("+++ ")):
+                    return False
+            continue
+
+        if line.startswith(" "):
+            seen_old += 1
+            seen_new += 1
+        elif line.startswith("-"):
+            seen_old += 1
+        elif line.startswith("+"):
+            seen_new += 1
+        elif line.startswith(chr(92)):
+            continue
+        else:
+            return False
+
+        if seen_old > expected_old or seen_new > expected_new:
+            return False
+        completed = seen_old == expected_old and seen_new == expected_new
+
+    return found and finish()
+
 
 checks = {
+    "every pinned Jellyfin patch has complete unified hunks and a final newline": (
+        all(
+            (lambda patch: patch.endswith("\\n") and patch_hunks_are_well_formed(patch))(
+                read("engine/patches/" + name)
+            )
+            for name in re.findall(r"^  (00[0-9][0-9]-[^ ]+\\.patch)$", patch_script, re.MULTILINE)
+        )
+    ),
+
     "remote identity is an opaque canonical URI, not a synthetic filesystem path": (
         "kiwafish://remote/" in identity
         and "Convert.ToBase64String" in identity

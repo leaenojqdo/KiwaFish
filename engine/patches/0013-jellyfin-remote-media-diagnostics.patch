@@ -1,6 +1,6 @@
 --- a/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
 +++ b/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
-@@ -541,107 +541,140 @@
+@@ -541,108 +541,141 @@
                  EnableRaisingEvents = true
              };
  
