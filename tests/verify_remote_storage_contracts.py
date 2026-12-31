@@ -149,22 +149,22 @@ def patch_hunks_do_not_overlap(patch: str) -> bool:
     previous_end = -1
     found = False
     for line in patch.splitlines():
-        if line.startswith("--- a/"):
-            current_path = line[6:]
+        if line.startswith("--- "):
+            current_path = line[6:] if line.startswith("--- a/") else None
             previous_end = -1
             continue
         if not line.startswith("@@"):
             continue
-        if current_path is None:
-            return False
         match = re.match(r"^@@ -([0-9]+)(?:,([0-9]+))? \\+[0-9]+(?:,[0-9]+)? @@", line)
         if match is None:
             return False
         old_start = int(match.group(1))
         old_count = int(match.group(2) or "1")
-        if old_count and previous_end >= 0 and old_start < previous_end:
-            return False
         if old_count:
+            if current_path is None:
+                return False
+            if previous_end >= 0 and old_start < previous_end:
+                return False
             previous_end = old_start + old_count
         found = True
     return found
@@ -561,7 +561,7 @@ patch_series_names = re.findall(
 )
 patch_series_ledger = read("engine/patches/PATCH-SERIES.md")
 checks["patch ledger matches apply order and every patch has non-overlapping hunks"] = (
-    [name for name in patch_series_names if f"| {name[:4]} |" in patch_series_ledger]
+    [name[:4] for name in patch_series_names if f"| {name[:4]} |" in patch_series_ledger]
     == [name[:4] for name in patch_series_names]
     and all(
         read("engine/patches/" + name).endswith("\\n")
