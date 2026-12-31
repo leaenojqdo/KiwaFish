@@ -77,7 +77,7 @@ index 0000000000..0000000000 100644
 +        if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true)
 +            return MediaBrowser.Controller.Entities.RemoteLibraryHooks.GetDirectoryContents?.Invoke(path, includeFiles, includeDirectories) ?? Array.Empty<FileSystemEntryInfo>();
          if (path.StartsWith(UncStartPrefix, StringComparison.OrdinalIgnoreCase)
-@@ -149,3 +151,5 @@
+@@ -149,3 +164,5 @@
      public ActionResult<string?> GetParentPath([FromQuery, Required] string path)
      {
 +        if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true)
