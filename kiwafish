@@ -176,6 +176,10 @@ PY
 
   echo "Verificando identidad remota, escaneo nativo, fuentes de reproducción, Range y parches..."
   python3 "${ROOT_DIR}/tests/verify_remote_storage_contracts.py"
+  if grep -Eq 'DocumentsContract|ContentResolver|PersistedUriPermissions|TakePersistableUriPermission' "${ROOT_DIR}/android-dotnet/RemoteStorage/RemoteMediaIdentityResolver.cs"; then
+    echo "Legacy root migration must not call Android SAF APIs." >&2
+    exit 1
+  fi
 
   echo "Verificando git diff --check en el repo principal..."
   git -C "${ROOT_DIR}" diff --check -- "${ALLOWED_FILES[@]}" "${DELETED_FILES[@]}"
