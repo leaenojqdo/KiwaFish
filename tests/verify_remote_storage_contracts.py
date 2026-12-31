@@ -401,6 +401,7 @@ checks["remote sidecar artwork is visible to Jellyfin LocalImageProvider"] = (
     and "Length = cachedFile.Length" in adapter
     and "Path.GetFileName(identity.RelativePath)" in adapter
     and "0017-remote-image-sidecars.patch" in patch_script
+    and "RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true" in read("engine/patches/0017-remote-image-sidecars.patch")
     and "GetRemoteImageFiles?.Invoke(item.Path)" in read("engine/patches/0017-remote-image-sidecars.patch")
     and "GetFileNameWithoutExtension(item)" in read("engine/patches/0017-remote-image-sidecars.patch")
     and "IsRemoteItemInMixedFolder" in read("engine/patches/0017-remote-image-sidecars.patch")

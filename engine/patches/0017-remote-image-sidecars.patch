@@ -15,7 +15,19 @@ diff --git a/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs b/MediaBrows
 diff --git a/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs b/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs
 --- a/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs
 +++ b/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs
-@@ -106,3 +106,10 @@ namespace MediaBrowser.LocalMetadata.Images
+@@ -82,4 +82,11 @@ namespace MediaBrowser.LocalMetadata.Images
+         public bool Supports(BaseItem item)
+         {
++            if (RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
++            {
++                if (item is Episode || (item is Audio && item is not AudioBook) || item is Photo)
++                    return false;
++                return true;
++            }
++
+             if (item.SupportsLocalMetadata)
+             {
+@@ -106,3 +113,10 @@ namespace MediaBrowser.LocalMetadata.Images
          }
  
 +        private static string? GetFileNameWithoutExtension(BaseItem item)
@@ -26,7 +38,7 @@ diff --git a/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs b/MediaBrow
 +        }
 +
          private static IEnumerable<FileSystemMetadata> GetFiles(BaseItem item, bool includeDirectories, IDirectoryService directoryService)
-@@ -108,4 +115,7 @@ namespace MediaBrowser.LocalMetadata.Images
+@@ -108,4 +122,7 @@ namespace MediaBrowser.LocalMetadata.Images
          private static IEnumerable<FileSystemMetadata> GetFiles(BaseItem item, bool includeDirectories, IDirectoryService directoryService)
          {
 +            if (RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
@@ -34,7 +46,7 @@ diff --git a/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs b/MediaBrow
 +
              if (!item.IsFileProtocol)
              {
-@@ -185,4 +195,6 @@ namespace MediaBrowser.LocalMetadata.Images
+@@ -185,4 +202,6 @@ namespace MediaBrowser.LocalMetadata.Images
 -            var imagePrefix = item.FileNameWithoutExtension + "-";
 -            var isInMixedFolder = item.IsInMixedFolder;
 +            var imagePrefix = GetFileNameWithoutExtension(item) + "-";
@@ -43,12 +55,12 @@ diff --git a/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs b/MediaBrow
 +                : item.IsInMixedFolder;
  
              PopulatePrimaryImages(item, images, files, imagePrefix, isInMixedFolder);
-@@ -285,3 +297,3 @@ namespace MediaBrowser.LocalMetadata.Images
+@@ -285,3 +304,3 @@ namespace MediaBrowser.LocalMetadata.Images
 -            var fileNameWithoutExtension = item.FileNameWithoutExtension;
 +            var fileNameWithoutExtension = GetFileNameWithoutExtension(item);
              if (!string.IsNullOrEmpty(fileNameWithoutExtension))
              {
-@@ -318,4 +330,4 @@ namespace MediaBrowser.LocalMetadata.Images
+@@ -318,4 +337,4 @@ namespace MediaBrowser.LocalMetadata.Images
 -                var name = item.FileNameWithoutExtension;
 +                var name = GetFileNameWithoutExtension(item);
  
