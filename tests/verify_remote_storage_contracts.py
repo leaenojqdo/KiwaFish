@@ -174,6 +174,7 @@ checks = {
     "preflight and build apply the identical complete Jellyfin patch sequence": (
         re.findall(r"^\s+(00[0-9][0-9]-[^ ]+\.patch)$", patch_script, re.MULTILINE)
         == re.findall(r"^  (00[0-9][0-9]-[^ ]+\.patch)$", remote_check_script, re.MULTILINE)
+        == re.findall(r"^  (00[0-9][0-9]-[^ ]+\.patch)$", adaptation_script, re.MULTILINE)
         and 'bash -n' in remote_check_script
         and 'scripts/apply-jellyfin-android-patches.sh' in remote_check_script
     ),
@@ -466,6 +467,16 @@ checks = {
     "build workflow remains manual-only": (
         "workflow_dispatch:" in workflow
         and "on:\n  push:" not in workflow
+    ),
+    "SHA adaptation preserves NFO, artwork, subtitle and remote encoder contracts": (
+        "0016-remote-nfo-sidecar-support.patch" in adaptation_script
+        and "0017-remote-image-sidecars.patch" in adaptation_script
+        and "0018-remote-external-subtitles.patch" in adaptation_script
+        and "0019-remote-media-encoder-inputs.patch" in adaptation_script
+        and "GetRemoteNfoFile" in adaptation_script
+        and "GetRemoteImageFiles?.Invoke(item.Path)" in adaptation_script
+        and "GetDirectoryContents?.Invoke(parentPath, true, false)" in adaptation_script
+        and "ExternalStorageHooks.ResolveNativeInputUrl?.Invoke(inputFile)" in adaptation_script
     ),
 }
 
