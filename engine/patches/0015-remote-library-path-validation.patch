@@ -68,7 +68,7 @@ diff --git a/Jellyfin.Api/Controllers/EnvironmentController.cs b/Jellyfin.Api/Co
 index 0000000000..0000000000 100644
 --- a/Jellyfin.Api/Controllers/EnvironmentController.cs
 +++ b/Jellyfin.Api/Controllers/EnvironmentController.cs
-@@ -50,5 +50,7 @@
+@@ -50,6 +50,8 @@
      public IEnumerable<FileSystemEntryInfo> GetDirectoryContents(
          [FromQuery, Required] string path,
          [FromQuery] bool includeFiles = false,
