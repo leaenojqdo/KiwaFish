@@ -7,7 +7,7 @@ KiwaFish utiliza el catálogo privado de KiwaSync para añadir servidores HTTP/W
 1. Inicia en KiwaSync el servidor HTTP o WebDAV que contiene tus películas.
 2. En KiwaFish, inicia Jellyfin y abre la interfaz web local.
 3. Crea una biblioteca Jellyfin y pulsa **+ Remoto** en el selector de ubicaciones.
-4. Elige el servidor activo de KiwaSync. KiwaFish inserta en el campo de Jellyfin una identidad opaca con formato `kiwafish://remote/...`.
+4. Elige el servidor activo de KiwaSync. KiwaFish inserta en el campo de Jellyfin una identidad opaca con formato `kiwafish://remote/...`; el selector puede navegar por sus carpetas y elegir la raíz o una subcarpeta.
 5. Guarda la biblioteca y ejecuta el escaneo.
 
 La identidad usa el ID persistente del servidor y una clave relativa codificada; no depende del nombre visible, la URL, el puerto ni las credenciales.
