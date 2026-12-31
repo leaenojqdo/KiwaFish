@@ -142,6 +142,8 @@ grep -Fq 'GetParentPath' "${UPSTREAM_DIR}/MediaBrowser.Controller/Entities/Remot
 grep -Fq 'AllowRemoteTranscoding' "${UPSTREAM_DIR}/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs"
 grep -Fq 'AllowRemoteTranscoding?.Invoke() == true' "${UPSTREAM_DIR}/Emby.Server.Implementations/Library/MediaSourceManager.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/ProbeProvider.cs"
+grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs"
+grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs"

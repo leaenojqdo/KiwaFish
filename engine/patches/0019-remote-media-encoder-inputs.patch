@@ -1,0 +1,57 @@
+diff --git a/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs b/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
+--- a/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
++++ b/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs
+@@ -474,4 +474,9 @@ namespace MediaBrowser.MediaEncoding.Encoder
+         public string GetInputArgument(IReadOnlyList<string> inputFiles, MediaSourceInfo mediaSource)
+         {
++            if (inputFiles.Count == 1)
++            {
++                return GetInputArgument(inputFiles[0], mediaSource);
++            }
++
+             return EncodingUtils.GetInputArgument("file", inputFiles, mediaSource.Protocol);
+         }
+@@ -480,10 +485,18 @@ namespace MediaBrowser.MediaEncoding.Encoder
+         public string GetInputArgument(string inputFile, MediaSourceInfo mediaSource)
+         {
+             var prefix = "file";
++            var resolvedInputFile = ExternalStorageHooks.ResolveNativeInputUrl?.Invoke(inputFile);
++            var protocol = mediaSource.Protocol;
++            if (resolvedInputFile is not null)
++            {
++                inputFile = resolvedInputFile;
++                protocol = MediaProtocol.Http;
++            }
++
+             if (mediaSource.IsoType == IsoType.BluRay)
+             {
+                 prefix = "bluray";
+             }
+ 
+-            return EncodingUtils.GetInputArgument(prefix, new[] { inputFile }, mediaSource.Protocol);
++            return EncodingUtils.GetInputArgument(prefix, new[] { inputFile }, protocol);
+         }
+@@ -492,6 +505,8 @@ namespace MediaBrowser.MediaEncoding.Encoder
+         public string GetExternalSubtitleInputArgument(string inputFile)
+         {
+             const string Prefix = "file";
++            var resolvedInputFile = ExternalStorageHooks.ResolveNativeInputUrl?.Invoke(inputFile);
++            var protocol = resolvedInputFile is null ? MediaProtocol.File : MediaProtocol.Http;
+ 
+-            return EncodingUtils.GetInputArgument(Prefix, new[] { inputFile }, MediaProtocol.File);
++            return EncodingUtils.GetInputArgument(Prefix, new[] { resolvedInputFile ?? inputFile }, protocol);
+         }
+@@ -1316,9 +1331,13 @@ namespace MediaBrowser.MediaEncoding.Encoder
+         public string GetInputPathArgument(string path, MediaSourceInfo mediaSource)
+         {
++            var remoteInput = ExternalStorageHooks.ResolveNativeInputUrl?.Invoke(path);
++            if (remoteInput is not null)
++                return EncodingUtils.GetInputArgument("file", remoteInput, MediaProtocol.Http);
++
+             return mediaSource.VideoType switch
+             {
+                 VideoType.Dvd => GetInputArgument(GetPrimaryPlaylistVobFiles(path, null), mediaSource),
+                 VideoType.BluRay => GetInputArgument(GetPrimaryPlaylistM2tsFiles(path), mediaSource),
+                 _ => GetInputArgument(path, mediaSource)
+             };
+         }

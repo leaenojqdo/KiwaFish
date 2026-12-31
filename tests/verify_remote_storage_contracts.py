@@ -444,6 +444,17 @@ checks["remote sidecar lookups fail soft while the source is offline"] = (
     and "catch (IOException) { return true; }" in adapter
 )
 
+checks["FFmpeg and FFprobe resolve opaque media locators to the loopback Range bridge"] = (
+    "0019-remote-media-encoder-inputs.patch" in patch_script
+    and "ExternalStorageHooks.ResolveNativeInputUrl?.Invoke(inputFile)" in read("engine/patches/0019-remote-media-encoder-inputs.patch")
+    and "MediaProtocol.Http" in read("engine/patches/0019-remote-media-encoder-inputs.patch")
+    and "GetInputPathArgument" in read("engine/patches/0019-remote-media-encoder-inputs.patch")
+)
+checks["embedded, generated-video and audio image providers accept remote media"] = (
+    "0020-remote-image-provider-support.patch" in patch_script
+    and read("engine/patches/0020-remote-image-provider-support.patch").count("RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true") == 3
+)
+
 failed = 0
 for description, passed in checks.items():
     print(f"[{'PASS' if passed else 'FAIL'}] {description}")

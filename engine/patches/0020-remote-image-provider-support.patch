@@ -1,0 +1,39 @@
+diff --git a/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs b/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
+--- a/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
++++ b/MediaBrowser.Providers/MediaInfo/AudioImageProvider.cs
+@@ -144,8 +144,8 @@ namespace MediaBrowser.Providers.MediaInfo
+             {
+                 return false;
+             }
+ 
+-            if (!item.IsFileProtocol)
++            if (!item.IsFileProtocol && RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
+             {
+                 return false;
+             }
+diff --git a/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs b/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs
+--- a/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs
++++ b/MediaBrowser.Providers/MediaInfo/EmbeddedImageProvider.cs
+@@ -233,8 +233,8 @@ namespace MediaBrowser.Providers.MediaInfo
+             {
+                 return false;
+             }
+ 
+-            if (!item.IsFileProtocol)
++            if (!item.IsFileProtocol && RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
+             {
+                 return false;
+             }
+diff --git a/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs b/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
+--- a/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
++++ b/MediaBrowser.Providers/MediaInfo/VideoImageProvider.cs
+@@ -122,8 +122,8 @@ namespace MediaBrowser.Providers.MediaInfo
+             {
+                 return false;
+             }
+ 
+-            if (!item.IsFileProtocol)
++            if (!item.IsFileProtocol && RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true)
+             {
+                 return false;
+             }
