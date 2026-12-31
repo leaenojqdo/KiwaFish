@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Android.Content;
-using Android.Provider;
 
 namespace KiwaFish.AndroidHost;
 
@@ -133,7 +132,14 @@ internal sealed class RemoteMediaIdentityResolver
                         !string.Equals(treeUri.Authority, KiwaSyncDocumentsAuthority, StringComparison.Ordinal))
                         continue;
 
-                    var documentId = DocumentsContract.GetTreeDocumentId(treeUri);
+                    // Parse the persisted URI string only. Do not invoke the Android
+                    // DocumentsProvider/SAF APIs or reopen a persisted document grant.
+                    var pathSegments = treeUri.PathSegments;
+                    var treeSegmentIndex = pathSegments.IndexOf("tree");
+                    if (treeSegmentIndex < 0 || treeSegmentIndex + 1 >= pathSegments.Count)
+                        continue;
+
+                    var documentId = pathSegments[treeSegmentIndex + 1];
                     if (!TryParseKiwaSyncDocumentId(documentId, out var remoteIdentity))
                         continue;
 
