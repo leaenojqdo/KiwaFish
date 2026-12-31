@@ -4,6 +4,8 @@ This is the maintenance map for the ordered upstream adaptation patches. Source 
 
 **Rules:** Never remove/reorder a patch by filename alone. Search all patches, scripts, tests, Android adapters and post-apply assertions for every symbol it provides/consumes. Validate each patch against the tree after all earlier patches, not only pristine upstream. Require hunk-count validation, non-overlap validation and sequential `git apply --check` plus apply.
 
+`0001-decouple-aspnetcore-android.patch` is a legacy, intentionally unapplied v12.0/build-engine patch; the active net10 Android host uses app-local ASP.NET Core assemblies. `0010` and `0012` virtual-filesystem patches were retired and are absent. Do not reintroduce them without redesigning and auditing the current native remote identity/stream architecture.
+
 | Patch | Purpose | Main upstream touchpoints / contracts |
 |---|---|---|
 | 0002 | Embedded server startup/lifecycle foundation. | `Jellyfin.Server/Program.cs`. |
