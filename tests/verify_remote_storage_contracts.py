@@ -320,6 +320,8 @@ checks = {
     "remote library path patch validates catalogue roots and avoids local shortcuts": (
         valid_unified_patch_hunks(path_validation_patch)
         and "RemoteLibraryHooks.ValidateRemoteFolderPath" in path_validation_patch
+        and "Jellyfin.Api/Controllers/EnvironmentController.cs" in path_validation_patch
+        and "RemoteLibraryHooks.IsRemotePath?.Invoke(validatePathDto.Path)" in path_validation_patch
         and "CreateShortcut(virtualFolderPath, pathInfo)" in path_validation_patch
         and "IsRemotePath?.Invoke(path) != true" in path_validation_patch
         and "Remote and local media paths cannot be mixed in one Jellyfin library." in path_validation_patch
