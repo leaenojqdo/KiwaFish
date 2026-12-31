@@ -39,6 +39,7 @@ ALLOWED_FILES=(
   engine/patches/0019-remote-media-encoder-inputs.patch
   engine/patches/README.md
   scripts/apply-jellyfin-android-patches.sh
+  scripts/prepare-jellyfin-android.py
   scripts/adapt-jellyfin-patches-by-sha.sh
   tests/verify_remote_storage_contracts.py
   tests/RemoteMediaIdentity.ContractTests.csproj
@@ -121,6 +122,8 @@ PY
     git -C "${TMP_WORKTREE}" apply "${pfile}"
     echo "  OK: ${patch}"
   done
+
+  python3 "${ROOT_DIR}/scripts/prepare-jellyfin-android.py" "${TMP_WORKTREE}"
 
   echo "Verificando símbolos críticos post-parche..."
   grep -Fq 'typeof(Program).Assembly.GetName().Version!.ToString(3)' "${TMP_WORKTREE}/Jellyfin.Server/Program.cs"
