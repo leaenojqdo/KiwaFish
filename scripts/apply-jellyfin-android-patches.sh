@@ -120,6 +120,7 @@ grep -Fq 'RemoteLibraryHooks.GetRemoteNfoFile' "${UPSTREAM_DIR}/MediaBrowser.Xbm
 grep -Fq 'MaterializeRemoteSidecar' "${UPSTREAM_DIR}/MediaBrowser.XbmcMetadata/Providers/BaseNfoProvider.cs"
 grep -Fq 'GetRemoteImageFiles?.Invoke(item.Path)' "${UPSTREAM_DIR}/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs"
 grep -Fq 'GetRemoteFileNameWithoutExtension?.Invoke(item.Path)' "${UPSTREAM_DIR}/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs"
+grep -Fq 'IsRemoteItemInMixedFolder?.Invoke(item.Path)' "${UPSTREAM_DIR}/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs"
 grep -Fq 'GetDirectoryContents?.Invoke(parentPath, true, false)' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/MediaInfoResolver.cs"
 grep -Fq 'externalPathInfo.Path = entry.Path' "${UPSTREAM_DIR}/MediaBrowser.Providers/MediaInfo/MediaInfoResolver.cs"
 grep -Fq 'IgnoredDirectoryNames.Contains(entry.Name)' "${ROOT_DIR}/android-dotnet/RemoteStorage/RemoteMediaLibraryAdapter.cs"

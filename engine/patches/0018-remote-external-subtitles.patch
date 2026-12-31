@@ -7,7 +7,7 @@ diff --git a/MediaBrowser.Providers/MediaInfo/MediaInfoResolver.cs b/MediaBrowse
              {
                  return Array.Empty<MediaStream>();
              }
-@@ -209,4 +209,35 @@ namespace MediaBrowser.Providers.MediaInfo
+@@ -209,4 +209,41 @@ namespace MediaBrowser.Providers.MediaInfo
 -            if (!video.IsFileProtocol)
 +            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(video) == true)
 +            {

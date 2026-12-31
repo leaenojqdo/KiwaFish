@@ -394,6 +394,7 @@ checks["remote sidecar artwork is visible to Jellyfin LocalImageProvider"] = (
     and "0017-remote-image-sidecars.patch" in patch_script
     and "GetRemoteImageFiles?.Invoke(item.Path)" in read("engine/patches/0017-remote-image-sidecars.patch")
     and "GetFileNameWithoutExtension(item)" in read("engine/patches/0017-remote-image-sidecars.patch")
+    and "IsRemoteItemInMixedFolder" in read("engine/patches/0017-remote-image-sidecars.patch")
 )
 
 checks["remote external subtitle sidecars are resolved through the KiwaSync catalogue"] = (

@@ -42,7 +42,7 @@ diff --git a/MediaBrowser.XbmcMetadata/Providers/BaseNfoProvider.cs b/MediaBrows
 +
                  result.Item = new T
                  {
-@@ -76,5 +83,11 @@ namespace MediaBrowser.XbmcMetadata.Providers
+@@ -76,6 +83,12 @@ namespace MediaBrowser.XbmcMetadata.Providers
              if (file?.Exists is not true)
              {
                  return false;

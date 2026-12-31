@@ -161,11 +161,15 @@ internal sealed class RemoteMediaLibraryAdapter
             return [];
         var slash = mediaIdentity.RelativePath.LastIndexOf('/');
         var parentPath = slash < 0 ? string.Empty : mediaIdentity.RelativePath[..slash];
-        var siblings = _catalog.GetChildren(new RemoteMediaIdentity(mediaIdentity.ServerId, parentPath));
+        IReadOnlyList<RemoteMediaEntry> siblings;
+        try { siblings = _catalog.GetChildren(new RemoteMediaIdentity(mediaIdentity.ServerId, parentPath)); }
+        catch (IOException) { return []; }
         var files = new List<FileSystemMetadata>();
         foreach (var entry in siblings.Where(entry => !entry.IsDirectory && ImageExtensions.Contains(Path.GetExtension(entry.Name))))
         {
-            var cachedPath = MaterializeRemoteSidecar(entry.Identity.ToUri());
+            string? cachedPath;
+            try { cachedPath = MaterializeRemoteSidecar(entry.Identity.ToUri()); }
+            catch (IOException) { continue; }
             if (cachedPath is null)
                 continue;
             var modified = entry.LastModified?.UtcDateTime ?? DateTime.UnixEpoch;
@@ -194,8 +198,12 @@ internal sealed class RemoteMediaLibraryAdapter
             return true;
         var slash = identity.RelativePath.LastIndexOf('/');
         var parentPath = slash < 0 ? string.Empty : identity.RelativePath[..slash];
-        return _catalog.GetChildren(new RemoteMediaIdentity(identity.ServerId, parentPath))
-            .Count(entry => !entry.IsDirectory && VideoExtensions.Contains(Path.GetExtension(entry.Name))) > 1;
+        try
+        {
+            return _catalog.GetChildren(new RemoteMediaIdentity(identity.ServerId, parentPath))
+                .Count(entry => !entry.IsDirectory && VideoExtensions.Contains(Path.GetExtension(entry.Name))) > 1;
+        }
+        catch (IOException) { return true; }
     }
 
     /// <summary>Finds a remote NFO sidecar without exposing it as a library item.</summary>
@@ -207,7 +215,9 @@ internal sealed class RemoteMediaLibraryAdapter
         var parentPath = slash < 0 ? string.Empty : mediaIdentity.RelativePath[..slash];
         var mediaName = slash < 0 ? mediaIdentity.RelativePath : mediaIdentity.RelativePath[(slash + 1)..];
         var stem = Path.GetFileNameWithoutExtension(mediaName);
-        var siblings = _catalog.GetChildren(new RemoteMediaIdentity(mediaIdentity.ServerId, parentPath));
+        IReadOnlyList<RemoteMediaEntry> siblings;
+        try { siblings = _catalog.GetChildren(new RemoteMediaIdentity(mediaIdentity.ServerId, parentPath)); }
+        catch (IOException) { return null; }
         var nfo = siblings.FirstOrDefault(entry => !entry.IsDirectory && string.Equals(entry.Name, stem + ".nfo", StringComparison.OrdinalIgnoreCase));
         if (nfo is null && siblings.Count(entry => !entry.IsDirectory && VideoExtensions.Contains(Path.GetExtension(entry.Name))) == 1)
             nfo = siblings.FirstOrDefault(entry => !entry.IsDirectory && string.Equals(entry.Name, "movie.nfo", StringComparison.OrdinalIgnoreCase));
@@ -525,7 +535,7 @@ internal sealed class RemoteMediaLibraryAdapter
         var end = start;
         while (end < value.Length &&
             !char.IsWhiteSpace(value[end]) &&
-            value[end] is not (']' or ')' or '/' or '\\\\' or ';'))
+            value[end] is not (']' or ')' or '/' or ';'))
             end++;
 
         return end > start ? value[start..end] : null;
