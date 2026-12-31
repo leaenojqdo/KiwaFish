@@ -290,7 +290,7 @@ checks = {
         and "item.Path = entry.Identity.ToUri()" in adapter
         and "item.Size = entry.Size.Value" in adapter
         and "DateTime.UnixEpoch" in adapter
-        and "movie.IsInMixedFolder = true" in adapter
+        and "movie.IsInMixedFolder = movieDisplayName is null;" in adapter
         and "VideoType.Iso" in adapter
         and "VideoType.VideoFile" in adapter
         and "singleVideoFolderName" in adapter
