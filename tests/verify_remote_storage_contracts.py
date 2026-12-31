@@ -198,6 +198,15 @@ checks = {
         and "entry.Name.StartsWith(\".\", StringComparison.Ordinal)" in adapter
         and "BaseItem.LibraryManager.GetContentType(folder).ToString()" in adapter
     ),
+    "Jellyfin directory picker browses remote folders through the catalogue": (
+        "RemoteLibraryHooks.GetDirectoryContents" in library_patch
+        and "RemoteLibraryHooks.GetParentPath" in library_patch
+        and "GetDirectoryContents?.Invoke(path, includeFiles, includeDirectories)" in path_validation_patch
+        and "GetParentPath?.Invoke(path)" in path_validation_patch
+        and "private IReadOnlyList<FileSystemEntryInfo> GetDirectoryContents" in adapter
+        and "private string? GetParentPath" in adapter
+        and "new FileSystemEntryInfo(" in adapter
+    ),
     "remote CollectionFolder roots enumerate their configured remote path infos": (
         "IsRemoteCollectionFolder = IsRemoteCollectionFolder" in adapter
         and "collectionFolder.GetLibraryOptions().PathInfos" in adapter
