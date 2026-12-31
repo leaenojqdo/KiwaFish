@@ -71,6 +71,7 @@ patches=(
   0014-first-class-remote-library-hooks.patch
   0015-remote-library-path-validation.patch
   0016-remote-nfo-sidecar-support.patch
+  0017-remote-image-sidecars.patch
 )
 
 for patch in "${patches[@]}"; do
@@ -116,6 +117,8 @@ grep -Fq 'RemoteLibraryHooks.GetChildren?.Invoke(this)' "${folder_source}"
 grep -Fq 'RemoteLibraryHooks.IsRemoteCollectionFolder?.Invoke(collectionFolder) == true' "${folder_source}"
 grep -Fq 'RemoteLibraryHooks.GetRemoteNfoFile' "${UPSTREAM_DIR}/MediaBrowser.XbmcMetadata/Providers/BaseVideoNfoProvider.cs"
 grep -Fq 'MaterializeRemoteSidecar' "${UPSTREAM_DIR}/MediaBrowser.XbmcMetadata/Providers/BaseNfoProvider.cs"
+grep -Fq 'GetRemoteImageFiles?.Invoke(item.Path)' "${UPSTREAM_DIR}/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs"
+grep -Fq 'GetRemoteFileNameWithoutExtension?.Invoke(item.Path)' "${UPSTREAM_DIR}/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs"
 grep -Fq 'IgnoredDirectoryNames.Contains(entry.Name)' "${ROOT_DIR}/android-dotnet/RemoteStorage/RemoteMediaLibraryAdapter.cs"
 grep -Fq 'RemoteLibraryHooks.IsRemotePath?.Invoke(validatePathDto.Path)' "${UPSTREAM_DIR}/Jellyfin.Api/Controllers/EnvironmentController.cs"
 grep -Fq 'RemoteLibraryHooks.GetDirectoryContents?.Invoke(path, includeFiles, includeDirectories)' "${UPSTREAM_DIR}/Jellyfin.Api/Controllers/EnvironmentController.cs"

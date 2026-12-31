@@ -29,6 +29,11 @@ internal sealed class RemoteMediaLibraryAdapter
         ".aiff", ".ape", ".wv"
     };
 
+    private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".jpg", ".jpeg", ".webp", ".tbn", ".gif", ".svg"
+    };
+
     private static readonly HashSet<string> IgnoredDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "extras", "featurettes", "behind the scenes", "deleted scenes", "interviews",
@@ -63,6 +68,9 @@ internal sealed class RemoteMediaLibraryAdapter
         RemoteLibraryHooks.GetMediaSources = null;
         RemoteLibraryHooks.GetRemoteNfoFile = null;
         RemoteLibraryHooks.MaterializeRemoteSidecar = null;
+        RemoteLibraryHooks.GetRemoteImageFiles = null;
+        RemoteLibraryHooks.GetRemoteFileNameWithoutExtension = null;
+        RemoteLibraryHooks.IsRemoteItemInMixedFolder = null;
         RemoteLibraryHooks.AllowRemoteTranscoding = null;
     }
 
@@ -79,6 +87,9 @@ internal sealed class RemoteMediaLibraryAdapter
         RemoteLibraryHooks.GetMediaSources = GetMediaSources;
         RemoteLibraryHooks.GetRemoteNfoFile = GetRemoteNfoFile;
         RemoteLibraryHooks.MaterializeRemoteSidecar = MaterializeRemoteSidecar;
+        RemoteLibraryHooks.GetRemoteImageFiles = GetRemoteImageFiles;
+        RemoteLibraryHooks.GetRemoteFileNameWithoutExtension = GetRemoteFileNameWithoutExtension;
+        RemoteLibraryHooks.IsRemoteItemInMixedFolder = IsRemoteItemInMixedFolder;
         RemoteLibraryHooks.AllowRemoteTranscoding = () => RemotePlaybackSettings.IsTranscodingEnabled(_context);
         KiwaFishDiagnostics.Append(_context, "REMOTE LIBRARY: Jellyfin native catalogue hooks registered.");
     }
@@ -144,6 +155,49 @@ internal sealed class RemoteMediaLibraryAdapter
         return new RemoteMediaIdentity(identity.ServerId, parentPath).ToUri();
     }
 
+    private IReadOnlyList<FileSystemMetadata> GetRemoteImageFiles(string mediaPath)
+    {
+        if (!_identityResolver.TryParse(mediaPath, out var mediaIdentity) || mediaIdentity.RelativePath.Length == 0)
+            return [];
+        var slash = mediaIdentity.RelativePath.LastIndexOf('/');
+        var parentPath = slash < 0 ? string.Empty : mediaIdentity.RelativePath[..slash];
+        var siblings = _catalog.GetChildren(new RemoteMediaIdentity(mediaIdentity.ServerId, parentPath));
+        var files = new List<FileSystemMetadata>();
+        foreach (var entry in siblings.Where(entry => !entry.IsDirectory && ImageExtensions.Contains(Path.GetExtension(entry.Name))))
+        {
+            var cachedPath = MaterializeRemoteSidecar(entry.Identity.ToUri());
+            if (cachedPath is null)
+                continue;
+            var modified = entry.LastModified?.UtcDateTime ?? DateTime.UnixEpoch;
+            files.Add(new FileSystemMetadata
+            {
+                Exists = true, IsDirectory = false, FullName = cachedPath, Name = entry.Name,
+                Extension = Path.GetExtension(entry.Name), Length = entry.Size ?? 0,
+                LastWriteTimeUtc = modified, CreationTimeUtc = modified
+            });
+        }
+        return files.OrderBy(file => Array.IndexOf(BaseItem.SupportedImageExtensions, file.Extension)).ToArray();
+    }
+
+    private string? GetRemoteFileNameWithoutExtension(string mediaPath)
+    {
+        if (!_identityResolver.TryParse(mediaPath, out var identity) || identity.RelativePath.Length == 0)
+            return null;
+        var slash = identity.RelativePath.LastIndexOf('/');
+        var name = slash < 0 ? identity.RelativePath : identity.RelativePath[(slash + 1)..];
+        return Path.GetFileNameWithoutExtension(name);
+    }
+
+    private bool IsRemoteItemInMixedFolder(string mediaPath)
+    {
+        if (!_identityResolver.TryParse(mediaPath, out var identity) || identity.RelativePath.Length == 0)
+            return true;
+        var slash = identity.RelativePath.LastIndexOf('/');
+        var parentPath = slash < 0 ? string.Empty : identity.RelativePath[..slash];
+        return _catalog.GetChildren(new RemoteMediaIdentity(identity.ServerId, parentPath))
+            .Count(entry => !entry.IsDirectory && VideoExtensions.Contains(Path.GetExtension(entry.Name))) > 1;
+    }
+
     /// <summary>Finds a remote NFO sidecar without exposing it as a library item.</summary>
     private FileSystemMetadata? GetRemoteNfoFile(string mediaPath)
     {
@@ -170,16 +224,21 @@ internal sealed class RemoteMediaLibraryAdapter
     /// <summary>Materializes only a bounded NFO sidecar so Jellyfin's upstream Kodi parser can read it.</summary>
     private string? MaterializeRemoteSidecar(string remotePath)
     {
-        if (!_identityResolver.TryParse(remotePath, out var identity) || !string.Equals(Path.GetExtension(identity.RelativePath), ".nfo", StringComparison.OrdinalIgnoreCase))
+        if (!_identityResolver.TryParse(remotePath, out var identity))
+            return null;
+        var extension = Path.GetExtension(identity.RelativePath);
+        var isNfo = string.Equals(extension, ".nfo", StringComparison.OrdinalIgnoreCase);
+        var isImage = ImageExtensions.Contains(extension);
+        if (!isNfo && !isImage)
             return null;
         var entry = _catalog.GetEntry(identity);
-        const long maximumBytes = 4 * 1024 * 1024;
+        var maximumBytes = isNfo ? 4L * 1024 * 1024 : 20L * 1024 * 1024;
         if (entry.IsDirectory || (entry.Size.HasValue && entry.Size.Value > maximumBytes))
-            throw new IOException("El NFO remoto supera el límite permitido de 4 MiB.");
-        var cacheRoot = Path.Combine(_context.CacheDir?.AbsolutePath ?? _context.FilesDir!.AbsolutePath, "remote-nfo");
+            throw new IOException($"El sidecar remoto supera el límite permitido de {maximumBytes / (1024 * 1024)} MiB.");
+        var cacheRoot = Path.Combine(_context.CacheDir?.AbsolutePath ?? _context.FilesDir!.AbsolutePath, "remote-sidecars");
         Directory.CreateDirectory(cacheRoot);
         var cacheKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity.ToUri() + "|" + entry.Size + "|" + entry.LastModified?.UtcDateTime.Ticks))).ToLowerInvariant();
-        var destination = Path.Combine(cacheRoot, cacheKey + ".nfo");
+        var destination = Path.Combine(cacheRoot, cacheKey + extension.ToLowerInvariant());
         if (File.Exists(destination) && entry.LastModified.HasValue) return destination;
         var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -192,7 +251,7 @@ internal sealed class RemoteMediaLibraryAdapter
             while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
             {
                 total += read;
-                if (total > maximumBytes) throw new IOException("El NFO remoto supera el límite permitido de 4 MiB.");
+                if (total > maximumBytes) throw new IOException($"El sidecar remoto supera el límite permitido de {maximumBytes / (1024 * 1024)} MiB.");
                 output.Write(buffer, 0, read);
             }
             output.Flush();

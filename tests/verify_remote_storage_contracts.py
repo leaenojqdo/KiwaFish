@@ -386,6 +386,16 @@ checks["remote movies use Jellyfin's filename parser and preserve provider IDs f
     and 'ExtractPathAttribute(identity.RelativePath, "imdbid")' in adapter
 )
 
+checks["remote sidecar artwork is visible to Jellyfin LocalImageProvider"] = (
+    "GetRemoteImageFiles = GetRemoteImageFiles" in adapter
+    and "GetRemoteFileNameWithoutExtension = GetRemoteFileNameWithoutExtension" in adapter
+    and "IsRemoteItemInMixedFolder = IsRemoteItemInMixedFolder" in adapter
+    and "20L * 1024 * 1024" in adapter
+    and "0017-remote-image-sidecars.patch" in patch_script
+    and "GetRemoteImageFiles?.Invoke(item.Path)" in read("engine/patches/0017-remote-image-sidecars.patch")
+    and "GetFileNameWithoutExtension(item)" in read("engine/patches/0017-remote-image-sidecars.patch")
+)
+
 failed = 0
 for description, passed in checks.items():
     print(f"[{'PASS' if passed else 'FAIL'}] {description}")

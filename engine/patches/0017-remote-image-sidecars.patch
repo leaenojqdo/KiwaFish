@@ -1,0 +1,50 @@
+diff --git a/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
+--- a/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
++++ b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
+@@ -45,2 +45,10 @@ public static class RemoteLibraryHooks
+     public static Func<string, string?>? MaterializeRemoteSidecar { get; set; }
++
++    /// <summary>Returns remote image sidecars materialized in the private cache.</summary>
++    public static Func<string, IReadOnlyList<FileSystemMetadata>?>? GetRemoteImageFiles { get; set; }
++
++    /// <summary>Returns the actual remote media filename stem for image matching.</summary>
++    public static Func<string, string?>? GetRemoteFileNameWithoutExtension { get; set; }
++
++    public static Func<string, bool>? IsRemoteItemInMixedFolder { get; set; }
+ }
+diff --git a/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs b/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs
+--- a/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs
++++ b/MediaBrowser.LocalMetadata/Images/LocalImageProvider.cs
+@@ -106,3 +106,10 @@ namespace MediaBrowser.LocalMetadata.Images
+         }
+ 
++        private static string? GetFileNameWithoutExtension(BaseItem item)
++        {
++            if (RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
++                return RemoteLibraryHooks.GetRemoteFileNameWithoutExtension?.Invoke(item.Path);
++            return item.FileNameWithoutExtension;
++        }
++
+         private static IEnumerable<FileSystemMetadata> GetFiles(BaseItem item, bool includeDirectories, IDirectoryService directoryService)
+@@ -108,4 +115,8 @@ namespace MediaBrowser.LocalMetadata.Images
+         private static IEnumerable<FileSystemMetadata> GetFiles(BaseItem item, bool includeDirectories, IDirectoryService directoryService)
+         {
++            if (RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true)
++                return RemoteLibraryHooks.GetRemoteImageFiles?.Invoke(item.Path) ?? Enumerable.Empty<FileSystemMetadata>();
++
+             if (!item.IsFileProtocol)
+             {
+@@ -185,1 +196,1 @@ namespace MediaBrowser.LocalMetadata.Images
+-            var imagePrefix = item.FileNameWithoutExtension + "-";
++            var imagePrefix = GetFileNameWithoutExtension(item) + "-";
+@@ -186,1 +197,3 @@ namespace MediaBrowser.LocalMetadata.Images
+-            var isInMixedFolder = item.IsInMixedFolder;
++            var isInMixedFolder = RemoteLibraryHooks.IsRemoteItem?.Invoke(item) == true
++                ? RemoteLibraryHooks.IsRemoteItemInMixedFolder?.Invoke(item.Path) ?? true
++                : item.IsInMixedFolder;
+@@ -285,1 +296,1 @@ namespace MediaBrowser.LocalMetadata.Images
+-            var fileNameWithoutExtension = item.FileNameWithoutExtension;
++            var fileNameWithoutExtension = GetFileNameWithoutExtension(item);
+@@ -318,1 +329,1 @@ namespace MediaBrowser.LocalMetadata.Images
+-                var name = item.FileNameWithoutExtension;
++                var name = GetFileNameWithoutExtension(item);
