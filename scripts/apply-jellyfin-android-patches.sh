@@ -73,6 +73,8 @@ patches=(
   0016-remote-nfo-sidecar-support.patch
   0017-remote-image-sidecars.patch
   0018-remote-external-subtitles.patch
+  0019-remote-media-encoder-inputs.patch
+  0020-remote-image-provider-support.patch
 )
 
 for patch in "${patches[@]}"; do
@@ -102,6 +104,8 @@ grep -Fq 'HostDefaults.ApplicationKey' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSe
 grep -Fq 'services.AddSingleton<IHostLifetime, EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/Program.cs"
 grep -Fq 'FfprobePathRegex().Replace(_ffmpegPath, "libffprobe$1")' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 grep -Fq 'ExternalStorageHooks.ResolveNativeInputUrl' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/EncodingUtils.cs"
+grep -Fq 'ExternalStorageHooks.ResolveNativeInputUrl?.Invoke(inputFile)' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
+grep -Fq 'MediaProtocol.Http' "${UPSTREAM_DIR}/MediaBrowser.MediaEncoding/Encoder/MediaEncoder.cs"
 grep -Fq 'ExternalStorageHooks.OpenReadStream' "${UPSTREAM_DIR}/Jellyfin.Api/Helpers/FileStreamResponseHelpers.cs"
 grep -Fq 'serv.AddSingleton<IHostLifetime, Jellyfin.Server.EmbeddedHostLifetime>();' "${UPSTREAM_DIR}/Jellyfin.Server/ServerSetupApp/SetupServer.cs"
 grep -Fq 'CreateAndroidConfigurationReaderOptions()' "${UPSTREAM_DIR}/Jellyfin.Server/Helpers/StartupHelpers.cs"
