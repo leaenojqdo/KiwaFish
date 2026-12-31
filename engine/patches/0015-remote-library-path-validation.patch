@@ -68,7 +68,7 @@ diff --git a/Jellyfin.Api/Controllers/EnvironmentController.cs b/Jellyfin.Api/Co
 index 0000000000..0000000000 100644
 --- a/Jellyfin.Api/Controllers/EnvironmentController.cs
 +++ b/Jellyfin.Api/Controllers/EnvironmentController.cs
-@@ -79,3 +79,10 @@
+@@ -79,3 +79,13 @@
      public ActionResult ValidatePath([FromBody, Required] ValidatePathDto validatePathDto)
      {
 +        if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(validatePathDto.Path) == true)
