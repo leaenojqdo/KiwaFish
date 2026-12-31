@@ -396,6 +396,13 @@ checks["remote sidecar artwork is visible to Jellyfin LocalImageProvider"] = (
     and "GetFileNameWithoutExtension(item)" in read("engine/patches/0017-remote-image-sidecars.patch")
 )
 
+checks["remote external subtitle sidecars are resolved through the KiwaSync catalogue"] = (
+    "0018-remote-external-subtitles.patch" in patch_script
+    and "GetDirectoryContents?.Invoke(parentPath, true, false)" in read("engine/patches/0018-remote-external-subtitles.patch")
+    and "externalPathInfo.Path = entry.Path" in read("engine/patches/0018-remote-external-subtitles.patch")
+    and "RemoteLibraryHooks.IsRemoteItem?.Invoke(video) != true" in read("engine/patches/0018-remote-external-subtitles.patch")
+)
+
 failed = 0
 for description, passed in checks.items():
     print(f"[{'PASS' if passed else 'FAIL'}] {description}")
