@@ -152,7 +152,12 @@ checks = {
         and 'scripts/apply-jellyfin-android-patches.sh' in remote_check_script
     ),
 
-    "every pinned Jellyfin patch has complete unified hunks and a final newline": (
+        "single-movie remote folders use Jellyfin's non-mixed artwork lookup": (
+        "movie.IsInMixedFolder = movieDisplayName is null;" in adapter
+        and "var singleVideoFolderName = videoEntries.Length == 1 ? folder.Name : null;" in adapter
+        and "GetRemoteImageFiles?.Invoke(item.Path)" in read("engine/patches/0017-remote-image-sidecars.patch")
+    ),
+"every pinned Jellyfin patch has complete unified hunks and a final newline": (
         all(
             (lambda patch: patch.endswith("\n") and patch_hunks_are_well_formed(patch))(
                 read("engine/patches/" + name)

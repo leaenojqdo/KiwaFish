@@ -520,7 +520,7 @@ internal sealed class RemoteMediaLibraryAdapter
         {
             // Opaque kiwafish:// locators cannot be parsed by MovieResolver. Reuse Jellyfin's
             // own naming parser here so TMDb receives a clean title and the extracted year.
-            movie.IsInMixedFolder = true;
+            movie.IsInMixedFolder = movieDisplayName is null;
             movie.VideoType = string.Equals(extension, ".iso", StringComparison.OrdinalIgnoreCase)
                 ? VideoType.Iso
                 : VideoType.VideoFile;
