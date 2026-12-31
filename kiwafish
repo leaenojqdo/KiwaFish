@@ -28,6 +28,14 @@ ALLOWED_FILES=(
   android-dotnet/RemoteStorage/RemoteServerCatalog.cs
   android-dotnet/RemoteStorage/RemoteHttpBridge.cs
   android-dotnet/RemoteStorage/RemoteHttpRangeStream.cs
+  engine/patches/0002-embedded-host-lifecycle.patch
+  engine/patches/0003-android-server-setup-template.patch
+  engine/patches/0004-embedded-startup-diagnostics.patch
+  engine/patches/0005-embedded-jellyfin-identity.patch
+  engine/patches/0006-android-host-lifetime.patch
+  engine/patches/0007-stop-embedded-setup-server.patch
+  engine/patches/0008-android-ffprobe-library-prefix.patch
+  engine/patches/PATCH-SERIES.md
   engine/patches/0009-android-remote-stream-hooks.patch
   engine/patches/0011-android-serilog-assembly-resolution.patch
   engine/patches/0013-jellyfin-remote-media-diagnostics.patch
