@@ -144,6 +144,32 @@ def patch_hunks_are_well_formed(patch: str) -> bool:
     return found and finish()
 
 
+def patch_hunks_do_not_overlap(patch: str) -> bool:
+    current_path = None
+    previous_end = -1
+    found = False
+    for line in patch.splitlines():
+        if line.startswith("--- a/"):
+            current_path = line[6:]
+            previous_end = -1
+            continue
+        if not line.startswith("@@"):
+            continue
+        if current_path is None:
+            return False
+        match = re.match(r"^@@ -([0-9]+)(?:,([0-9]+))? \\+[0-9]+(?:,[0-9]+)? @@", line)
+        if match is None:
+            return False
+        old_start = int(match.group(1))
+        old_count = int(match.group(2) or "1")
+        if old_count and previous_end >= 0 and old_start < previous_end:
+            return False
+        if old_count:
+            previous_end = old_start + old_count
+        found = True
+    return found
+
+
 checks = {
     "preflight and build apply the identical complete Jellyfin patch sequence": (
         re.findall(r"^\s+(00[0-9][0-9]-[^ ]+\.patch)$", patch_script, re.MULTILINE)
@@ -525,6 +551,24 @@ checks["FFmpeg and FFprobe resolve opaque media locators to the loopback Range b
 )
 checks["Jellyfin's embedded, generated-video and audio image providers accept remote media"] = (
     read("engine/patches/0014-first-class-remote-library-hooks.patch").count("RemoteLibraryHooks.IsRemoteItem?.Invoke(item) != true") >= 3
+)
+
+
+patch_series_names = re.findall(
+    r"^  (00[0-9][0-9]-[^ ]+\\.patch)$",
+    patch_script,
+    re.MULTILINE,
+)
+patch_series_ledger = read("engine/patches/PATCH-SERIES.md")
+checks["patch ledger matches apply order and every patch has non-overlapping hunks"] = (
+    [name for name in patch_series_names if f"| {name[:4]} |" in patch_series_ledger]
+    == [name[:4] for name in patch_series_names]
+    and all(
+        read("engine/patches/" + name).endswith("\\n")
+        and patch_hunks_are_well_formed(read("engine/patches/" + name))
+        and patch_hunks_do_not_overlap(read("engine/patches/" + name))
+        for name in patch_series_names
+    )
 )
 
 checks["remote NFO, artwork, subtitle and encoder patches have valid unified hunks"] = all(
