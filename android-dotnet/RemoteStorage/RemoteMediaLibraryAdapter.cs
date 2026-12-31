@@ -351,7 +351,7 @@ internal sealed class RemoteMediaLibraryAdapter
             return null;
         }
 
-        var modified = entry.LastModified?.UtcDateTime ?? DateTime.UtcNow;
+        var modified = entry.LastModified?.UtcDateTime ?? DateTime.UnixEpoch;
         item.Id = CreateStableId(entry.Identity);
         item.Name = entry.IsDirectory
             ? entry.Name
