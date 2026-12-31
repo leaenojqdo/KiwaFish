@@ -7,6 +7,7 @@ using MediaBrowser.Controller.Entities.Audio;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.IO;
 
 namespace KiwaFish.AndroidHost;
 
@@ -56,6 +57,8 @@ internal sealed class RemoteMediaLibraryAdapter
         RemoteLibraryHooks.IsRemoteFolder = null;
         RemoteLibraryHooks.IsRemoteCollectionFolder = null;
         RemoteLibraryHooks.ValidateRemoteFolderPath = null;
+        RemoteLibraryHooks.GetDirectoryContents = null;
+        RemoteLibraryHooks.GetParentPath = null;
         RemoteLibraryHooks.GetChildren = null;
         RemoteLibraryHooks.GetMediaSources = null;
         RemoteLibraryHooks.AllowRemoteTranscoding = null;
@@ -68,6 +71,8 @@ internal sealed class RemoteMediaLibraryAdapter
         RemoteLibraryHooks.IsRemoteFolder = IsRemoteFolder;
         RemoteLibraryHooks.IsRemoteCollectionFolder = IsRemoteCollectionFolder;
         RemoteLibraryHooks.ValidateRemoteFolderPath = ValidateRemoteFolderPath;
+        RemoteLibraryHooks.GetDirectoryContents = GetDirectoryContents;
+        RemoteLibraryHooks.GetParentPath = GetParentPath;
         RemoteLibraryHooks.GetChildren = GetChildren;
         RemoteLibraryHooks.GetMediaSources = GetMediaSources;
         RemoteLibraryHooks.AllowRemoteTranscoding = () => RemotePlaybackSettings.IsTranscodingEnabled(_context);
@@ -103,6 +108,36 @@ internal sealed class RemoteMediaLibraryAdapter
             KiwaFishDiagnostics.Append(_context, $"REMOTE LIBRARY path validation failed source={identity.ServerId} error={ex.GetType().Name}");
             return false;
         }
+    }
+
+    private IReadOnlyList<FileSystemEntryInfo> GetDirectoryContents(string path, bool includeFiles, bool includeDirectories)
+    {
+        if (!_identityResolver.TryParse(path, out var identity))
+            throw new IOException("Jellyfin solicitó explorar una identidad remota no válida.");
+
+        return _catalog.GetChildren(identity)
+            .Where(entry => entry.IsDirectory
+                ? includeDirectories && ShouldIncludeDirectory(entry.Name)
+                : includeFiles)
+            .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(entry => new FileSystemEntryInfo(
+                entry.Name,
+                entry.Identity.ToUri(),
+                entry.IsDirectory ? FileSystemEntryType.Directory : FileSystemEntryType.File))
+            .ToArray();
+    }
+
+    private string? GetParentPath(string path)
+    {
+        if (!_identityResolver.TryParse(path, out var identity))
+            throw new IOException("Jellyfin solicitó el padre de una identidad remota no válida.");
+
+        if (identity.RelativePath.Length == 0)
+            return string.Empty;
+
+        var separator = identity.RelativePath.LastIndexOf('/');
+        var parentPath = separator < 0 ? string.Empty : identity.RelativePath[..separator];
+        return new RemoteMediaIdentity(identity.ServerId, parentPath).ToUri();
     }
 
     private IReadOnlyList<MediaSourceInfo> GetMediaSources(BaseItem item)
@@ -272,11 +307,14 @@ internal sealed class RemoteMediaLibraryAdapter
         return childName.Length > 0 && !childName.Contains('/');
     }
 
+    private static bool ShouldIncludeDirectory(string name) =>
+        !name.StartsWith(".", StringComparison.Ordinal) &&
+        !IgnoredDirectoryNames.Contains(name);
+
     private static bool ShouldIncludeEntry(Folder folder, RemoteMediaEntry entry)
     {
         if (entry.IsDirectory)
-            return !entry.Name.StartsWith(".", StringComparison.Ordinal) &&
-                !IgnoredDirectoryNames.Contains(entry.Name);
+            return ShouldIncludeDirectory(entry.Name);
 
         var collectionType = BaseItem.LibraryManager.GetContentType(folder).ToString();
         var extension = Path.GetExtension(entry.Name);
