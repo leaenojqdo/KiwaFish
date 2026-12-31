@@ -124,7 +124,7 @@ checks = {
     "legacy SAF roots are migrated through the saved KiwaSync document ID without SAF access": (
         "saf-roots.json" in identity_resolver
         and "KiwaSyncDocumentsAuthority" in identity_resolver
-        and "DocumentsContract.GetTreeDocumentId(treeUri)" in identity_resolver
+        and "treeUri.PathSegments" in identity_resolver
         and "TryParseKiwaSyncDocumentId" in identity_resolver
         and "string.Equals(parts[0], \"r\", StringComparison.Ordinal)" in identity_resolver
         and "string.Equals(parts[0], \"p\", StringComparison.Ordinal)" in identity_resolver
@@ -132,6 +132,8 @@ checks = {
         and "ContentResolver" not in identity_resolver
         and "PersistedUriPermissions" not in identity_resolver
         and "OpenDocument" not in identity_resolver
+        and "DocumentsContract" not in identity_resolver
+        and "Android.Provider" not in identity_resolver
         and "RemoteMediaIdentity.TryParseAny(path, out identity)" in identity_resolver
         and "IsRemoteLocator(string? path)" in identity_resolver
         and "IsLegacySafLocator(string? path)" in identity_resolver
