@@ -77,22 +77,7 @@ index 0000000000..0000000000 100644
 +        if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true)
 +            return MediaBrowser.Controller.Entities.RemoteLibraryHooks.GetDirectoryContents?.Invoke(path, includeFiles, includeDirectories) ?? Array.Empty<FileSystemEntryInfo>();
          if (path.StartsWith(UncStartPrefix, StringComparison.OrdinalIgnoreCase)
-@@ -79,3 +81,14 @@
-     public ActionResult ValidatePath([FromBody, Required] ValidatePathDto validatePathDto)
-     {
-+        if (validatePathDto.Path is not null &&
-+            MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(validatePathDto.Path) == true)
-+        {
-+            if (validatePathDto.ValidateWritable || validatePathDto.IsFile == true)
-+                return BadRequest("Remote media roots are read-only directories.");
-+
-+            return MediaBrowser.Controller.Entities.RemoteLibraryHooks.ValidateRemoteFolderPath?.Invoke(validatePathDto.Path) == true
-+                ? NoContent()
-+                : NotFound();
-+        }
-+
-         if (validatePathDto.IsFile.HasValue)
-@@ -149,3 +162,5 @@
+@@ -149,3 +151,5 @@
      public ActionResult<string?> GetParentPath([FromQuery, Required] string path)
      {
 +        if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true)
