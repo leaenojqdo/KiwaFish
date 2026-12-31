@@ -404,6 +404,8 @@ checks["remote external subtitle sidecars are resolved through the KiwaSync cata
     "0018-remote-external-subtitles.patch" in patch_script
     and "GetDirectoryContents?.Invoke(parentPath, true, false)" in read("engine/patches/0018-remote-external-subtitles.patch")
     and "externalPathInfo.Path = entry.Path" in read("engine/patches/0018-remote-external-subtitles.patch")
+    and "idxNames.IntersectWith(subNames)" in read("engine/patches/0018-remote-external-subtitles.patch")
+    and "extension.Equals(\".idx\"" in read("engine/patches/0018-remote-external-subtitles.patch")
     and "RemoteLibraryHooks.IsRemoteItem?.Invoke(video) != true" in read("engine/patches/0018-remote-external-subtitles.patch")
 )
 

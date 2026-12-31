@@ -7,7 +7,7 @@ diff --git a/MediaBrowser.Providers/MediaInfo/MediaInfoResolver.cs b/MediaBrowse
              {
                  return Array.Empty<MediaStream>();
              }
-@@ -209,4 +209,41 @@ namespace MediaBrowser.Providers.MediaInfo
+@@ -209,4 +209,54 @@ namespace MediaBrowser.Providers.MediaInfo
 -            if (!video.IsFileProtocol)
 +            if (MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemoteItem?.Invoke(video) == true)
 +            {
@@ -17,16 +17,29 @@ diff --git a/MediaBrowser.Providers/MediaInfo/MediaInfoResolver.cs b/MediaBrowse
 +                    return Array.Empty<ExternalPathParserResult>();
 +
 +                var entries = MediaBrowser.Controller.Entities.RemoteLibraryHooks.GetDirectoryContents?.Invoke(parentPath, true, false)
-+                    ?? Array.Empty<FileSystemEntryInfo>();
++                    ?.ToArray() ?? Array.Empty<FileSystemEntryInfo>();
 +                var remoteFiles = new List<ExternalPathParserResult>();
++                var idxNames = new HashSet<string>(StringComparer.Ordinal);
++                var subNames = new HashSet<string>(StringComparer.Ordinal);
++                foreach (var entry in entries)
++                {
++                    var extension = Path.GetExtension(entry.Name);
++                    var stem = Path.GetFileNameWithoutExtension(entry.Name);
++                    if (extension.Equals(".idx", StringComparison.OrdinalIgnoreCase))
++                        idxNames.Add(stem);
++                    else if (extension.Equals(".sub", StringComparison.OrdinalIgnoreCase))
++                        subNames.Add(stem);
++                }
++                idxNames.IntersectWith(subNames);
++
 +                foreach (var entry in entries)
 +                {
 +                    var name = entry.Name;
 +                    var extension = Path.GetExtension(name);
-+                    // VobSub needs paired .idx/.sub probing; keep those out until the
-+                    // remote pair resolver can preserve same-directory semantics.
-+                    if (extension.Equals(".idx", StringComparison.OrdinalIgnoreCase) ||
-+                        extension.Equals(".sub", StringComparison.OrdinalIgnoreCase))
++                    var stem = Path.GetFileNameWithoutExtension(name);
++                    if (extension.Equals(".sub", StringComparison.OrdinalIgnoreCase) && idxNames.Contains(stem))
++                        continue;
++                    if (extension.Equals(".idx", StringComparison.OrdinalIgnoreCase) && !idxNames.Contains(stem))
 +                        continue;
 +
 +                    var fileNameWithoutExtension = Path.GetFileNameWithoutExtension(name.AsSpan());
