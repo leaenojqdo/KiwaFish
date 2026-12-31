@@ -37,4 +37,4 @@ This is the maintenance map for the ordered upstream adaptation patches. Source 
 
 ## Regression note
 
-The previous 0017 patch had overlapping old-side context in two adjacent `LocalImageProvider.cs` hunks: the helper-method hunk repeated the `GetFiles` declaration included by the next hunk. Git rejected it even though each context appeared in pristine upstream. The hunks are now merged. The contract tests are being extended to reject overlapping hunk ranges and ensure this ledger matches the apply order.
+The previous 0017 patch had overlapping old-side context in two adjacent `LocalImageProvider.cs` hunks: the helper-method hunk repeated the `GetFiles` declaration included by the next hunk. Git rejected it even though each context appeared in pristine upstream. The hunks are now merged. The contract tests now reject overlapping hunk ranges and ensure this ledger matches the apply order. The same checks run at the start of `kiwafish remote-check`, before any upstream patch is applied.
