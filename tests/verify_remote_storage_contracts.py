@@ -404,6 +404,16 @@ checks["remote external subtitle sidecars are resolved through the KiwaSync cata
     and "RemoteLibraryHooks.IsRemoteItem?.Invoke(video) != true" in read("engine/patches/0018-remote-external-subtitles.patch")
 )
 
+checks["loopback Range bridge bounds clients, times out headers and drains sockets on shutdown"] = (
+    "MaxConcurrentClients = 8" in bridge
+    and "HeaderTimeout = TimeSpan.FromSeconds(5)" in bridge
+    and "_clientSlots.Wait(0)" in bridge
+    and "headerTimeout.CancelAfter(HeaderTimeout)" in bridge
+    and "_acceptLoop.GetAwaiter().GetResult()" in bridge
+    and "Task.WhenAll(pending).GetAwaiter().GetResult()" in bridge
+    and "Task.Run(() => HandleClientAsync(client, token))" not in bridge
+)
+
 failed = 0
 for description, passed in checks.items():
     print(f"[{'PASS' if passed else 'FAIL'}] {description}")
