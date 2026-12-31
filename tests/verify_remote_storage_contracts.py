@@ -146,10 +146,10 @@ def patch_hunks_are_well_formed(patch: str) -> bool:
 checks = {
     "every pinned Jellyfin patch has complete unified hunks and a final newline": (
         all(
-            (lambda patch: patch.endswith("\\n") and patch_hunks_are_well_formed(patch))(
+            (lambda patch: patch.endswith("\n") and patch_hunks_are_well_formed(patch))(
                 read("engine/patches/" + name)
             )
-            for name in re.findall(r"^  (00[0-9][0-9]-[^ ]+\\.patch)$", patch_script, re.MULTILINE)
+            for name in re.findall(r"^  (00[0-9][0-9]-[^ ]+\.patch)$", patch_script, re.MULTILINE)
         )
     ),
 
