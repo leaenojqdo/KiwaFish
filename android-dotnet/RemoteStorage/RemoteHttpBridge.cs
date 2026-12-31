@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
@@ -15,12 +16,17 @@ namespace KiwaFish.AndroidHost;
 internal sealed class RemoteHttpBridge : IDisposable
 {
     private const int StreamBufferSize = 64 * 1024;
+    private const int MaxConcurrentClients = 8;
+    private static readonly TimeSpan HeaderTimeout = TimeSpan.FromSeconds(5);
 
     private readonly Context _context;
     private readonly RemoteServerCatalog _provider;
     private readonly string _token;
     private readonly TcpListener _listener;
     private readonly CancellationTokenSource _cts = new();
+    private readonly SemaphoreSlim _clientSlots = new(MaxConcurrentClients, MaxConcurrentClients);
+    private readonly ConcurrentDictionary<long, Task> _clientTasks = new();
+    private long _clientSequence;
     private readonly Task _acceptLoop;
     private bool _disposed;
 
@@ -81,7 +87,35 @@ internal sealed class RemoteHttpBridge : IDisposable
 
             // Do not pass the shutdown token to Task.Run: an accepted socket must still
             // enter HandleClientAsync so its using-scope disposes it during shutdown.
-            _ = Task.Run(() => HandleClientAsync(client, token));
+            if (!_clientSlots.Wait(0))
+            {
+                client.Dispose();
+                continue;
+            }
+
+            var id = Interlocked.Increment(ref _clientSequence);
+            var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _clientTasks[id] = completion.Task;
+
+            // Do not pass the shutdown token to Task.Run: every accepted socket must
+            // enter HandleClientAsync so its using-scope disposes it during shutdown.
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await HandleClientAsync(client, token).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _provider.Log($"REMOTE HTTP client task failed error={ex.GetType().Name}");
+                }
+                finally
+                {
+                    _clientSlots.Release();
+                    completion.TrySetResult(true);
+                    _clientTasks.TryRemove(id, out _);
+                }
+            });
         }
     }
 
@@ -98,7 +132,9 @@ internal sealed class RemoteHttpBridge : IDisposable
             using var stream = client.GetStream();
             try
             {
-                var (method, rawPath, headers) = await ReadRequestAsync(stream, serverToken).ConfigureAwait(false);
+                using var headerTimeout = CancellationTokenSource.CreateLinkedTokenSource(serverToken);
+                headerTimeout.CancelAfter(HeaderTimeout);
+                var (method, rawPath, headers) = await ReadRequestAsync(stream, headerTimeout.Token).ConfigureAwait(false);
                 requestMethod = method;
                 if (method is null || rawPath is null)
                     return;
@@ -172,7 +208,8 @@ internal sealed class RemoteHttpBridge : IDisposable
                 }
 
                 using var remoteStream = _provider.OpenRead(identity);
-                var totalLength = entry.Size ?? -1;
+                // OpenRead performs its own stat; use that exact stream's length for Range math.
+                var totalLength = remoteStream.CanSeek ? remoteStream.Length : entry.Size ?? -1;
                 var contentType = string.IsNullOrWhiteSpace(entry.MimeType) || entry.MimeType.Any(ch => ch is '\r' or '\n')
                     ? "application/octet-stream"
                     : entry.MimeType;
@@ -417,6 +454,18 @@ internal sealed class RemoteHttpBridge : IDisposable
         _disposed = true;
         try { _cts.Cancel(); } catch { }
         try { _listener.Stop(); } catch { }
+
+        // Stop accepting before draining accepted sockets. The shared token cancels
+        // both header reads and upstream Range reads.
+        try { _acceptLoop.GetAwaiter().GetResult(); } catch { }
+        while (!_clientTasks.IsEmpty)
+        {
+            var pending = _clientTasks.Values.ToArray();
+            if (pending.Length == 0) break;
+            try { Task.WhenAll(pending).GetAwaiter().GetResult(); } catch { }
+        }
+
+        _clientSlots.Dispose();
         _cts.Dispose();
     }
 }

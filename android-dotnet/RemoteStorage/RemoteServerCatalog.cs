@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Android.Content;
 using Android.OS;
@@ -32,9 +33,11 @@ internal sealed class RemoteServerCatalog : IRemoteMediaCatalog
     private const string MethodStat = "statEntry";
     private const string MethodGetEndpoint = "getEndpoint";
     private const int PageSize = 200;
+    private static readonly TimeSpan DirectoryCacheLifetime = TimeSpan.FromSeconds(3);
 
     private readonly Context _context;
     private readonly object _sync = new();
+    private readonly ConcurrentDictionary<string, (DateTime ExpiresUtc, IReadOnlyList<RemoteMediaEntry> Entries)> _directoryCache = new(StringComparer.Ordinal);
     private IReadOnlyList<RemoteServerInfo> _servers = [];
     private DateTime _expiresUtc = DateTime.MinValue;
 
@@ -107,13 +110,28 @@ internal sealed class RemoteServerCatalog : IRemoteMediaCatalog
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var cacheKey = directory.ToUri();
+        var now = DateTime.UtcNow;
+        if (_directoryCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresUtc > now)
+            return cached.Entries;
+
         var parent = GetEntry(directory, cancellationToken);
         if (!parent.IsDirectory)
             throw new IOException("La fuente remota solicitada no es un directorio.");
 
-        return CallChildren(directory.ServerId, directory.RelativePath)
+        var entries = CallChildren(directory.ServerId, directory.RelativePath)
             .Select(entry => ToMediaEntry(directory.ServerId, entry))
             .ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
+        _directoryCache[cacheKey] = (now.Add(DirectoryCacheLifetime), entries);
+
+        if (_directoryCache.Count > 512)
+        {
+            foreach (var expired in _directoryCache.Where(pair => pair.Value.ExpiresUtc <= now).Take(128))
+                _directoryCache.TryRemove(expired.Key, out _);
+        }
+
+        return entries;
     }
 
     public RemoteMediaEntry GetEntry(
@@ -156,6 +174,7 @@ internal sealed class RemoteServerCatalog : IRemoteMediaCatalog
                 Authorization = null,
             }).ToArray();
             _expiresUtc = DateTime.MinValue;
+            _directoryCache.Clear();
         }
     }
 

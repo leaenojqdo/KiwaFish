@@ -284,6 +284,9 @@ checks = {
         and "HttpStatusCode.PartialContent" in stream
         and "contentRange?.From == _position" in stream
         and "contentRange.To == _length - 1" in stream
+        and 'string.Equals(contentRange?.Unit, "bytes", StringComparison.OrdinalIgnoreCase)' in stream
+        and "contentRange.Length == _length" in stream
+        and "contentLengthValid" in stream
         and 'TryAddWithoutValidation("Authorization", authorization)' in stream
         and "Position = target;" in stream
     ),
@@ -411,7 +414,15 @@ checks["loopback Range bridge bounds clients, times out headers and drains socke
     and "headerTimeout.CancelAfter(HeaderTimeout)" in bridge
     and "_acceptLoop.GetAwaiter().GetResult()" in bridge
     and "Task.WhenAll(pending).GetAwaiter().GetResult()" in bridge
+    and "remoteStream.CanSeek ? remoteStream.Length" in bridge
     and "Task.Run(() => HandleClientAsync(client, token))" not in bridge
+)
+
+checks["remote directory listings use a short bounded cache shared by sidecar lookups"] = (
+    "DirectoryCacheLifetime = TimeSpan.FromSeconds(3)" in catalog
+    and "_directoryCache.TryGetValue(cacheKey" in catalog
+    and "_directoryCache.Count > 512" in catalog
+    and "_directoryCache.Clear()" in catalog
 )
 
 failed = 0

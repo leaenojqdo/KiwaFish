@@ -115,14 +115,17 @@ internal sealed class RemoteHttpRangeStream : Stream
             (contentEncoding.Count == 1 && string.Equals(contentEncoding.First(), "identity", StringComparison.OrdinalIgnoreCase));
         var contentRange = response.Content.Headers.ContentRange;
         var rangeValid = !CanSeek ||
-            (contentRange?.From == _position &&
+            (string.Equals(contentRange?.Unit, "bytes", StringComparison.OrdinalIgnoreCase) &&
+             contentRange.From == _position &&
              contentRange.To == _length - 1 &&
-             (contentRange.Length is null || contentRange.Length == _length));
-        if (!valid || !encodingValid || !rangeValid)
+             contentRange.Length == _length);
+        var contentLength = response.Content.Headers.ContentLength;
+        var contentLengthValid = !CanSeek || contentLength is null || contentLength == _length - _position;
+        if (!valid || !encodingValid || !rangeValid || !contentLengthValid)
         {
             var status = (int)response.StatusCode;
             response.Dispose();
-            throw new IOException($"Respuesta HTTP Range no válida del servidor rclone (HTTP {status}, encodingValid={encodingValid}, rangeValid={rangeValid}).");
+            throw new IOException($"Respuesta HTTP Range no válida del servidor rclone (HTTP {status}, encodingValid={encodingValid}, rangeValid={rangeValid}, contentLengthValid={contentLengthValid}).");
         }
         try
         {

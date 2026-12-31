@@ -139,6 +139,7 @@ Ya están publicados en `main` estos componentes:
 - [x] Imágenes sidecar remotas: `LocalImageProvider` recibe imágenes remotas en caché privada, respeta el nombre real del archivo y distingue carpetas con una película de carpetas mixtas. Límite de 20 MiB por imagen.
 - [x] Subtítulos externos remotos con los sufijos e idiomas que reconoce Jellyfin; el resolver conserva el locator remoto al pasar al parser de streams. VobSub `.idx/.sub` queda excluido hasta implementar su emparejamiento remoto seguro.
 - [ ] Reconciliación incremental por fecha/tamaño.
+- [x] Catálogo remoto con caché de directorios de 3 segundos (compartida entre enumeración, NFO e imágenes) y límite de 512 directorios; el puente Range valida unidad, offsets y longitud anunciada.
 - [ ] Pruebas reales con WebDAV y HTTP.
 
 ### Fase D — Reproducción
