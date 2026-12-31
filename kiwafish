@@ -109,6 +109,9 @@ PY
 )"
   echo "Pinned Jellyfin SHA: ${expected_sha}"
 
+  echo "Validando ledger, hunks y contratos antes de tocar el checkout upstream..."
+  python3 "${ROOT_DIR}/tests/verify_remote_storage_contracts.py"
+
   TMP_WORKTREE="$(mktemp -d "${TMPDIR:-/tmp}/kiwafish-remote-check.XXXXXX")"
 
   git -C "${UPSTREAM_DIR}" archive "${expected_sha}" | tar -x -C "${TMP_WORKTREE}"
@@ -194,8 +197,7 @@ PY
   done
   echo "  OK: ${#ALLOWED_FILES[@]} archivos presentes"
 
-  echo "Verificando identidad remota, escaneo nativo, fuentes de reproducción, Range y parches..."
-  python3 "${ROOT_DIR}/tests/verify_remote_storage_contracts.py"
+  echo "Verificando identidad remota, escaneo nativo, fuentes de reproducción y Range..."
   if grep -Eq 'DocumentsContract|ContentResolver|PersistedUriPermissions|TakePersistableUriPermission' "${ROOT_DIR}/android-dotnet/RemoteStorage/RemoteMediaIdentityResolver.cs"; then
     echo "Legacy root migration must not call Android SAF APIs." >&2
     exit 1
