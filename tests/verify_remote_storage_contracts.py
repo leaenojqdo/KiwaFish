@@ -555,13 +555,13 @@ checks["Jellyfin's embedded, generated-video and audio image providers accept re
 
 
 patch_series_names = re.findall(
-    r"^  (00[0-9][0-9]-[^ ]+\\.patch)$",
+    r"^  (00[0-9][0-9]-[^ ]+\.patch)$",
     patch_script,
     re.MULTILINE,
 )
 patch_series_ledger = read("engine/patches/PATCH-SERIES.md")
 checks["patch ledger matches apply order and every patch has non-overlapping hunks"] = (
-    re.findall(r"^\\|\\s*(00[0-9][0-9])\\s*\\|", patch_series_ledger, re.MULTILINE)
+    re.findall(r"^\|\s*(00[0-9][0-9])\s*\|", patch_series_ledger, re.MULTILINE)
     == [name[:4] for name in patch_series_names]
     and all(
         read("engine/patches/" + name).endswith("\n")
