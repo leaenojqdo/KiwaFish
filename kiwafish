@@ -182,6 +182,7 @@ PY
   echo "  OK: símbolos verificados"
 
   bash -n "${ROOT_DIR}/scripts/adapt-jellyfin-patches-by-sha.sh"
+  bash -n "${ROOT_DIR}/scripts/apply-jellyfin-android-patches.sh"
   echo "  OK: script de adaptación por SHA con sintaxis válida"
 
   echo "Verificando archivos fuente de integración Android..."

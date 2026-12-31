@@ -28,6 +28,7 @@ library_patch = read("engine/patches/0014-first-class-remote-library-hooks.patch
 stream_patch = read("engine/patches/0009-android-remote-stream-hooks.patch")
 path_validation_patch = read("engine/patches/0015-remote-library-path-validation.patch")
 workflow = read(".github/workflows/android-integrated-host.yml")
+remote_check_script = read("kiwafish")
 
 
 def valid_unified_patch_hunks(patch: str) -> bool:
@@ -144,6 +145,13 @@ def patch_hunks_are_well_formed(patch: str) -> bool:
 
 
 checks = {
+    "preflight and build apply the identical complete Jellyfin patch sequence": (
+        re.findall(r"^\s+(00[0-9][0-9]-[^ ]+\.patch)$", patch_script, re.MULTILINE)
+        == re.findall(r"^  (00[0-9][0-9]-[^ ]+\.patch)$", remote_check_script, re.MULTILINE)
+        and 'bash -n' in remote_check_script
+        and 'scripts/apply-jellyfin-android-patches.sh' in remote_check_script
+    ),
+
     "every pinned Jellyfin patch has complete unified hunks and a final newline": (
         all(
             (lambda patch: patch.endswith("\n") and patch_hunks_are_well_formed(patch))(
