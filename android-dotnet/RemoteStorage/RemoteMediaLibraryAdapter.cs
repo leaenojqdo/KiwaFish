@@ -501,28 +501,29 @@ internal sealed class RemoteMediaLibraryAdapter
             movie.VideoType = string.Equals(extension, ".iso", StringComparison.OrdinalIgnoreCase)
                 ? VideoType.Iso
                 : VideoType.VideoFile;
-            ApplyMovieLookupIdentity(movie, entry.Identity);
+            ApplyMovieLookupIdentity(movie, entry.Identity, entry.Name);
         }
         return item;
     }
 
-    private static void ApplyMovieLookupIdentity(Movie movie, RemoteMediaIdentity identity)
+    private static void ApplyMovieLookupIdentity(Movie movie, RemoteMediaIdentity identity, string mediaFileName)
     {
+        // Match Jellyfin MovieResolver's exact scope: the movie's display folder/name,
+        // then the media filename as fallback, and IMDb anywhere in the full media path.
+        var tmdbId = ExtractPathAttribute(movie.Name, "tmdbid")
+            ?? ExtractPathAttribute(mediaFileName, "tmdbid");
+        var tvdbId = ExtractPathAttribute(movie.Name, "tvdbid")
+            ?? ExtractPathAttribute(mediaFileName, "tvdbid");
+        var imdbId = ExtractPathAttribute(identity.RelativePath, "imdbid");
+
         var parsed = BaseItem.LibraryManager.ParseName(movie.Name);
         if (!string.IsNullOrWhiteSpace(parsed.Name))
             movie.Name = parsed.Name;
         movie.ProductionYear ??= parsed.Year;
 
-        // MovieResolver normally extracts these IDs from the real filesystem path.
-        // A remote locator is opaque, so inspect the source's relative path instead.
-        var segments = identity.RelativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        foreach (var segment in segments.Reverse())
-        {
-            movie.TrySetProviderId(MetadataProvider.Tmdb, ExtractPathAttribute(segment, "tmdbid"));
-            movie.TrySetProviderId(MetadataProvider.Tvdb, ExtractPathAttribute(segment, "tvdbid"));
-        }
-
-        movie.TrySetProviderId(MetadataProvider.Imdb, ExtractPathAttribute(identity.RelativePath, "imdbid"));
+        movie.TrySetProviderId(MetadataProvider.Tmdb, tmdbId);
+        movie.TrySetProviderId(MetadataProvider.Tvdb, tvdbId);
+        movie.TrySetProviderId(MetadataProvider.Imdb, imdbId);
     }
 
     private static string? ExtractPathAttribute(string value, string attribute)

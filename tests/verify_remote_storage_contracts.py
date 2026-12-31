@@ -386,7 +386,10 @@ checks["remote movies use Jellyfin's filename parser and preserve provider IDs f
     and "MetadataProvider.Tmdb" in adapter
     and "MetadataProvider.Tvdb" in adapter
     and "MetadataProvider.Imdb" in adapter
+    and 'ExtractPathAttribute(movie.Name, "tmdbid")' in adapter
+    and 'ExtractPathAttribute(mediaFileName, "tmdbid")' in adapter
     and 'ExtractPathAttribute(identity.RelativePath, "imdbid")' in adapter
+    and "ApplyMovieLookupIdentity(movie, entry.Identity, entry.Name)" in adapter
 )
 
 checks["remote sidecar artwork is visible to Jellyfin LocalImageProvider"] = (
