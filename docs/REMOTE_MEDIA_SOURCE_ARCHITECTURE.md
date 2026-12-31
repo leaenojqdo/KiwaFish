@@ -119,7 +119,8 @@ Ya están publicados en `main` estos componentes:
 - [x] Identificar el flujo de escaneo `Folder`/`CollectionFolder` y la resolución de fuentes en `MediaSourceManager`.
 - [x] Separar identidad remota de filesystem local y definir el contrato `IRemoteMediaCatalog`.
 - [x] Localizar y conectar los puntos de entrada de streams, FFprobe y capturas de vídeo.
-- [ ] Seguir ampliando la auditoría de sidecars, subtítulos y usos de `BaseItem.Path` que aún requieran un proveedor remoto específico.
+- [x] Incorporar lectura de NFO remotos con el parser upstream de Jellyfin y caché privada limitada a 4 MiB.
+- [ ] Imágenes sidecar remotas, subtítulos externos y usos restantes de `BaseItem.Path`.
 
 ### Fase B — Integración vertical mínima
 - [x] Selector KiwaSync integrado en el campo de ubicación; guarda el locator opaco.
@@ -133,7 +134,8 @@ Ya están publicados en `main` estos componentes:
 - [x] Errores de proveedor conservan elementos cacheados en lugar de simular directorios vacíos.
 - [x] FFprobe durante el primer refresco y soporte de capturas remotas.
 - [x] Los proveedores de metadatos e imágenes de internet de Jellyfin permanecen disponibles.
-- [ ] Sidecars remotos, subtítulos externos y reconciliación incremental por fecha/tamaño.
+- [x] NFO remotos: sidecar por nombre de archivo y `movie.nfo` solo cuando hay una película en la carpeta; caché privada de XML limitada a 4 MiB.
+- [ ] Imágenes sidecar remotas, subtítulos externos y reconciliación incremental por fecha/tamaño.
 - [ ] Pruebas reales con WebDAV y HTTP.
 
 ### Fase D — Reproducción

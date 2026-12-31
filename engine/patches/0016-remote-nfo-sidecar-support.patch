@@ -1,0 +1,57 @@
+diff --git a/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
+--- a/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
++++ b/MediaBrowser.Controller/Entities/RemoteLibraryHooks.cs
+@@ -39,3 +39,9 @@ public static class RemoteLibraryHooks
+     /// <summary>Enumerates actual Jellyfin entities from a remote catalogue.</summary>
+     public static Func<Folder, IEnumerable<BaseItem>>? GetChildren { get; set; }
++
++    /// <summary>Finds a remote NFO sidecar for a media item.</summary>
++    public static Func<string, FileSystemMetadata?>? GetRemoteNfoFile { get; set; }
++
++    /// <summary>Materializes a bounded metadata sidecar for an upstream parser.</summary>
++    public static Func<string, string?>? MaterializeRemoteSidecar { get; set; }
+ }
+diff --git a/MediaBrowser.XbmcMetadata/Providers/BaseVideoNfoProvider.cs b/MediaBrowser.XbmcMetadata/Providers/BaseVideoNfoProvider.cs
+--- a/MediaBrowser.XbmcMetadata/Providers/BaseVideoNfoProvider.cs
++++ b/MediaBrowser.XbmcMetadata/Providers/BaseVideoNfoProvider.cs
+@@ -69,6 +69,12 @@ namespace MediaBrowser.XbmcMetadata.Providers
+         protected override FileSystemMetadata? GetXmlFile(ItemInfo info, IDirectoryService directoryService)
+         {
++            if (info.Path is not null &&
++                MediaBrowser.Controller.Entities.RemoteLibraryHooks.IsRemotePath?.Invoke(info.Path) == true)
++            {
++                return MediaBrowser.Controller.Entities.RemoteLibraryHooks.GetRemoteNfoFile?.Invoke(info.Path);
++            }
++
+             return MovieNfoSaver.GetMovieSavePaths(info)
+                 .Select(directoryService.GetFile)
+                 .FirstOrDefault(i => i is not null);
+         }
+diff --git a/MediaBrowser.XbmcMetadata/Providers/BaseNfoProvider.cs b/MediaBrowser.XbmcMetadata/Providers/BaseNfoProvider.cs
+--- a/MediaBrowser.XbmcMetadata/Providers/BaseNfoProvider.cs
++++ b/MediaBrowser.XbmcMetadata/Providers/BaseNfoProvider.cs
+@@ -44,4 +44,11 @@ namespace MediaBrowser.XbmcMetadata.Providers
+             try
+             {
++                if (RemoteLibraryHooks.IsRemotePath?.Invoke(path) == true)
++                {
++                    path = RemoteLibraryHooks.MaterializeRemoteSidecar?.Invoke(path);
++                    if (string.IsNullOrEmpty(path))
++                        return Task.FromResult(result);
++                }
++
+                 result.Item = new T
+                 {
+@@ -76,5 +83,11 @@ namespace MediaBrowser.XbmcMetadata.Providers
+             if (file?.Exists is not true)
+             {
+                 return false;
+             }
+ 
++            if (RemoteLibraryHooks.IsRemotePath?.Invoke(file.FullName) == true)
++            {
++                return file.LastWriteTimeUtc == DateTime.UnixEpoch ||
++                    (file.LastWriteTimeUtc - item.DateLastSaved) > TimeSpan.FromMinutes(1);
++            }
++
+             var fileTime = _fileSystem.GetLastWriteTimeUtc(file);
